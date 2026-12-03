@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>竹影秘境 · Bamboo Hollow</title>
+<link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+<canvas id="app" aria-label="3D bamboo grove"></canvas>
+<div id="vignette"></div>
+<div id="flash" class="flash"></div>
+
+<!-- ================= HUD ================= -->
+<div id="hud" class="hud">
+
+  <div class="brand">
+    <div class="brand-mark">竹</div>
+    <div class="brand-text">
+      <h1>竹影秘境</h1>
+      <p>Bamboo Hollow</p>
+    </div>
+  </div>
+
+  <div class="topbar">
+    <button class="btn" id="langBtn" title="Language / 语言">
+      <span id="langLabel">中文</span>
+    </button>
+    <button class="btn" id="mapBtn" title="Map / 地图">
+      <span class="ico">◉</span><span data-i18n="ui.map">地图</span>
+    </button>
+    <button class="btn" id="codexBtn" title="Codex / 图鉴">
+      <span class="ico">竹</span><span data-i18n="ui.codex">图鉴</span>
+    </button>
+    <button class="btn" id="qualityBtn" title="Quality / 画质">
+      <span class="ico">◈</span><span id="qualityLabel">中</span>
+    </button>
+    <button class="btn" id="importBtn" title="Import model / 导入模型">
+      <span class="ico">＋</span><span data-i18n="ui.import">导入模型</span>
+    </button>
+    <button class="btn" id="statsBtn" title="Performance / 性能">
+      <span class="ico">▤</span><span data-i18n="ui.stats">性能</span>
+    </button>
+    <button class="btn" id="soundBtn" title="Sound / 声音"><span id="soundLabel">♪</span></button>
+    <button class="btn" id="helpBtn" title="Help / 帮助">?</button>
+  </div>
+
+  <div id="stats" class="stats" hidden>
+    <div class="stat-row"><span data-i18n="ui.statsFps">帧率</span><b id="statFps">–</b></div>
+    <div class="stat-row"><span data-i18n="ui.statsTri">三角面</span><b id="statTri">–</b></div>
+    <div class="stat-row"><span data-i18n="ui.statsCalls">绘制调用</span><b id="statCalls">–</b></div>
+    <div class="stat-row"><span data-i18n="ui.statsMem">几何/贴图</span><b id="statMem">–</b></div>
+  </div>
+
+  <div id="crosshair" class="crosshair"><span></span></div>
+
+  <div id="prompt" class="prompt" hidden>
+    <kbd>E</kbd>
+    <span id="promptText">互动</span>
+  </div>
+
+  <div id="bubbles" class="bubbles"></div>
+
+  <div id="inventory" class="inventory" hidden>
+    <span class="inv-icon">笋</span>
+    <span class="inv-label" data-i18n="ui.inventory">竹笋</span>
+    <b id="invCount">0</b>
+  </div>
+
+  <div id="minimapWrap" class="minimap-wrap" title="Map (M)">
+    <canvas id="minimap" width="210" height="210"></canvas>
+    <span class="minimap-tag" data-i18n="ui.here">当前位置</span>
+  </div>
+
+  <div id="hintBar" class="hintbar">
+    <span data-i18n="ui.hintMove">WASD 移动</span>
+    <i>·</i>
+    <span data-i18n="ui.hintLook">鼠标环顾</span>
+    <i>·</i>
+    <span data-i18n="ui.hintRun">Shift 奔跑</span>
+    <i>·</i>
+    <span data-i18n="ui.hintInteract">E 互动</span>
+  </div>
+
+  <div id="toast" class="toast" hidden></div>
+
+  <!-- touch controls -->
+  <div id="touchUI" class="touch-ui">
+    <div id="stick" class="stick"><div id="stickKnob" class="stick-knob"></div></div>
+    <button id="touchInteract" class="touch-interact">E</button>
+  </div>
+</div>
+
+<!-- ================= START ================= -->
+<div id="start" class="start">
+  <div class="start-inner">
+    <div class="seal">竹</div>
+    <h2 class="start-title">竹影秘境<small>Bamboo Hollow</small></h2>
+    <p class="start-sub">
+      两栋可拾阶而上的木屋，一片能与之交谈的竹林。<br />
+      <em>Two climbable wooden houses in a grove that answers back.</em>
+    </p>
+    <button id="startBtn" class="start-btn">
+      <span data-i18n="ui.start">进入竹林</span>
+      <span class="arrow">→</span>
+    </button>
+    <p class="start-tip" data-i18n="ui.startTip">点击进入 · 鼠标环顾 · WASD 移动 · E 互动</p>
+    <p class="start-note" data-i18n="ui.startNote">提示：模型库尚未导入时，场景使用内置低模占位。</p>
+  </div>
+</div>
+
+<!-- ================= PAUSE ================= -->
+<div id="pause" class="pause" hidden>
+  <button id="resumeBtn" class="resume-card">
+    <span class="resume-title" data-i18n="ui.paused">已暂停</span>
+    <span class="resume-sub" data-i18n="ui.clickResume">点击继续漫步</span>
+  </button>
+</div>
+
+<!-- ================= HELP ================= -->
+<div id="helpPanel" class="panel" hidden>
+  <div class="panel-head">
+    <h3 data-i18n="ui.helpTitle">操作指南</h3>
+    <button class="x" data-close="helpPanel">✕</button>
+  </div>
+  <div class="panel-body keys">
+    <div><kbd>W A S D</kbd><span data-i18n="ui.helpMove">移动 / Move</span></div>
+    <div><kbd>Shift</kbd><span data-i18n="ui.helpRun">奔跑 / Sprint</span></div>
+    <div><kbd>Mouse</kbd><span data-i18n="ui.helpLook">环顾 / Look</span></div>
+    <div><kbd>E</kbd><span data-i18n="ui.helpInteract">与动物互动 / Interact</span></div>
+    <div><kbd>L</kbd><span data-i18n="ui.helpLang">切换语言 / Language</span></div>
+    <div><kbd>Q</kbd><span data-i18n="ui.helpQuality">切换画质 / Quality</span></div>
+    <div><kbd>P</kbd><span data-i18n="ui.helpStats">性能面板 / Stats</span></div>
+    <div><kbd>R</kbd><span data-i18n="ui.helpReset">回到起点 / Reset</span></div>
+    <div><kbd>Esc</kbd><span data-i18n="ui.helpPause">暂停 / Pause</span></div>
+  </div>
+  <div class="panel-foot" data-i18n="ui.helpPerf">性能策略：竹林实例化、LOD 阴影、自适应分辨率。低画质下帧率优先。</div>
+</div>
+
+<!-- ================= IMPORT ================= -->
+<div id="importPanel" class="panel import-panel" hidden>
+  <div class="panel-head">
+    <h3 data-i18n="ui.importTitle">导入 Sketchfab 模型</h3>
+    <button class="x" data-close="importPanel">✕</button>
+  </div>
+  <p class="panel-desc" data-i18n="ui.importDesc">
+    在 Sketchfab 下载 .glb 后拖入页面，或点击下方按钮选择文件。未导入时使用内置低模占位。
+  </p>
+  <div class="import-rows">
+    <div class="import-row" data-slot="panda">
+      <span class="slot-name" data-i18n="ui.panda">熊猫</span>
+      <span class="slot-file" data-slot-file>—</span>
+      <button class="mini" data-pick="panda" data-i18n="ui.choose">选择文件</button>
+      <button class="mini ghost" data-clear="panda" data-i18n="ui.clear">重置</button>
+    </div>
+    <div class="import-row" data-slot="monkey">
+      <span class="slot-name" data-i18n="ui.monkey">猴子</span>
+      <span class="slot-file" data-slot-file>—</span>
+      <button class="mini" data-pick="monkey" data-i18n="ui.choose">选择文件</button>
+      <button class="mini ghost" data-clear="monkey" data-i18n="ui.clear">重置</button>
+    </div>
+    <div class="import-row" data-slot="bamboo">
+      <span class="slot-name" data-i18n="ui.bamboo">竹子</span>
+      <span class="slot-file" data-slot-file>—</span>
+      <button class="mini" data-pick="bamboo" data-i18n="ui.choose">选择文件</button>
+      <button class="mini ghost" data-clear="bamboo" data-i18n="ui.clear">重置</button>
+    </div>
+  </div>
+  <p class="panel-note" data-i18n="ui.importNote">
+    拖拽区：把 .glb 文件直接拖到窗口任意位置。文件名含 panda / monkey / bamboo 会自动归类。
+  </p>
+  <input type="file" id="fileInput" accept=".glb,.gltf" hidden />
+</div>
+
+<div id="dropMask" class="drop-mask">
+  <div class="drop-inner"><span class="drop-ico">↓</span><span data-i18n="ui.dropHere">松开导入 .glb</span></div>
+</div>
+
+<!-- ================= MAP ================= -->
+<div id="mapPanel" class="panel map-panel" hidden>
+  <div class="panel-head">
+    <h3 data-i18n="ui.mapTitle">竹林地图</h3>
+    <button class="x" data-close="mapPanel">✕</button>
+  </div>
+  <canvas id="bigMap" width="720" height="720"></canvas>
+  <p class="panel-note" data-i18n="ui.mapNote">金点：可互动物件 · 青点：竹简 · 白点：熊猫 · 棕点：猴子。</p>
+</div>
+
+<!-- ================= CODEX ================= -->
+<div id="codexPanel" class="panel codex-panel" hidden>
+  <div class="panel-head">
+    <h3 data-i18n="ui.codexTitle">竹林图鉴</h3>
+    <button class="x" data-close="codexPanel">✕</button>
+  </div>
+  <div id="codexList" class="codex-list"></div>
+  <p class="panel-note" data-i18n="ui.codexNote">与场景中的事物互动，会逐条解锁科普条目。</p>
+</div>
+
+<!-- ================= QUIZ ================= -->
+<div id="quizPanel" class="panel quiz-panel" hidden>
+  <div class="panel-head">
+    <h3 data-i18n="ui.quizTitle">竹简谜题</h3>
+    <button class="x" data-close="quizPanel">✕</button>
+  </div>
+  <div id="quizProgress" class="quiz-progress"></div>
+  <p id="quizQuestion" class="quiz-q"></p>
+  <div id="quizOptions" class="quiz-options"></div>
+  <p id="quizFeedback" class="quiz-feedback"></p>
+  <p class="panel-note" data-i18n="ui.quizHint">按 1 / 2 / 3 选择答案。</p>
+</div>
+
+<!-- ================= LOADING ================= -->
+<div id="loading" class="loading" hidden>
+  <div class="spinner"></div>
+  <p id="loadingText">加载中…</p>
+</div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "./vendor/three.module.js",
+    "three/addons/": "./vendor/"
+  }
+}
+</script>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>

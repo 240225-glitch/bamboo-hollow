@@ -1,0 +1,295 @@
+import * as THREE from "three";
+import { RGBELoader } from "three/addons/loaders/RGBELoader.js";
+
+const TEX_ROOT = "./assets/textures/";
+const texLoader = new THREE.TextureLoader();
+
+/* ------------------------------------------------------------------ */
+/*  low level texture helpers                                         */
+/* ------------------------------------------------------------------ */
+
+function loadTexture(url, { srgb = false, repeat = [1, 1], offset = [0, 0] } = {}) {
+  const t = texLoader.load(url);
+  t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(repeat[0], repeat[1]);
+  t.offset.set(offset[0], offset[1]);
+  t.anisotropy = 8;
+  return t;
+}
+
+function hasFile(id, kind) {
+  return !(id === "WoodFloor064" && kind === "ao.jpg");
+}
+
+/**
+ * Build a fully PBR material from the ambientCG set.
+ * UVs on house geometry are baked in metres, so repeat stays 1.
+ */
+function pbr(id, {
+  repeat = [1, 1],
+  offset = [0, 0],
+  color = 0xffffff,
+  roughness = 1,
+  metalness = 0,
+  normalScale = 1,
+  aoIntensity = 0.85,
+} = {}) {
+  const base = `${TEX_ROOT}${id}/`;
+  const mat = new THREE.MeshStandardMaterial({
+    color: new THREE.Color(color),
+    map: loadTexture(base + "color.jpg", { srgb: true, repeat, offset }),
+    normalMap: loadTexture(base + "normal.jpg", { repeat, offset }),
+    roughnessMap: loadTexture(base + "rough.jpg", { repeat, offset }),
+    roughness,
+    metalness,
+    normalScale: new THREE.Vector2(normalScale, normalScale),
+  });
+  if (hasFile(id, "ao.jpg")) {
+    mat.aoMap = loadTexture(base + "ao.jpg", { repeat, offset });
+    mat.aoMapIntensity = aoIntensity;
+  }
+  return mat;
+}
+
+/* ------------------------------------------------------------------ */
+/*  procedural small textures                                         */
+/* ------------------------------------------------------------------ */
+
+function canvasTex(size, draw, { srgb = true, repeat = [1, 1] } = {}) {
+  const c = document.createElement("canvas");
+  c.width = c.height = size;
+  draw(c.getContext("2d"), size);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(repeat[0], repeat[1]);
+  t.anisotropy = 4;
+  return t;
+}
+
+function makeTatamiTexture() {
+  return canvasTex(256, (ctx, s) => {
+    ctx.fillStyle = "#b7a96b";
+    ctx.fillRect(0, 0, s, s);
+    // fine horizontal weave
+    for (let y = 0; y < s; y += 2) {
+      const v = 0.82 + Math.random() * 0.18;
+      ctx.fillStyle = `rgba(${190 * v | 0},${178 * v | 0},${112 * v | 0},1)`;
+      ctx.fillRect(0, y, s, 1);
+    }
+    // subtle vertical variation
+    for (let i = 0; i < 400; i++) {
+      ctx.fillStyle = `rgba(120,110,60,${0.03 + Math.random() * 0.05})`;
+      ctx.fillRect(Math.random() * s, Math.random() * s, 1, 3);
+    }
+  }, { repeat: [1, 1] });
+}
+
+function makeTatamiBorder() {
+  return new THREE.MeshStandardMaterial({ color: 0x2c3322, roughness: 0.9 });
+}
+
+function makePaperMaterial() {
+  return new THREE.MeshStandardMaterial({
+    color: 0xf1e6cb,
+    roughness: 0.92,
+    metalness: 0,
+    emissive: new THREE.Color(0xffc98a),
+    emissiveIntensity: 0.16,
+    side: THREE.DoubleSide,
+    transparent: true,
+    opacity: 0.96,
+  });
+}
+
+/* water normal map from layered sine ripples */
+function makeWaterNormal() {
+  const s = 256;
+  const c = document.createElement("canvas");
+  c.width = c.height = s;
+  const ctx = c.getContext("2d");
+  const img = ctx.createImageData(s, s);
+  const data = img.data;
+  const waves = [
+    { ax: 3.0, ay: 1.2, amp: 1.0, phase: 0.4, sp: 1.7 },
+    { ax: -1.4, ay: 2.6, amp: 0.7, phase: 1.9, sp: 1.1 },
+    { ax: 4.5, ay: -0.8, amp: 0.4, phase: 3.1, sp: 2.3 },
+  ];
+  for (let y = 0; y < s; y++) {
+    for (let x = 0; x < s; x++) {
+      let nx = 0, ny = 0;
+      for (const w of waves) {
+        const u = (x / s) * Math.PI * 2;
+        const v = (y / s) * Math.PI * 2;
+        const a = Math.cos(u * w.ax + v * w.ay + w.phase) * w.amp;
+        nx += a * w.ax * 0.06;
+        ny += a * w.ay * 0.06;
+      }
+      const nz = 1;
+      const len = Math.hypot(nx, ny, nz);
+      const i = (y * s + x) * 4;
+      data[i] = ((nx / len) * 0.5 + 0.5) * 255;
+      data[i + 1] = ((ny / len) * 0.5 + 0.5) * 255;
+      data[i + 2] = ((nz / len) * 0.5 + 0.5) * 255;
+      data[i + 3] = 255;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(6, 6);
+  t.colorSpace = THREE.NoColorSpace;
+  return t;
+}
+
+/* leaf atlas */
+function makeLeafAtlas(seed = 0) {
+  return canvasTex(512, (ctx, s) => {
+    ctx.clearRect(0, 0, s, s);
+    const count = 11 + (seed % 3);
+    for (let i = 0; i < count; i++) {
+      ctx.save();
+      const baseX = 256 + (Math.random() - 0.5) * 90;
+      const baseY = 492;
+      ctx.translate(baseX, baseY);
+      const angle = -1.35 + (i / count) * 2.7 + (Math.random() - 0.5) * 0.18;
+      ctx.rotate(angle);
+      const len = 210 + Math.random() * 170;
+      const wid = 15 + Math.random() * 9;
+      const grad = ctx.createLinearGradient(0, 0, 0, -len);
+      grad.addColorStop(0, "#3f5a22");
+      grad.addColorStop(0.35, "#6d8d38");
+      grad.addColorStop(0.72, "#9cb855");
+      grad.addColorStop(1, "#c6d98a");
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.quadraticCurveTo(wid, -len * 0.42, 1, -len);
+      ctx.quadraticCurveTo(-wid, -len * 0.42, 0, 0);
+      ctx.fill();
+      // midrib
+      ctx.strokeStyle = "rgba(235,246,200,.45)";
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(0, -6);
+      ctx.quadraticCurveTo(1.5, -len * 0.5, 1, -len + 6);
+      ctx.stroke();
+      // side veins
+      ctx.strokeStyle = "rgba(60,80,30,.18)";
+      ctx.lineWidth = 0.8;
+      for (let k = 1; k < 6; k++) {
+        const y = -len * (k / 7);
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(wid * 0.55, y - 10);
+        ctx.moveTo(0, y);
+        ctx.lineTo(-wid * 0.55, y - 10);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  });
+}
+
+/* ------------------------------------------------------------------ */
+/*  public API                                                        */
+/* ------------------------------------------------------------------ */
+
+export function createMaterials() {
+  const tatami = makeTatamiTexture();
+  const paper = makePaperMaterial();
+  const waterNormal = makeWaterNormal();
+
+  const M = {
+    wood: pbr("Planks037A", { color: 0xb8a184, normalScale: 1.1 }),
+    woodDark: pbr("Planks037A", { color: 0x7a6449, normalScale: 1.1 }),
+    woodFloor: pbr("WoodFloor064", { color: 0xcbb08a }),
+    plaster: pbr("PaintedPlaster017", { color: 0xe8dfcd }),
+    roof: pbr("RoofingTiles013A", { color: 0x8b9092, normalScale: 1.2 }),
+    stone: pbr("PavingStones151"),
+    stoneDark: pbr("PavingStones151", { color: 0x8e8b7c }),
+    ground: pbr("Ground037", {
+      repeat: [55, 55],
+      color: 0x93a277,
+      normalScale: 0.9,
+      aoIntensity: 1,
+    }),
+    bambooPole: new THREE.MeshStandardMaterial({
+      map: loadTexture(`${TEX_ROOT}Bamboo001C/color.jpg`, {
+        srgb: true, repeat: [1 / 9, 1.35], offset: [0.02, 0.1],
+      }),
+      normalMap: loadTexture(`${TEX_ROOT}Bamboo001C/normal.jpg`, {
+        repeat: [1 / 9, 1.35], offset: [0.02, 0.1],
+      }),
+      roughnessMap: loadTexture(`${TEX_ROOT}Bamboo001C/rough.jpg`, {
+        repeat: [1 / 9, 1.35], offset: [0.02, 0.1],
+      }),
+      color: 0x7fa955,
+      roughness: 1,
+    }),
+    tatami: new THREE.MeshStandardMaterial({
+      map: tatami,
+      roughness: 0.92,
+      color: 0xe8dfb6,
+    }),
+    tatamiBorder: makeTatamiBorder(),
+    paper,
+    darkMetal: new THREE.MeshStandardMaterial({ color: 0x26241f, roughness: 0.48, metalness: 0.7 }),
+    blackWood: new THREE.MeshStandardMaterial({ color: 0x2a241d, roughness: 0.78 }),
+    cloth: new THREE.MeshStandardMaterial({ color: 0x5a3a2c, roughness: 0.95 }),
+    ceramic: new THREE.MeshStandardMaterial({ color: 0x5a6f6a, roughness: 0.28, metalness: 0.1 }),
+    gold: new THREE.MeshStandardMaterial({
+      color: 0xd8b25e, roughness: 0.26, metalness: 0.9, envMapIntensity: 1.3,
+    }),
+    lacquer: new THREE.MeshPhysicalMaterial({
+      color: 0x7a1f18, roughness: 0.22, metalness: 0.05,
+      clearcoat: 1, clearcoatRoughness: 0.18,
+    }),
+    silk: new THREE.MeshStandardMaterial({ color: 0x8f2b2b, roughness: 0.88 }),
+    waterNormal,
+  };
+
+  // leaf materials — three variants share the same instancing code
+  M.leaves = [0, 1, 2].map((i) => {
+    const tex = makeLeafAtlas(i);
+    tex.anisotropy = 4;
+    return new THREE.MeshStandardMaterial({
+      map: tex,
+      alphaTest: 0.45,
+      side: THREE.DoubleSide,
+      roughness: 0.65,
+      metalness: 0,
+      emissive: new THREE.Color(0x16240c),
+      emissiveIntensity: 0.08,
+    });
+  });
+
+  M.water = new THREE.MeshPhysicalMaterial({
+    color: 0x1f3a33,
+    roughness: 0.05,
+    metalness: 0.0,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.08,
+    ior: 1.33,
+    envMapIntensity: 1.5,
+    normalMap: waterNormal,
+    normalScale: new THREE.Vector2(0.4, 0.4),
+    transparent: true,
+    opacity: 0.96,
+  });
+
+  return M;
+}
+
+export async function loadHDRI(renderer) {
+  const loader = new RGBELoader();
+  loader.setPath("./assets/hdri/");
+  const tex = await loader.loadAsync("sunny_vondelpark_1k.hdr");
+  tex.mapping = THREE.EquirectangularReflectionMapping;
+
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const env = pmrem.fromEquirectangular(tex).texture;
+  pmrem.dispose();
+  return { source: tex, env };
+}

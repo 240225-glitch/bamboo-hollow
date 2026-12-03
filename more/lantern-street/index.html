@@ -1,0 +1,909 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0a0612">
+<title>Lantern Street — a night walk</title>
+<style>
+  :root{
+    --ink:#f7ecd9;
+    --red:#ff4a35;
+    --gold:#ffcf7a;
+    --dim:rgba(247,236,217,.55);
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0;background:#05040a;overflow:hidden}
+  body{
+    font-family:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;
+    color:var(--ink);
+    -webkit-font-smoothing:antialiased;
+  }
+  #scene{position:fixed;inset:0;display:block;cursor:crosshair;touch-action:none}
+
+  /* ---------- HUD ---------- */
+  .hud{position:fixed;inset:0;pointer-events:none;z-index:2}
+  .brand{
+    position:absolute;left:clamp(18px,3vw,42px);top:clamp(16px,3vh,34px);
+    display:flex;gap:14px;align-items:flex-start;
+  }
+  .seal{
+    width:42px;height:42px;border-radius:6px;
+    background:linear-gradient(160deg,#e63a25,#a8170c);
+    border:1px solid rgba(255,207,122,.55);
+    display:grid;place-items:center;
+    font-size:22px;line-height:1;color:#ffe9c8;
+    box-shadow:0 6px 26px rgba(255,74,53,.35), inset 0 1px 0 rgba(255,255,255,.18);
+    font-family:"Songti SC",SimSun,serif;
+  }
+  .brand h1{
+    margin:0;font-size:clamp(17px,1.5vw,21px);font-weight:600;letter-spacing:.14em;
+    text-transform:uppercase;
+  }
+  .brand p{margin:3px 0 0;font-size:12.5px;letter-spacing:.22em;color:var(--dim);text-transform:uppercase}
+
+  .counter{
+    position:absolute;right:clamp(18px,3vw,42px);top:clamp(20px,3vh,38px);
+    text-align:right;font-size:12px;letter-spacing:.2em;text-transform:uppercase;color:var(--dim);
+  }
+  .counter b{display:block;font-size:26px;letter-spacing:.06em;color:var(--gold);font-weight:500;margin-top:4px}
+  .counter b span{color:var(--dim);font-size:14px}
+
+  .hint{
+    position:absolute;left:50%;bottom:clamp(18px,4vh,34px);transform:translateX(-50%);
+    font-size:12px;letter-spacing:.22em;text-transform:uppercase;color:var(--dim);
+    display:flex;gap:10px;align-items:center;white-space:nowrap;
+    transition:opacity .8s ease;
+  }
+  .hint i{display:block;width:1px;height:18px;background:linear-gradient(transparent,var(--gold),transparent);opacity:.6}
+
+  .controls{
+    position:absolute;right:clamp(18px,3vw,42px);bottom:clamp(18px,4vh,34px);
+    display:flex;gap:8px;pointer-events:auto;
+  }
+  .controls button{
+    width:40px;height:40px;border-radius:50%;
+    background:rgba(20,12,24,.55);border:1px solid rgba(255,207,122,.25);
+    color:var(--ink);font-size:15px;cursor:pointer;display:grid;place-items:center;
+    backdrop-filter:blur(8px);transition:border-color .2s,background .2s,transform .2s;
+  }
+  .controls button:hover{border-color:rgba(255,207,122,.7);transform:translateY(-1px)}
+  .controls button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+
+  /* ---------- lantern card ---------- */
+  .card{
+    position:fixed;z-index:3;left:50%;bottom:clamp(74px,11vh,110px);transform:translate(-50%,14px);
+    width:min(420px,calc(100vw - 40px));
+    background:linear-gradient(170deg,rgba(29,13,22,.94),rgba(16,8,16,.96));
+    border:1px solid rgba(255,207,122,.28);
+    border-radius:14px;padding:22px 24px 20px;
+    box-shadow:0 24px 70px rgba(0,0,0,.65), 0 0 0 1px rgba(0,0,0,.4) inset, 0 0 60px rgba(255,90,60,.12);
+    opacity:0;pointer-events:none;transition:opacity .35s ease,transform .35s cubic-bezier(.2,.8,.3,1);
+    backdrop-filter:blur(14px);
+  }
+  .card[data-open="true"]{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+  .card .glyph{
+    position:absolute;right:18px;top:-6px;font-size:86px;line-height:1;
+    font-family:"Songti SC",SimSun,serif;color:#ff6a44;opacity:.16;
+  }
+  .card h2{margin:0;font-size:15px;letter-spacing:.2em;text-transform:uppercase;color:var(--gold);font-weight:600}
+  .card .py{margin:2px 0 12px;font-size:13px;color:var(--dim);letter-spacing:.12em}
+  .card p{margin:0;font-size:14.5px;line-height:1.62;color:#e9dcc9;max-width:34ch}
+  .card .row{display:flex;justify-content:space-between;align-items:center;margin-top:18px}
+  .card .row span{font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:var(--dim)}
+  .card button{
+    background:none;border:0;color:var(--gold);font:inherit;font-size:12px;letter-spacing:.16em;
+    text-transform:uppercase;cursor:pointer;padding:6px 0;
+  }
+  .card button:hover{color:#fff}
+
+  .toast{
+    position:fixed;z-index:4;left:50%;top:12vh;transform:translate(-50%,-8px);
+    font-size:13px;letter-spacing:.24em;text-transform:uppercase;color:var(--gold);
+    opacity:0;transition:opacity .5s ease,transform .5s ease;pointer-events:none;text-align:center;
+  }
+  .toast[data-on="true"]{opacity:1;transform:translate(-50%,0)}
+
+  @media (max-width:560px){
+    .brand p{display:none}
+    .hint{font-size:10px;letter-spacing:.14em}
+    .counter b{font-size:22px}
+  }
+  @media (prefers-reduced-motion:reduce){
+    .card{transition:none}
+  }
+</style>
+</head>
+<body>
+<canvas id="scene" role="img" tabindex="0"
+        aria-label="A night walk down a Chinese lantern festival street. Scroll, swipe or press the up arrow to walk. Click a lantern to read its meaning."></canvas>
+
+<div class="hud">
+  <div class="brand">
+    <div class="seal" aria-hidden="true">灯</div>
+    <div>
+      <h1>Lantern Street</h1>
+      <p>元宵 · a night walk</p>
+    </div>
+  </div>
+
+  <div class="counter" aria-live="polite">
+    lanterns lit
+    <b><span id="litCount">0</span> / 6</b>
+  </div>
+
+  <div class="hint" id="hint">
+    <i></i> scroll or swipe to walk <i></i>
+  </div>
+
+  <div class="controls">
+    <button id="pauseBtn" aria-label="Pause walking" title="Pause / resume">❚❚</button>
+    <button id="soundBtn" aria-label="Toggle sound" title="Sound on / off">♪</button>
+  </div>
+</div>
+
+<div class="card" id="card" role="dialog" aria-modal="false" aria-labelledby="cardTitle" data-open="false">
+  <div class="glyph" aria-hidden="true" id="cardGlyph">福</div>
+  <h2 id="cardTitle">Blessing</h2>
+  <div class="py" id="cardPy">fú</div>
+  <p id="cardText"></p>
+  <div class="row">
+    <span>click another lantern</span>
+    <button id="cardClose">close · esc</button>
+  </div>
+</div>
+
+<div class="toast" id="toast" data-on="false">every lantern lit · 新年快乐</div>
+
+<script>
+(() => {
+  "use strict";
+
+  /* ------------------------------------------------------------------ *
+   *  Lantern Street — a single-file night walk.
+   *  Canvas 2D, no external assets, no build step.
+   * ------------------------------------------------------------------ */
+
+  const cvs = document.getElementById("scene");
+  const ctx = cvs.getContext("2d", { alpha: false });
+  const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  let W = 0, H = 0, DPR = 1, HORIZON = 0, FOCAL = 1000;
+
+  const cam = { x: 0, y: 1.78, z: 0, speed: 0 };
+  const state = {
+    t: 0, paused: false, lit: new Set(), cardType: null,
+    fps: 60, frames: 0, fpsT: 0, lastFrame: 0, running: true,
+  };
+
+  /* ---------------------------- palette ----------------------------- */
+
+  const TYPES = [
+    { id:"fu",   ch:"福", py:"fú",   name:"Blessing", body:"#e8361f", glow:"#ff7a45",
+      text:"The character 福 means good fortune. Hung upside down it becomes a pun — “fortune has arrived” — because the words for “upside down” and “to arrive” sound alike." },
+    { id:"chun", ch:"春", py:"chūn", name:"Spring",   body:"#e02052", glow:"#ff5a86",
+      text:"Spring Festival is another name for Chinese New Year. Red and gold mark the end of winter and the return of light — the whole street is dressed in it." },
+    { id:"long", ch:"龙", py:"lóng", name:"Dragon",   body:"#d99a1e", glow:"#ffc95e",
+      text:"The dragon brings rain, rivers and good harvests. A dragon lantern is carried by a whole team, so it turns and dips as if it were alive." },
+    { id:"yu",   ch:"鱼", py:"yú",   name:"Fish",     body:"#e05a10", glow:"#ff9a4a",
+      text:"Fish 鱼 sounds like 余, “surplus”. A fish lantern wishes you enough left over at the end of the year — 年年有余, abundance every year." },
+    { id:"lian", ch:"莲", py:"lián", name:"Lotus",    body:"#c2266e", glow:"#ff6fa6",
+      text:"The lotus rises clean out of muddy water, so it stands for purity and for a wish that worries will not stick to you." },
+    { id:"deng", ch:"灯", py:"dēng", name:"Lamp",     body:"#c94a12", glow:"#ffd27a",
+      text:"灯 dēng is the lantern itself. On the fifteenth night of the new year, lanterns are released so that the year’s bad luck floats away with them." },
+  ];
+  const byId = Object.fromEntries(TYPES.map(t => [t.id, t]));
+
+  /* ------------------------- pre-rendered art ----------------------- */
+
+  const SPR = 128;                 // sprite resolution
+  const bodySprites = {};          // per type
+  const glowSprites = {};          // per type
+
+  function makeBodySprite(type) {
+    const c = document.createElement("canvas");
+    c.width = c.height = SPR;
+    const g = c.getContext("2d");
+    const cx = SPR / 2, cy = SPR / 2;
+    const rx = SPR * 0.30, ry = SPR * 0.38;
+
+    // outer glass
+    const grad = g.createRadialGradient(cx - rx * .25, cy - ry * .3, 2, cx, cy, ry * 1.1);
+    grad.addColorStop(0, "#fff2d6");
+    grad.addColorStop(.28, type.body);
+    grad.addColorStop(.85, type.body);
+    grad.addColorStop(1, "rgba(70,8,4,.95)");
+    g.fillStyle = grad;
+    g.beginPath();
+    g.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+    g.fill();
+
+    // ribs
+    g.save();
+    g.clip();
+    g.strokeStyle = "rgba(255,214,160,.22)";
+    g.lineWidth = 1;
+    for (let i = -3; i <= 3; i++) {
+      g.beginPath();
+      g.ellipse(cx, cy, Math.abs(i / 3.2) * rx + 0.4, ry, 0, 0, Math.PI * 2);
+      g.stroke();
+    }
+    g.restore();
+
+    // character
+    g.fillStyle = "rgba(255,236,196,.92)";
+    g.font = `${Math.round(SPR * .30)}px "Songti SC","Noto Serif SC",SimSun,serif`;
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    g.shadowColor = "rgba(255,190,120,.85)";
+    g.shadowBlur = 8;
+    g.fillText(type.ch, cx, cy + 1);
+    g.shadowBlur = 0;
+
+    // gold caps
+    g.fillStyle = "#e0a94a";
+    g.beginPath(); g.ellipse(cx, cy - ry + 1, rx * .42, ry * .07, 0, 0, Math.PI * 2); g.fill();
+    g.beginPath(); g.ellipse(cx, cy + ry - 1, rx * .42, ry * .07, 0, 0, Math.PI * 2); g.fill();
+
+    // tassel
+    g.strokeStyle = "rgba(226,168,86,.85)";
+    g.lineWidth = 1.4;
+    g.beginPath(); g.moveTo(cx, cy + ry); g.lineTo(cx, cy + ry + SPR * .10); g.stroke();
+    g.beginPath();
+    g.moveTo(cx, cy + ry + SPR * .10);
+    for (let i = -2; i <= 2; i++) {
+      g.moveTo(cx, cy + ry + SPR * .09);
+      g.lineTo(cx + i * 2.2, cy + ry + SPR * .18);
+    }
+    g.stroke();
+    return c;
+  }
+
+  function makeGlowSprite(type) {
+    const S = 256;
+    const c = document.createElement("canvas");
+    c.width = c.height = S;
+    const g = c.getContext("2d");
+    const grad = g.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2);
+    grad.addColorStop(0, hexA(type.glow, .95));
+    grad.addColorStop(.18, hexA(type.glow, .55));
+    grad.addColorStop(.45, hexA(type.glow, .18));
+    grad.addColorStop(1, hexA(type.glow, 0));
+    g.fillStyle = grad;
+    g.fillRect(0, 0, S, S);
+    return c;
+  }
+
+  function hexA(hex, a) {
+    const n = parseInt(hex.slice(1), 16);
+    return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
+  }
+
+  for (const t of TYPES) {
+    bodySprites[t.id] = makeBodySprite(t);
+    glowSprites[t.id] = makeGlowSprite(t);
+  }
+
+  /* ----------------------------- world ------------------------------ */
+
+  const GARLAND_STEP = 8.5;     // distance between strings across the street
+  const WORLD_LEN = 240;        // how far the street runs
+  const garlands = [];
+  const buildings = [];
+  const people = [];
+  const embers = [];
+  const stars = [];
+
+  function rnd(a, b) { return a + Math.random() * (b - a); }
+
+  function buildWorld() {
+    for (let z = 0; z < WORLD_LEN; z += GARLAND_STEP) {
+      const list = [];
+      const n = 4 + Math.floor(Math.random() * 2);
+      for (let i = 0; i < n; i++) {
+        const u = (i + .5) / n;                 // 0..1 across the street
+        const x = -4.6 + u * 9.2;
+        const sag = 1.15 * (1 - Math.pow((x / 4.6), 2));   // catenary-ish
+        list.push({
+          x,
+          y: 4.62 - sag,
+          type: TYPES[(Math.random() * TYPES.length) | 0],
+          phase: Math.random() * Math.PI * 2,
+          scale: rnd(.92, 1.12),
+        });
+      }
+      garlands.push({ z, list, twist: rnd(-.03, .03) });
+    }
+
+    for (let z = -6; z < WORLD_LEN + 20; z += 6) {
+      for (const side of [-1, 1]) {
+        buildings.push({
+          z, side,
+          w: rnd(4.2, 5.4),
+          h: rnd(6.5, 10.5),
+          tone: rnd(0, 1),
+          windows: Array.from({ length: 3 + ((Math.random() * 3) | 0) }, () => ({
+            y: rnd(1.6, 4.4), u: rnd(.15, .85), on: Math.random() > .45,
+          })),
+        });
+      }
+    }
+
+    for (let i = 0; i < 7; i++) {
+      people.push({
+        z: rnd(4, 60), x: rnd(-3.2, 3.2), dir: Math.random() > .5 ? 1 : -1,
+        speed: rnd(.6, 1.3), bob: Math.random() * 6, h: rnd(.95, 1.1),
+      });
+    }
+
+    for (let i = 0; i < 70; i++) {
+      embers.push({
+        x: Math.random(), y: Math.random(), vy: rnd(.004, .022),
+        vx: rnd(-.004, .004), r: rnd(.6, 2.1), a: rnd(.15, .6),
+        ph: Math.random() * 6.28, warm: Math.random() > .3,
+      });
+    }
+
+    for (let i = 0; i < 160; i++) {
+      stars.push({ x: Math.random(), y: Math.random() * .55, r: rnd(.4, 1.3), a: rnd(.15, .75) });
+    }
+  }
+  buildWorld();
+
+  /* ---------------------------- lifecycle --------------------------- */
+
+  function resize() {
+    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth; H = window.innerHeight;
+    cvs.width = Math.round(W * DPR);
+    cvs.height = Math.round(H * DPR);
+    cvs.style.width = W + "px";
+    cvs.style.height = H + "px";
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    HORIZON = Math.round(H * .575);
+    FOCAL = Math.max(760, W * .95);
+  }
+  resize();
+  addEventListener("resize", resize);
+
+  const project = (x, y, z) => {
+    const dz = z - cam.z;
+    if (dz < .45) return null;
+    const s = FOCAL / dz;
+    return { x: W / 2 + (x - cam.x) * s, y: HORIZON + (cam.y - y) * s, s, dz };
+  };
+
+  /* ------------------------------ draw ------------------------------ */
+
+  const projected = [];   // { lan, x, y, r, dz } for hit-testing
+
+  function drawSky(t) {
+    const g = ctx.createLinearGradient(0, 0, 0, HORIZON + H * .18);
+    g.addColorStop(0, "#07060f");
+    g.addColorStop(.45, "#0b0a1c");
+    g.addColorStop(.78, "#1a0f22");
+    g.addColorStop(1, "#2b1220");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+
+    // stars
+    for (const s of stars) {
+      const tw = .55 + .45 * Math.sin(t * 1.6 + s.x * 40);
+      ctx.globalAlpha = s.a * tw * .9;
+      ctx.fillStyle = "#ffeccd";
+      ctx.beginPath();
+      ctx.arc(s.x * W, s.y * HORIZON * .95, s.r, 0, 6.283);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    // moon
+    const mx = W * .78, my = H * .19, mr = Math.max(22, Math.min(W, H) * .035);
+    const halo = ctx.createRadialGradient(mx, my, mr * .5, mx, my, mr * 6);
+    halo.addColorStop(0, "rgba(255,238,205,.30)");
+    halo.addColorStop(.35, "rgba(255,220,180,.08)");
+    halo.addColorStop(1, "rgba(255,220,180,0)");
+    ctx.fillStyle = halo;
+    ctx.beginPath(); ctx.arc(mx, my, mr * 6, 0, 6.283); ctx.fill();
+
+    const disc = ctx.createRadialGradient(mx - mr * .3, my - mr * .3, mr * .1, mx, my, mr);
+    disc.addColorStop(0, "#fff8e6");
+    disc.addColorStop(.85, "#f3dcb4");
+    disc.addColorStop(1, "#d9b98a");
+    ctx.fillStyle = disc;
+    ctx.beginPath(); ctx.arc(mx, my, mr, 0, 6.283); ctx.fill();
+
+    // horizon haze
+    const hz = ctx.createLinearGradient(0, HORIZON - H * .16, 0, HORIZON + H * .05);
+    hz.addColorStop(0, "rgba(255,120,60,0)");
+    hz.addColorStop(.75, "rgba(255,110,50,.16)");
+    hz.addColorStop(1, "rgba(255,150,70,.04)");
+    ctx.fillStyle = hz;
+    ctx.fillRect(0, HORIZON - H * .16, W, H * .22);
+  }
+
+  function drawGround() {
+    const g = ctx.createLinearGradient(0, HORIZON, 0, H);
+    g.addColorStop(0, "#120a16");
+    g.addColorStop(.35, "#0d0710");
+    g.addColorStop(1, "#07050b");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, HORIZON, W, H - HORIZON);
+
+    // paving stones converging to the vanishing point
+    ctx.strokeStyle = "rgba(255,190,130,.045)";
+    ctx.lineWidth = 1;
+    for (let i = -9; i <= 9; i++) {
+      const near = project(i * 1.1, 0, cam.z + 2.2);
+      const far = project(i * 1.1, 0, cam.z + 60);
+      if (!near || !far) continue;
+      ctx.beginPath(); ctx.moveTo(near.x, near.y); ctx.lineTo(far.x, far.y); ctx.stroke();
+    }
+    for (let k = 1; k <= 14; k++) {
+      const z = cam.z + Math.pow(k, 1.9) * .9 + 2;
+      const p = project(.0, 0, z);
+      if (!p) continue;
+      const l = project(-12, 0, z), r = project(12, 0, z);
+      if (!l || !r) continue;
+      ctx.globalAlpha = Math.max(0, .16 - k * .009);
+      ctx.beginPath(); ctx.moveTo(l.x, l.y); ctx.lineTo(r.x, r.y); ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function drawBuildings() {
+    const list = buildings
+      .filter(b => b.z - cam.z > -2 && b.z - cam.z < 95)
+      .sort((a, b) => b.z - a.z);
+
+    for (const b of list) {
+      const x = b.side * (5.9 + b.w * .06);
+      const z0 = b.z, z1 = b.z + 5.4;
+      const a = project(x, 0, z0), bt = project(x, b.h, z0);
+      const c = project(x, 0, z1), d = project(x, b.h, z1);
+      if (!a || !bt || !c || !d) continue;
+
+      const shade = b.side < 0 ? 7 : 11;
+      const grad = ctx.createLinearGradient(0, bt.y, 0, a.y);
+      grad.addColorStop(0, `rgb(${shade + 6},${shade + 4},${shade + 14})`);
+      grad.addColorStop(.55, `rgb(${shade},${shade - 1},${shade + 5})`);
+      grad.addColorStop(1, `rgb(${shade + 2},${shade - 2},${shade})`);
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y); ctx.lineTo(bt.x, bt.y);
+      ctx.lineTo(d.x, d.y); ctx.lineTo(c.x, c.y);
+      ctx.closePath(); ctx.fill();
+
+      // eave + roof trim
+      ctx.strokeStyle = "rgba(255,150,95,.13)";
+      ctx.lineWidth = Math.max(1, 1.6 * (1 - (z0 - cam.z) / 110));
+      ctx.beginPath(); ctx.moveTo(bt.x, bt.y); ctx.lineTo(d.x, d.y); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(bt.x, bt.y + 2); ctx.lineTo(bt.x, a.y); ctx.stroke();
+
+      // windows, projected as true quads on the wall plane
+      for (const w of b.windows) {
+        if (!w.on) continue;
+        const wz = z0 + .9 + w.u * 3.6;
+        const hw = .34, hh = .42;
+        const q1 = project(x, w.y - hh, wz), q2 = project(x, w.y - hh, wz + .78);
+        const q3 = project(x, w.y + hh, wz + .78), q4 = project(x, w.y + hh, wz);
+        if (!q1 || !q2 || !q3 || !q4) continue;
+        const flick = .62 + .28 * Math.sin(state.t * 1.7 + w.u * 31);
+        ctx.globalAlpha = flick * Math.min(1, (wz - cam.z) / 3);
+        ctx.fillStyle = "rgba(255,176,96,.85)";
+        ctx.beginPath();
+        ctx.moveTo(q1.x, q1.y); ctx.lineTo(q2.x, q2.y);
+        ctx.lineTo(q3.x, q3.y); ctx.lineTo(q4.x, q4.y);
+        ctx.closePath(); ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  function drawGarland(g) {
+    const dz = g.z - cam.z;
+    if (dz < .6 || dz > 95) return;
+
+    // the string itself
+    const left = project(-4.75, 4.62, g.z);
+    const right = project(4.75, 4.62, g.z);
+    if (left && right) {
+      const mid = project(0, 3.45, g.z);
+      ctx.strokeStyle = "rgba(255,196,130,.20)";
+      ctx.lineWidth = Math.max(.6, 2.4 / dz);
+      ctx.beginPath();
+      ctx.moveTo(left.x, left.y);
+      ctx.quadraticCurveTo(mid.x, mid.y + 2, right.x, right.y);
+      ctx.stroke();
+    }
+  }
+
+  function drawLantern(lan, gz) {
+    const p = project(lan.x, lan.y, gz);
+    if (!p) return;
+    const dz = p.dz;
+    const fade = Math.min(1, Math.max(0, (dz - 2.1) / 2.4)) * Math.min(1, Math.max(0, (95 - dz) / 25));
+    if (fade <= 0.01) return;
+
+    const flick = .86 + .14 * Math.sin(state.t * 2.2 + lan.phase) + .04 * Math.sin(state.t * 7.3 + lan.phase * 2);
+    let size = Math.min(1.15, lan.scale) * 1.9 * p.s;            // px height
+    size = Math.min(size, H * .42);
+    if (size < 1.2) return;
+
+    const sway = reduceMotion ? 0 : .045 * Math.sin(state.t * .9 + lan.phase);
+
+    // ground reflection first (under everything)
+    if (dz < 34) {
+      const gp = project(lan.x, 0, gz);
+      if (gp) {
+        const rw = size * .55, rh = size * .90;
+        ctx.globalAlpha = .30 * fade * flick * Math.max(0, 1 - dz / 34);
+        ctx.globalCompositeOperation = "lighter";
+        ctx.drawImage(glowSprites[lan.type.id], gp.x - rw, gp.y - rh * .35, rw * 2, rh * 1.1);
+        ctx.globalCompositeOperation = "source-over";
+        ctx.globalAlpha = 1;
+      }
+    }
+
+    ctx.save();
+    ctx.translate(p.x, p.y);
+    ctx.rotate(sway);
+
+    // glow
+    const gr = size * 3.1;
+    ctx.globalCompositeOperation = "lighter";
+    ctx.globalAlpha = .55 * fade * flick;
+    ctx.drawImage(glowSprites[lan.type.id], -gr / 2, -gr / 2, gr, gr);
+    ctx.globalCompositeOperation = "source-over";
+
+    // body: the lantern inside the 128px sprite is 0.76 of the sprite tall
+    ctx.globalAlpha = fade;
+    const S = size / (SPR * .38 * 2 / SPR);           // sprite size that makes the body `size` tall
+    ctx.drawImage(bodySprites[lan.type.id], -S / 2, -S / 2, S, S);
+    ctx.globalAlpha = 1;
+    ctx.restore();
+
+    if (dz < 26) {
+      projected.push({ lan, x: p.x, y: p.y, r: Math.max(16, size * .55), dz, gz });
+    }
+  }
+
+  function drawPeople() {
+    for (const p of people) {
+      const dz = p.z - cam.z;
+      if (dz < 1.5 || dz > 70) continue;
+      const worldX = p.x + Math.sin(state.t * .35 + p.bob) * .25;
+      const base = project(worldX, 0, p.z);
+      if (!base) continue;
+      const h = 1.7 * p.h * base.s;              // full body height in px
+      if (h < 12) continue;
+      const alpha = Math.min(1, (dz - 1.5) / 5) * Math.min(1, (70 - dz) / 18);
+      const bob = reduceMotion ? 0 : Math.abs(Math.sin(state.t * 3.1 + p.bob)) * h * .015;
+
+      const y = base.y - bob;
+      const headR = h * .068;
+      const shoulder = h * .062;
+      const hip = h * .048;
+      const neck = y - h * .80;
+      const torsoTop = y - h * .76;
+      const torsoBot = y - h * .40;
+
+      ctx.globalAlpha = alpha * .94;
+      ctx.fillStyle = "#07050c";
+
+      // legs
+      ctx.beginPath();
+      ctx.moveTo(base.x - hip * 1.05, torsoBot);
+      ctx.lineTo(base.x - hip * .35, y);
+      ctx.lineTo(base.x - hip * .08, y);
+      ctx.lineTo(base.x - hip * .15, torsoBot);
+      ctx.closePath(); ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(base.x + hip * 1.05, torsoBot);
+      ctx.lineTo(base.x + hip * .35, y);
+      ctx.lineTo(base.x + hip * .08, y);
+      ctx.lineTo(base.x + hip * .15, torsoBot);
+      ctx.closePath(); ctx.fill();
+
+      // torso: shoulders wider than hips, soft coat
+      ctx.beginPath();
+      ctx.moveTo(base.x - shoulder, torsoTop + h * .02);
+      ctx.quadraticCurveTo(base.x - shoulder * 1.15, torsoBot - h * .06, base.x - hip * 1.1, torsoBot);
+      ctx.lineTo(base.x + hip * 1.1, torsoBot);
+      ctx.quadraticCurveTo(base.x + shoulder * 1.15, torsoBot - h * .06, base.x + shoulder, torsoTop + h * .02);
+      ctx.quadraticCurveTo(base.x, torsoTop - h * .03, base.x - shoulder, torsoTop + h * .02);
+      ctx.closePath(); ctx.fill();
+
+      // neck + head
+      ctx.fillRect(base.x - h * .014, neck, h * .028, h * .05);
+      ctx.beginPath();
+      ctx.arc(base.x, neck - headR * .85, headR, 0, 6.283);
+      ctx.fill();
+
+      // warm rim light from the lanterns
+      ctx.globalCompositeOperation = "lighter";
+      const rim = ctx.createLinearGradient(base.x - shoulder, 0, base.x + shoulder, 0);
+      rim.addColorStop(0, "rgba(255,150,80,0)");
+      rim.addColorStop(1, "rgba(255,150,80,.22)");
+      ctx.fillStyle = rim;
+      ctx.beginPath();
+      ctx.moveTo(base.x + shoulder * .2, torsoTop + h * .02);
+      ctx.quadraticCurveTo(base.x + shoulder * 1.15, torsoBot - h * .06, base.x + hip * 1.1, torsoBot);
+      ctx.lineTo(base.x + hip * .2, torsoBot);
+      ctx.quadraticCurveTo(base.x + shoulder * .2, torsoBot - h * .2, base.x + shoulder * .2, torsoTop + h * .02);
+      ctx.closePath(); ctx.fill();
+      ctx.globalCompositeOperation = "source-over";
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  function drawEmbers(dt) {
+    ctx.globalCompositeOperation = "lighter";
+    for (const e of embers) {
+      e.y -= e.vy * dt * 60 * .016;
+      e.x += (e.vx + Math.sin(state.t * .8 + e.ph) * .0006) * dt * 60 * .016;
+      if (e.y < -.05) { e.y = 1.05; e.x = Math.random(); }
+      if (e.x < -.05) e.x = 1.05;
+      if (e.x > 1.05) e.x = -.05;
+      const px = e.x * W, py = e.y * H;
+      const a = e.a * (.6 + .4 * Math.sin(state.t * 3 + e.ph));
+      ctx.fillStyle = e.warm ? `rgba(255,176,90,${a})` : `rgba(255,226,190,${a * .8})`;
+      ctx.beginPath(); ctx.arc(px, py, e.r, 0, 6.283); ctx.fill();
+    }
+    ctx.globalCompositeOperation = "source-over";
+  }
+
+  function drawVignette() {
+    const g = ctx.createRadialGradient(W * .5, H * .52, Math.min(W, H) * .28, W * .5, H * .52, Math.max(W, H) * .78);
+    g.addColorStop(0, "rgba(0,0,0,0)");
+    g.addColorStop(1, "rgba(0,0,0,.62)");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+  }
+
+  /* ------------------------------ loop ------------------------------ */
+
+  function frame(now) {
+    if (!state.running) return;
+    const dt = Math.min(.05, (now - (state.lastFrame || now)) / 1000);
+    state.lastFrame = now;
+    advance(dt);
+    requestAnimationFrame(frame);
+  }
+
+  function advance(dt) {
+    state.t += dt;
+
+    // fps
+    state.frames++;
+    state.fpsT += dt;
+    if (state.fpsT >= .5) { state.fps = Math.round(state.frames / state.fpsT); state.frames = 0; state.fpsT = 0; }
+
+    // camera
+    if (!state.paused) {
+      const target = (reduceMotion ? 0 : 1.15);
+      cam.speed += (target - cam.speed) * Math.min(1, dt * 2.2);
+      cam.z += cam.speed * dt;
+    }
+
+    // recycle the street behind the walker — the night never ends
+    for (const g of garlands) if (g.z - cam.z < -10) g.z += WORLD_LEN;
+    for (const b of buildings) if (b.z - cam.z < -12) b.z += WORLD_LEN;
+    for (const p of people) if (p.z - cam.z < 1.5) p.z += 58;
+
+    projected.length = 0;
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+
+    drawSky(state.t);
+    drawGround();
+
+    const zw = buildings.filter(b => b.z - cam.z > -4 && b.z - cam.z < 95)
+      .sort((a, b) => b.z - a.z);
+    // buildings + ground objects sorted back to front
+    const queue = [];
+    for (const g of garlands) {
+      const dz = g.z - cam.z;
+      if (dz > .6 && dz < 95) queue.push({ z: dz, kind: "garland", g });
+    }
+    for (const b of zw) queue.push({ z: b.z - cam.z, kind: "building", b });
+    queue.sort((a, b) => b.z - a.z);
+
+    // re-draw buildings (drawBuildings handles its own sorting; call here to keep order simple)
+    drawBuildings();
+
+    for (const q of queue) {
+      if (q.kind === "garland") {
+        drawGarland(q.g);
+        const order = q.g.list.slice().sort((a, b) => b.y - a.y);
+        for (const lan of order) drawLantern(lan, q.g.z);
+      }
+    }
+
+    drawPeople();
+    drawEmbers(dt);
+    drawVignette();
+
+    if (!state.paused) {
+      const h = document.getElementById("hint");
+      if (h && state.t > 6) h.style.opacity = "0";
+    }
+  }
+
+  /* ---------------------------- interaction -------------------------- */
+
+  const card = document.getElementById("card");
+  const cardTitle = document.getElementById("cardTitle");
+  const cardPy = document.getElementById("cardPy");
+  const cardText = document.getElementById("cardText");
+  const cardGlyph = document.getElementById("cardGlyph");
+  const litCount = document.getElementById("litCount");
+  const toast = document.getElementById("toast");
+
+  function openCard(type) {
+    state.cardType = type;
+    cardTitle.textContent = type.name;
+    cardPy.textContent = `${type.py} · ${type.ch}`;
+    cardText.textContent = type.text;
+    cardGlyph.textContent = type.ch;
+    card.dataset.open = "true";
+
+    if (!state.lit.has(type.id)) {
+      state.lit.add(type.id);
+      litCount.textContent = String(state.lit.size);
+      chime(state.lit.size);
+      if (state.lit.size === TYPES.length) {
+        toast.dataset.on = "true";
+        setTimeout(() => { toast.dataset.on = "false"; }, 4200);
+      }
+    }
+  }
+
+  function closeCard() {
+    card.dataset.open = "false";
+    state.cardType = null;
+  }
+  document.getElementById("cardClose").addEventListener("click", closeCard);
+
+  // hit test on click / tap
+  function hit(x, y) {
+    let best = null;
+    for (const h of projected) {
+      const dx = x - h.x, dy = y - h.y;
+      if (dx * dx + dy * dy <= h.r * h.r * 1.35) {
+        if (!best || h.dz < best.dz) best = h;
+      }
+    }
+    return best;
+  }
+
+  cvs.addEventListener("pointerdown", (e) => {
+    const r = cvs.getBoundingClientRect();
+    const h = hit(e.clientX - r.left, e.clientY - r.top);
+    if (h) openCard(h.lan.type);
+  });
+
+  // walking
+  const WALK_KEYS = new Set(["ArrowUp", "ArrowDown", "PageUp", "PageDown", "w", "s"]);
+  let keyWalk = 0;
+  addEventListener("keydown", (e) => {
+    if (e.key === "Escape") { closeCard(); return; }
+    if (e.key === " ") { e.preventDefault(); togglePause(); return; }
+    if (WALK_KEYS.has(e.key)) {
+      e.preventDefault();
+      keyWalk = e.key === "ArrowDown" || e.key === "s" || e.key === "PageDown" ? -.55 : 1;
+      state.paused = false;
+      document.getElementById("pauseBtn").textContent = "❚❚";
+    }
+  });
+  addEventListener("keyup", () => { keyWalk = 0; });
+
+  let wheelVel = 0;
+  cvs.addEventListener("wheel", (e) => {
+    e.preventDefault();
+    wheelVel += Math.sign(e.deltaY) * .55;
+    document.getElementById("hint").style.opacity = "0";
+  }, { passive: false });
+
+  let dragY = null;
+  cvs.addEventListener("pointerdown", e => { dragY = e.clientY; });
+  addEventListener("pointerup", () => { dragY = null; });
+  addEventListener("pointermove", e => {
+    if (dragY === null) return;
+    wheelVel += (dragY - e.clientY) * .006;
+    dragY = e.clientY;
+  });
+
+  function togglePause() {
+    state.paused = !state.paused;
+    document.getElementById("pauseBtn").textContent = state.paused ? "▶" : "❚❚";
+    document.getElementById("pauseBtn").setAttribute("aria-label", state.paused ? "Resume walking" : "Pause walking");
+  }
+  document.getElementById("pauseBtn").addEventListener("click", togglePause);
+
+  // apply wheel / key movement smoothly
+  addEventListener("wheel", () => {}, { passive: true });
+  setInterval(() => {
+    if (wheelVel) {
+      cam.z += wheelVel * .9;
+      wheelVel *= .55;
+      if (Math.abs(wheelVel) < .01) wheelVel = 0;
+    }
+    if (keyWalk) cam.z += keyWalk * .045;
+    if (cam.z < 0) cam.z = 0;
+  }, 16);
+
+  /* ---------------------------- audio -------------------------------- */
+
+  let actx = null, soundOn = true;
+  const SCALE = [293.66, 329.63, 392.0, 440.0, 523.25, 587.33];
+
+  function chime(i) {
+    if (!soundOn) return;
+    try {
+      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+      if (actx.state === "suspended") actx.resume();
+      const t0 = actx.currentTime;
+      const notes = [SCALE[i - 1] || SCALE[0], (SCALE[i - 1] || SCALE[0]) * 1.5];
+      notes.forEach((f, k) => {
+        const o = actx.createOscillator(), g = actx.createGain();
+        o.type = "sine"; o.frequency.value = f;
+        g.gain.setValueAtTime(0, t0 + k * .02);
+        g.gain.linearRampToValueAtTime(.12, t0 + k * .02 + .01);
+        g.gain.exponentialRampToValueAtTime(.0001, t0 + k * .02 + 1.9);
+        o.connect(g).connect(actx.destination);
+        o.start(t0 + k * .02); o.stop(t0 + k * .02 + 2);
+      });
+    } catch (_) { /* audio is a bonus, never a blocker */ }
+  }
+
+  document.getElementById("soundBtn").addEventListener("click", (e) => {
+    soundOn = !soundOn;
+    e.currentTarget.style.opacity = soundOn ? "1" : ".4";
+    e.currentTarget.setAttribute("aria-label", soundOn ? "Mute sound" : "Unmute sound");
+    if (soundOn) chime(3);
+  });
+
+  /* ---------------------------- start -------------------------------- */
+
+  requestAnimationFrame((t) => { state.lastFrame = t; frame(t); });
+
+  // pause when the tab is hidden (battery / heat)
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) { state.running = false; }
+    else if (!state.running) {
+      state.running = true;
+      state.lastFrame = 0;
+      requestAnimationFrame((t) => { state.lastFrame = t; frame(t); });
+    }
+  });
+
+  /* ------------------------ test hooks (tester API) ------------------ */
+  window.__lantern = {
+    version: "1.0.0",
+    get camera() { return { x: cam.x, y: cam.y, z: cam.z, speed: cam.speed }; },
+    get fps() { return state.fps; },
+    get paused() { return state.paused; },
+    get lit() { return Array.from(state.lit); },
+    get totalTypes() { return TYPES.length; },
+    get visibleLanterns() { return projected.length; },
+    get hittable() { return projected.map(p => ({ id: p.lan.type.id, x: Math.round(p.x), y: Math.round(p.y), r: Math.round(p.r), dz: +p.dz.toFixed(2) })); },
+    get world() { return { garlands: garlands.length, buildings: buildings.length, people: people.length, embers: embers.length }; },
+    setPaused(v) { state.paused = !!v; document.getElementById("pauseBtn").textContent = state.paused ? "▶" : "❚❚"; },
+    /** deterministic frame advance for automated testing (window may be backgrounded) */
+    tick(frames = 1, dt = 1 / 60) {
+      const t0 = performance.now();
+      for (let i = 0; i < frames; i++) advance(dt);
+      return { frames, ms: performance.now() - t0, msPerFrame: (performance.now() - t0) / frames };
+    },
+    open(id) { if (byId[id]) openCard(byId[id]); },
+    close: closeCard,
+    reset() { state.lit.clear(); litCount.textContent = "0"; closeCard(); cam.z = 0; },
+    samplePixel(x, y) {
+      const d = ctx.getImageData(Math.round(x * DPR), Math.round(y * DPR), 1, 1).data;
+      return [d[0], d[1], d[2], d[3]];
+    },
+  };
+})();
+</script>
+</body>
+</html>
