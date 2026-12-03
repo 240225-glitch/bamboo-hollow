@@ -102,8 +102,6 @@ function makePaperMaterial() {
     emissive: new THREE.Color(0xffc98a),
     emissiveIntensity: 0.16,
     side: THREE.DoubleSide,
-    transparent: true,
-    opacity: 0.96,
   });
 }
 
@@ -289,6 +287,12 @@ export function createMaterials() {
   M.plasterInterior = M.plaster.clone();
   M.plasterInterior.color.set(0xb9ad96);
   M.plasterInterior.roughness = 1;
+
+  // The lawn stays matte: the ground's roughness map produces a white
+  // grazing-angle sheen at night, which reads as snow instead of grass.
+  M.ground.roughnessMap = null;
+  M.ground.roughness = 1;
+  M.ground.metalness = 0;
 
   return M;
 }

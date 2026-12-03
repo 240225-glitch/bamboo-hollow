@@ -97,6 +97,28 @@ export class MapView {
       ctx.stroke();
     }
 
+    const placedLabels = [];
+    const placeLabel = (text, x, y, color, font = "11px 'Segoe UI', 'Microsoft YaHei', sans-serif", align = "left", force = false) => {
+      ctx.font = font;
+      ctx.textAlign = "left";
+      ctx.fillStyle = color;
+      const w = ctx.measureText(text).width;
+      const h = 13;
+      const candidates = align === "center"
+        ? [[x - w / 2, y], [x - w / 2, y - 15], [x - w / 2, y + 15], [x + 8, y - 5], [x - w - 8, y - 5]]
+        : [[x, y], [x, y - 15], [x, y + 15], [x - w, y], [x - w, y - 15], [x - w, y + 15], [x - w / 2, y - 16], [x - w / 2, y + 16]];
+      for (const [lx, ly] of candidates) {
+        const r = { l: lx - 2, t: ly - h, r: lx + w + 2, b: ly + 3 };
+        if (!placedLabels.some((p) => !(r.r < p.l || r.l > p.r || r.b < p.t || r.t > p.b))) {
+          placedLabels.push(r);
+          ctx.fillText(text, lx, ly);
+          return true;
+        }
+      }
+      if (force) ctx.fillText(text, candidates[0][0], candidates[0][1]);
+      return false;
+    };
+
     // houses
     for (const h of data.houses || []) {
       const [px, py] = this.project(h.x, h.z, size);
@@ -120,10 +142,9 @@ export class MapView {
       ctx.restore();
 
       if (big && h.name) {
-        ctx.fillStyle = "rgba(255,240,210,.92)";
-        ctx.font = "12px 'Segoe UI', 'Microsoft YaHei', sans-serif";
-        ctx.textAlign = "center";
-        ctx.fillText(h.name[lang] || h.name.zh, px, py - h.d * s / 2 - 8);
+        const full = h.name[lang] || h.name.zh;
+        const short = lang === "zh" ? full : full.split(" ")[0];
+        placeLabel(short, px, py - h.d * s / 2 - 8, "rgba(255,240,210,.92)", "11px 'Segoe UI', 'Microsoft YaHei', sans-serif", "center");
       }
     }
 
@@ -138,11 +159,8 @@ export class MapView {
       ctx.beginPath();
       ctx.arc(px, py, big ? 4 : 2.6, 0, Math.PI * 2);
       ctx.fill();
-      if (big && l.label) {
-        ctx.fillStyle = "rgba(247,240,223,.8)";
-        ctx.font = "11px 'Segoe UI', 'Microsoft YaHei', sans-serif";
-        ctx.textAlign = "left";
-        ctx.fillText(l.label[lang] || l.label.zh, px + 7, py + 3);
+      if (big && l.label && l.type !== "sign" && l.type !== "firecracker") {
+        placeLabel(l.label[lang] || l.label.zh, px + 7, py + 3, "rgba(247,240,223,.8)");
       }
     }
 
@@ -203,12 +221,8 @@ export class MapView {
       ctx.fill();
       ctx.stroke();
       ctx.restore();
-      if (big) {
-        ctx.fillStyle = "rgba(255,230,170,.9)";
-        ctx.font = "12px 'Segoe UI', 'Microsoft YaHei', sans-serif";
-        ctx.textAlign = "center";
-        ctx.fillText(lang === "zh" ? "你在这里" : "You are here", px, py + 26);
-      }
+      // The gold arrow is self-explanatory; the label would collide with the
+      // clustered Nian drum / path markers at this map size.
     }
 
     // compass

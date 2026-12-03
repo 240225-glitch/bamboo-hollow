@@ -190,7 +190,7 @@ export class UI {
     document.body.classList.toggle("nian-fight", show);
     if (this.el.bossBar) this.el.bossBar.hidden = !show;
     this.el.crosshair?.classList.toggle("fight", show);
-    if (this.el.touchInteract) this.el.touchInteract.textContent = show ? t("nian.fire") : "E";
+    if (this.el.touchInteract) this.el.touchInteract.textContent = show ? t("nian.fire") : t("ui.interactShort");
     if (!show) this.el.fightHearts.textContent = "";
   }
 

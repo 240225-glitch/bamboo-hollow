@@ -30,6 +30,7 @@ export class Player {
     this.touch = { x: 0, y: 0 };
     this.touchSprint = false;
     this.lookTouch = null;
+    this.lookPointerId = null;
     this.dragging = false;
     this.lastPointer = { x: 0, y: 0 };
     this.seated = null;
@@ -58,8 +59,12 @@ export class Player {
 
     this.dom.addEventListener("pointerdown", (e) => {
       if (e.pointerType === "touch") {
-        if (e.clientX > window.innerWidth * 0.42) {
+        // Optional camera drag on the right side. The pointer id matters:
+        // without it a second thumb on the joystick can hijack the look.
+        if (e.clientX > window.innerWidth * 0.42 && this.lookPointerId === null) {
+          this.lookPointerId = e.pointerId;
           this.lookTouch = { x: e.clientX, y: e.clientY };
+          try { this.dom.setPointerCapture(e.pointerId); } catch { /* ignore */ }
         }
         return;
       }
@@ -68,7 +73,8 @@ export class Player {
       this.lastPointer = { x: e.clientX, y: e.clientY };
     });
     window.addEventListener("pointermove", (e) => {
-      if (e.pointerType === "touch" && this.lookTouch) {
+      if (e.pointerType === "touch") {
+        if (e.pointerId !== this.lookPointerId || !this.lookTouch) return;
         this.look((e.clientX - this.lookTouch.x) * 1.4, (e.clientY - this.lookTouch.y) * 1.4);
         this.lookTouch = { x: e.clientX, y: e.clientY };
         return;
@@ -77,8 +83,17 @@ export class Player {
       this.look((e.clientX - this.lastPointer.x) * 1.6, (e.clientY - this.lastPointer.y) * 1.6);
       this.lastPointer = { x: e.clientX, y: e.clientY };
     });
-    window.addEventListener("pointerup", () => { this.dragging = false; this.lookTouch = null; });
-    window.addEventListener("pointercancel", () => { this.dragging = false; this.lookTouch = null; });
+    const endPointer = (e) => {
+      if (e.pointerType === "touch") {
+        if (e.pointerId !== this.lookPointerId) return;
+        this.lookPointerId = null;
+        this.lookTouch = null;
+        return;
+      }
+      this.dragging = false;
+    };
+    window.addEventListener("pointerup", endPointer);
+    window.addEventListener("pointercancel", endPointer);
 
     const stick = document.getElementById("stick");
     const knob = document.getElementById("stickKnob");
@@ -102,8 +117,18 @@ export class Player {
         const d = Math.hypot(dx, dy) || 1;
         const k = Math.min(d, radius) / d;
         dx *= k; dy *= k;
-        this.touch.x = dx / radius;
-        this.touch.y = dy / radius;
+        const nx = dx / radius;
+        const ny = dy / radius;
+        const mag = Math.hypot(nx, ny);
+        const dead = 0.12;
+        if (mag <= dead) {
+          this.touch.x = 0;
+          this.touch.y = 0;
+        } else {
+          const scaled = (mag - dead) / (1 - dead);
+          this.touch.x = (nx / mag) * scaled;
+          this.touch.y = (ny / mag) * scaled;
+        }
         setKnob(dx, dy);
       });
       const end = (e) => {

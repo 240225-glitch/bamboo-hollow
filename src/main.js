@@ -37,6 +37,11 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 // Static-ish scene: refresh the sun shadow at ~10 Hz instead of every frame.
 renderer.shadowMap.autoUpdate = false;
 renderer.shadowMap.needsUpdate = true;
+// Keep renderer.info across the post-processing passes and capture it at the
+// start of the next frame; otherwise the HUD only sees the final fullscreen pass.
+renderer.info.autoReset = false;
+let lastTriangles = 0;
+let lastCalls = 0;
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(62, 1, 0.08, 180);
@@ -135,7 +140,6 @@ function applyTime(name, notify = false) {
   renderer.toneMappingExposure = preset?.exposure ?? 1;
   ui.setTimeLabel(key, TIME_ICONS[key]);
   localStorage.setItem("bh-time", key);
-  if (key === "night" || key === "dusk") nian?.preload();
   if (notify) {
     const cap = key[0].toUpperCase() + key.slice(1);
     ui.toast(t("ui.toastTime", { t: t(`ui.time${cap}`) }), 2.4);
@@ -237,6 +241,20 @@ function resume() {
   lockPointer();
 }
 
+document.getElementById("touchPause")?.addEventListener("click", () => {
+  if (!state.started || state.photo) return;
+  state.paused = true;
+  ui.pause(true);
+  audio?.click?.();
+});
+
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden && state.started && !state.paused && !state.photo) {
+    state.paused = true;
+    ui.pause(true);
+  }
+});
+
 document.addEventListener("pointerlockchange", () => {
   const locked = document.pointerLockElement === canvas;
   if (locked) {
@@ -278,7 +296,9 @@ function applyQuality(name, notify = false, persist = true) {
   world.setQuality(name);
   postfx.setQuality(name);
   renderer.shadowMap.needsUpdate = true;
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, preset.dpr));
+  const pixelRatio = Math.min(window.devicePixelRatio || 1, preset.dpr) * (preset.renderScale ?? 1);
+  renderer.setPixelRatio(pixelRatio);
+  postfx.setPixelRatio(pixelRatio);
   ui.setQualityLabel(name);
   if (persist) localStorage.setItem(QUALITY_KEY, name);
   resize();
@@ -339,7 +359,9 @@ function resize() {
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
   const preset = QUALITY[state.quality] || QUALITY.medium;
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, preset.dpr));
+  const pixelRatio = Math.min(window.devicePixelRatio || 1, preset.dpr) * (preset.renderScale ?? 1);
+  renderer.setPixelRatio(pixelRatio);
+  postfx?.setPixelRatio(pixelRatio);
   renderer.setSize(w, h, false);
   postfx?.setSize(w, h);
 }
@@ -775,12 +797,15 @@ function addNianDrum() {
   group.add(cross);
 
   const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.02, 0.7, 6), woodMat);
-  stick.position.set(0.85, 1.0, 0.28);
-  stick.rotation.z = -0.5;
+  stick.position.set(0.42, 1.12, 0.32);
   group.add(stick);
   const stickHead = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6), skinMat);
-  stickHead.position.set(1.05, 1.2, 0.28);
+  stickHead.position.set(0.42, 1.45, 0.32);
   group.add(stickHead);
+  const stickLoop = new THREE.Mesh(new THREE.TorusGeometry(0.055, 0.009, 5, 10), M.gold);
+  stickLoop.position.set(0.42, 1.49, 0.32);
+  stickLoop.rotation.x = Math.PI / 2;
+  group.add(stickLoop);
 
   const tagCanvas = document.createElement("canvas");
   tagCanvas.width = 128;
@@ -821,7 +846,9 @@ function addNianDrum() {
     enabled: () => !nian?.active,
     label: () => (nian?.active
       ? t("nian.drumBusy")
-      : (state.time === "night" ? t("nian.drum") : t("nian.drumDay"))),
+      : (state.time === "night"
+        ? t("nian.drum")
+        : (state.time === "dusk" ? t("nian.drumDusk") : t("nian.drumDay")))),
     action: () => {
       if (nian?.active) return null;
       if (state.time !== "night") {
@@ -900,7 +927,7 @@ async function boot() {
   addAnimalInteractions();
 
   nian = new NianFight({
-    scene, camera, player, ui, audio,
+    scene, camera, player, ui, audio, renderer,
     onPlayerHit: () => {
       shake = Math.max(shake, 0.72);
       flash = Math.max(flash, 0.28);
@@ -1020,6 +1047,9 @@ function tick() {
   requestAnimationFrame(tick);
   const dt = Math.min(clock.getDelta(), 0.05);
   const time = clock.elapsedTime;
+  lastTriangles = renderer.info.render.triangles;
+  lastCalls = renderer.info.render.calls;
+  renderer.info.reset();
 
   const uiOpen = !!ui.panelOpen;
   if (nian && !nian.ready && !nian.active && nianDrumGroup) {
@@ -1034,7 +1064,7 @@ function tick() {
       ui.setPrompt(null);
     } else if (nian?.active) {
       if (interactions) interactions.marker.visible = false;
-      ui.setPrompt(nian.ready ? t("nian.fire") : null);
+      ui.setPrompt(coarse ? null : (nian.ready ? t("nian.fire") : null));
     } else if (player.seated) {
       ui.setPrompt(t("int.stand"));
       interactions.update(dt, time);
@@ -1074,8 +1104,8 @@ function tick() {
   }
 
   shadowTimer += dt;
-  if (shadowTimer > 0.2) {
-    renderer.shadowMap.needsUpdate = true;
+  if (shadowTimer > 0.33) {
+    if (world?.sun?.shadow.intensity > 0.01) renderer.shadowMap.needsUpdate = true;
     shadowTimer = 0;
   }
 
@@ -1106,7 +1136,7 @@ function tick() {
     statTimer = 0;
     if (!ui.el.stats.hidden) {
       const info = renderer.info;
-      ui.setStats(fps, info.render.triangles, info.render.calls, info.memory.geometries, info.memory.textures);
+      ui.setStats(fps, lastTriangles, lastCalls, info.memory.geometries, info.memory.textures);
     }
   }
   if (state.started && !state.paused && autoTimer >= 2.5) {

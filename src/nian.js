@@ -58,12 +58,13 @@ function makeSleeveTexture() {
  * but clicks/shoots at the beast and can be knocked around by its charges.
  */
 export class NianFight {
-  constructor({ scene, camera, player, ui, audio, onPlayerHit, onDefeat, onStart, onEnd }) {
+  constructor({ scene, camera, player, ui, audio, renderer, onPlayerHit, onDefeat, onStart, onEnd }) {
     this.scene = scene;
     this.camera = camera;
     this.player = player;
     this.ui = ui;
     this.audio = audio;
+    this.renderer = renderer;
     this.onPlayerHit = onPlayerHit;
     this.onDefeat = onDefeat;
     this.onStart = onStart;
@@ -112,7 +113,36 @@ export class NianFight {
   }
 
   preload() {
-    return this._loadAssets();
+    return this._loadAssets().then((ok) => {
+      if (ok) this._precompile();
+      return ok;
+    });
+  }
+
+  _precompile() {
+    if (!this.renderer || this._precompiled) return;
+    this._precompiled = true;
+    const gunWasVisible = this.gunRig.visible;
+    const lightWasVisible = this.viewLight?.visible;
+    const groupWasVisible = this.group?.visible;
+    // compileAsync does not draw, but the objects need to be in the graph.
+    this.gunRig.visible = true;
+    if (this.viewLight) this.viewLight.visible = true;
+    if (this.group) this.group.visible = true;
+    const done = () => {
+      if (this.active) {
+        this.gunRig.visible = true;
+        if (this.viewLight) this.viewLight.visible = true;
+        if (this.group) this.group.visible = true;
+        return;
+      }
+      this.gunRig.visible = gunWasVisible;
+      if (this.viewLight) this.viewLight.visible = lightWasVisible;
+      if (this.group) this.group.visible = groupWasVisible;
+    };
+    const jobs = [this.renderer.compileAsync(this.gunRig, this.camera, this.scene)];
+    if (this.group) jobs.push(this.renderer.compileAsync(this.group, this.camera, this.scene));
+    Promise.all(jobs).then(done).catch(done);
   }
 
   /* ------------------------------------------------------------ */
@@ -626,9 +656,15 @@ export class NianFight {
     this.gunRaise = Math.min(1, this.gunRaise + dt * 4.2);
     const raise = 1 - Math.pow(1 - this.gunRaise, 3);
     const bob = Math.sin(time * 1.7) * 0.004 + Math.sin(time * 0.9 + 1.3) * 0.002;
+    // Portrait phones have much less horizontal room; shrink and move the
+    // weapon down so it does not cover the beast or the fire button.
+    const phone = this.camera.aspect < 0.9;
+    if (this.gunRig.scale.x !== (phone ? 0.72 : 1)) {
+      this.gunRig.scale.setScalar(phone ? 0.72 : 1);
+    }
     this.gunRig.position.set(
-      this.gunBase.x,
-      this.gunBase.y + bob - this.recoil * 0.012 - (1 - raise) * 0.26,
+      this.gunBase.x + (phone ? 0.045 : 0),
+      this.gunBase.y + (phone ? -0.012 : 0) + bob - this.recoil * 0.012 - (1 - raise) * 0.26,
       this.gunBase.z - this.recoil * 0.05 + (1 - raise) * 0.08,
     );
     this.gunRig.rotation.set(

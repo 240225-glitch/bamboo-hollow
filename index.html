@@ -12,7 +12,7 @@
 <div id="flash" class="flash"></div>
 
 <!-- ================= HUD ================= -->
-<div id="hud" class="hud">
+<div id="hud" class="hud hidden-by-start">
 
   <div class="brand">
     <div class="brand-mark">竹</div>
@@ -100,10 +100,11 @@
   <div id="toast" class="toast" hidden></div>
 
   <!-- touch controls -->
+  <button id="touchPause" class="touch-pause" title="Pause / 暂停" aria-label="Pause">Ⅱ</button>
   <div id="touchUI" class="touch-ui">
     <div id="stick" class="stick"><div id="stickKnob" class="stick-knob"></div></div>
     <button id="touchRun" class="touch-run" title="Sprint / 奔跑">»</button>
-    <button id="touchInteract" class="touch-interact">E</button>
+    <button id="touchInteract" class="touch-interact" data-i18n="ui.interactShort">互动</button>
   </div>
 </div>
 
@@ -145,6 +146,14 @@
   <div class="panel-head">
     <h3 data-i18n="ui.helpTitle">操作指南</h3>
     <button class="x" data-close="helpPanel">✕</button>
+  </div>
+  <div class="panel-body keys touch-help">
+    <div><kbd>◉</kbd><span data-i18n="ui.touchHelpMove">左侧摇杆：移动</span></div>
+    <div><kbd>↔</kbd><span data-i18n="ui.touchHelpLook">右侧拖动：环顾</span></div>
+    <div><kbd>◎</kbd><span data-i18n="ui.touchHelpInteract">右侧圆钮：互动 / 开火</span></div>
+    <div><kbd>»</kbd><span data-i18n="ui.touchHelpRun">»：切换奔跑</span></div>
+    <div><kbd>Ⅱ</kbd><span data-i18n="ui.touchHelpPause">左上暂停：菜单 / 继续</span></div>
+    <div><kbd>▤</kbd><span data-i18n="ui.touchHelpTop">顶部按钮：地图、拍照、光景、画质、语言</span></div>
   </div>
   <div class="panel-body keys">
     <div><kbd>W A S D</kbd><span data-i18n="ui.helpMove">移动 / Move</span></div>
@@ -211,7 +220,7 @@
     <button class="x" data-close="mapPanel">✕</button>
   </div>
   <canvas id="bigMap" width="720" height="720"></canvas>
-  <p class="panel-note" data-i18n="ui.mapNote">金点：可互动物件 · 青点：竹简 · 白点：熊猫 · 棕点：猴子。</p>
+  <p class="panel-note" data-i18n="ui.mapNote">金点：可互动物件 · 青点：竹简 · 白点：熊猫 · 棕点：猴子 · 箭头：你在这里。</p>
 </div>
 
 <!-- ================= CODEX ================= -->

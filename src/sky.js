@@ -31,6 +31,21 @@ const FRAG = /* glsl */`
     return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
   }
 
+  float noise2(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    float a = hash(i);
+    float b = hash(i + vec2(1.0, 0.0));
+    float c = hash(i + vec2(0.0, 1.0));
+    float d = hash(i + vec2(1.0, 1.0));
+    return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+  }
+
+  float fbm2(vec2 p) {
+    return 0.55 * noise2(p) + 0.3 * noise2(p * 2.1) + 0.15 * noise2(p * 4.3);
+  }
+
   void main() {
     vec3 d = normalize(vDir);
     float h = clamp(d.y, -1.0, 1.0);
@@ -50,13 +65,15 @@ const FRAG = /* glsl */`
     float glow = pow(sd, 18.0) * 0.18 + pow(sd, 4.0) * 0.045;
     col += uSunColor * (disc * 2.2 + glow) * uSunPower;
 
-    // Very faint high-cloud streaks, static and cheap.
+    // Soft, slowly drifting high cloud; invisible when the sky is dark.
     float cloud = 0.0;
     if (h > 0.02) {
-      float n = hash(floor(vec2(d.x * 9.0 + d.z * 4.0, d.z * 7.0 - d.x * 3.0)));
-      cloud = smoothstep(0.72, 1.0, n) * smoothstep(0.02, 0.24, h) * smoothstep(0.9, 0.35, h);
+      vec2 cuv = vec2(atan(d.z, d.x) * 1.15, h * 3.2);
+      float n = fbm2(cuv * 2.8 + vec2(uTime * 0.003, 0.0));
+      float daylight = smoothstep(0.06, 0.34, max(max(uTop.r, uTop.g), uTop.b));
+      cloud = smoothstep(0.58, 0.92, n) * smoothstep(0.02, 0.2, h) * smoothstep(0.92, 0.5, h) * daylight;
     }
-    col += cloud * 0.035;
+    col += cloud * 0.028;
 
     gl_FragColor = vec4(col, 1.0);
   }

@@ -8,9 +8,17 @@ const DICT = {
     "ui.hintInteract": "E 互动",
     "ui.start": "进入竹林",
     "ui.startTip": "点击进入 · 鼠标环顾 · WASD 移动 · E 互动",
+    "ui.startTipTouch": "点击进入 · 拖动环顾 · 摇杆移动 · 点按互动",
+    "ui.interactShort": "互动",
+    "ui.touchHelpMove": "左侧摇杆：移动",
+    "ui.touchHelpLook": "右侧拖动：环顾",
+    "ui.touchHelpInteract": "右侧圆钮：互动 / 开火",
+    "ui.touchHelpRun": "»：切换奔跑",
+    "ui.touchHelpPause": "左上暂停：菜单 / 继续",
+    "ui.touchHelpTop": "顶部按钮：地图、拍照、光景、画质、语言",
     "ui.startNote": "提示：首次加载会读取内置熊猫与猕猴；主景竹可在导入面板按需载入，也可以拖入自己的 GLB。",
     "ui.paused": "已暂停",
-    "ui.clickResume": "点击继续漫步",
+    "ui.clickResume": "点击或点按继续漫步",
     "ui.helpTitle": "操作指南",
     "ui.helpMove": "移动 / Move",
     "ui.helpRun": "奔跑 / Sprint",
@@ -23,7 +31,7 @@ const DICT = {
     "ui.helpStats": "性能面板 / Stats",
     "ui.helpReset": "回到起点 / Reset",
     "ui.helpPause": "暂停 / Pause",
-    "ui.helpPerf": "性能策略：竹林实例化、房屋合并网格、近场阴影、GTAO 与自适应分辨率。",
+    "ui.helpPerf": "性能策略：竹林实例化、房屋合并网格、近场阴影、自适应渲染比例。",
     "ui.importTitle": "导入 Sketchfab 模型",
     "ui.importDesc": "已内置熊猫与猕猴；竹子模型可按需载入。也可以拖入自己的 GLB 替换，导入的模型会自动适配高度并落地。",
     "ui.importNote": "把 .glb 直接拖到窗口任意位置即可。文件名含 panda / monkey / bamboo 会自动归类；也可在弹窗内逐个指定。",
@@ -87,6 +95,7 @@ const DICT = {
     "nian.needNight": "夜里再击鼓，年兽才会醒来。",
     "nian.drum": "击鼓唤年兽",
     "nian.drumDay": "白天鼓声不响",
+    "nian.drumDusk": "入夜后鼓声才响",
     "nian.drumBusy": "年兽正在肆虐",
     "line.nian.summon": "鼓声滚过竹林，远处传来一声低吼。",
     "codex.nian.title": "年兽 · 岁火",
@@ -137,7 +146,7 @@ const DICT = {
 
     "ui.map": "地图",
     "ui.mapTitle": "竹林地图",
-    "ui.mapNote": "金点：可互动物件 · 青点：竹简 · 白点：熊猫 · 棕点：猴子。",
+    "ui.mapNote": "金点：可互动物件 · 青点：竹简 · 白点：熊猫 · 棕点：猴子 · 箭头：你在这里。",
     "ui.here": "当前位置",
     "ui.codex": "图鉴",
     "ui.codexTitle": "竹林图鉴",
@@ -205,9 +214,17 @@ const DICT = {
     "ui.hintInteract": "E to interact",
     "ui.start": "Enter the Grove",
     "ui.startTip": "Click to enter · Mouse to look · WASD to move · E to interact",
+    "ui.startTipTouch": "Tap to enter · Drag to look · Joystick to move · Tap to interact",
+    "ui.interactShort": "Use",
+    "ui.touchHelpMove": "Left stick: move",
+    "ui.touchHelpLook": "Drag the right side: look",
+    "ui.touchHelpInteract": "Right button: interact / fire",
+    "ui.touchHelpRun": "»: toggle sprint",
+    "ui.touchHelpPause": "Pause (top left): menu / resume",
+    "ui.touchHelpTop": "Top buttons: map, photo, time, quality, language",
     "ui.startNote": "The built-in panda and macaque load on first visit; the big bamboo scan can be loaded from Import, and you can drop in your own GLBs.",
     "ui.paused": "Paused",
-    "ui.clickResume": "Click to keep walking",
+    "ui.clickResume": "Click or tap to keep walking",
     "ui.helpTitle": "Controls",
     "ui.helpMove": "Move / 移动",
     "ui.helpRun": "Sprint / 奔跑",
@@ -220,7 +237,7 @@ const DICT = {
     "ui.helpStats": "Stats panel / 性能",
     "ui.helpReset": "Reset position / 回到起点",
     "ui.helpPause": "Pause / 暂停",
-    "ui.helpPerf": "Performance: instanced bamboo, merged house meshes, near-field shadows, GTAO, adaptive resolution.",
+    "ui.helpPerf": "Performance: instanced bamboo, merged house meshes, near-field shadows, adaptive render scale.",
     "ui.importTitle": "Import Sketchfab Models",
     "ui.importDesc": "Panda and macaque models ship with the scene; the bamboo scan is optional. Drop in your own GLB to replace them; imported models are scaled to height and set on the ground.",
     "ui.importNote": "Drop any .glb onto the window. Filenames containing panda / monkey / bamboo are auto-assigned, or choose a slot here.",
@@ -284,6 +301,7 @@ const DICT = {
     "nian.needNight": "Beat the drum at night to wake the Nian.",
     "nian.drum": "Beat the drum to summon Nian",
     "nian.drumDay": "The drum is silent by day",
+    "nian.drumDusk": "The drum wakes after nightfall",
     "nian.drumBusy": "The Nian is already loose",
     "line.nian.summon": "The drum rolls through the grove; a low roar answers.",
     "codex.nian.title": "Nian · The Year Fire",
@@ -334,7 +352,7 @@ const DICT = {
 
     "ui.map": "Map",
     "ui.mapTitle": "Grove Map",
-    "ui.mapNote": "Gold: interactables · Teal: bamboo slips · White: panda · Brown: macaque.",
+    "ui.mapNote": "Gold: interactables · Teal: bamboo slips · White: panda · Brown: macaque · Arrow: you are here.",
     "ui.here": "You are here",
     "ui.codex": "Codex",
     "ui.codexTitle": "Grove Codex",
@@ -414,6 +432,9 @@ export function setLang(next) {
     const val = DICT[lang][key];
     if (val != null) el.textContent = val;
   });
+  const touch = window.matchMedia?.("(pointer: coarse)").matches || navigator.maxTouchPoints > 0;
+  const tip = document.querySelector(".start-tip");
+  if (touch && tip) tip.textContent = DICT[lang]["ui.startTipTouch"];
   return lang;
 }
 

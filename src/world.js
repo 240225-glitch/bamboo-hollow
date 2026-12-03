@@ -6,9 +6,9 @@ import { createSky } from "./sky.js";
 import { t } from "./i18n.js";
 
 export const QUALITY = {
-  low:    { dpr: 1.0, clumps: 160, particles: 70,  shadow: 768,  span: 20 },
-  medium: { dpr: 1.0, clumps: 280, particles: 150, shadow: 768, span: 26 },
-  high:   { dpr: 1.0, clumps: 320, particles: 220, shadow: 1024, span: 32 },
+  low:    { dpr: 1.0, renderScale: 0.8, clumps: 160, particles: 70,  shadow: 768,  span: 20 },
+  medium: { dpr: 1.0, renderScale: 0.9, clumps: 280, particles: 150, shadow: 768, span: 26 },
+  high:   { dpr: 1.0, renderScale: 1.0, clumps: 320, particles: 220, shadow: 1024, span: 32 },
 };
 
 /*
@@ -386,7 +386,8 @@ export function createWorld(scene, renderer, M, {
 
     sun.color.set(preset.sunColor);
     sun.intensity = preset.sunIntensity;
-    sun.castShadow = preset.shadow !== false;
+    sun.castShadow = true;
+    sun.shadow.intensity = preset.shadow === false ? 0 : 1;
     sunOffset.set(...preset.sunOffset);
 
     hemi.color.set(preset.hemiSky);
@@ -399,6 +400,7 @@ export function createWorld(scene, renderer, M, {
       scene.fog.density = preset.fogDensity;
     }
     scene.environmentIntensity = preset.env;
+    if (M.ground) M.ground.envMapIntensity = preset.env * 0.35;
     lanternScale = preset.lantern;
     fireflyTarget = preset.fireflies || 0;
 
@@ -565,6 +567,7 @@ export function createWorld(scene, renderer, M, {
     dummy.scale.set(s * (1.2 + Math.random() * 0.6), s * (0.55 + Math.random() * 0.4), s * (1.1 + Math.random() * 0.5));
     dummy.updateMatrix();
     rocks.setMatrixAt(placedRocks++, dummy.matrix);
+    if (!pondSide && s > 0.36) obstacles.push({ x, z, r: s * 1.15 });
   }
   rocks.instanceMatrix.needsUpdate = true;
   scene.add(rocks);
@@ -599,40 +602,32 @@ export function createWorld(scene, renderer, M, {
   caustic.position.set(pond.x, 0.062, pond.z);
   scene.add(caustic);
 
-  // stepping stones across the water
-  for (let i = 0; i < 6; i++) {
-    const t = i / 5;
-    const x = pond.x - 2.9 + t * 4.2;
-    const z = pond.z + 1.9 - t * 2.6;
-    const st = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.08, 0.42), M.stone);
-    st.position.set(x, 0.075, z);
-    st.rotation.y = Math.random() * 0.4;
-    st.receiveShadow = true;
-    scene.add(st);
-  }
-
-  // reeds around the bank
+  // Reeds around the bank. Keep them low and thin, and leave the south bank
+  // (where the bench and stepping stones are) clear so the pond reads open.
   const reedMat = new THREE.MeshStandardMaterial({ color: 0x6f8a45, roughness: 0.9 });
-  const reedGeo = new THREE.CylinderGeometry(0.012, 0.022, 1, 4);
+  const reedGeo = new THREE.CylinderGeometry(0.008, 0.014, 1, 4);
   reedGeo.translate(0, 0.5, 0);
-  const reeds = new THREE.InstancedMesh(reedGeo, reedMat, 46);
-  const reedHeadGeo = new THREE.ConeGeometry(0.055, 0.24, 5);
-  reedHeadGeo.translate(0, 0.12, 0);
+  const reedCount = 28;
+  const reeds = new THREE.InstancedMesh(reedGeo, reedMat, reedCount);
+  const reedHeadGeo = new THREE.CylinderGeometry(0.018, 0.026, 0.13, 6);
+  reedHeadGeo.translate(0, 0.065, 0);
   const reedHeads = new THREE.InstancedMesh(reedHeadGeo, new THREE.MeshStandardMaterial({
-    color: 0x6b4a2c, roughness: 0.95,
-  }), 46);
-  for (let i = 0; i < 46; i++) {
-    const a = Math.random() * Math.PI * 2;
-    const r = pond.r + 0.2 + Math.random() * 0.7;
+    color: 0x5d3f26, roughness: 0.96,
+  }), reedCount);
+  for (let i = 0; i < reedCount; i++) {
+    let a = Math.random() * Math.PI * 2;
+    let guard = 0;
+    while (Math.sin(a) > 0.35 && guard++ < 12) a = Math.random() * Math.PI * 2;
+    const r = pond.r + 0.25 + Math.random() * 0.65;
     const x = pond.x + Math.cos(a) * r;
     const z = pond.z + Math.sin(a) * r;
-    const h = 0.7 + Math.random() * 1.1;
+    const h = 0.45 + Math.random() * 0.55;
     dummy.position.set(x, 0, z);
-    dummy.rotation.set((Math.random() - 0.5) * 0.2, Math.random() * 3, (Math.random() - 0.5) * 0.2);
+    dummy.rotation.set((Math.random() - 0.5) * 0.18, Math.random() * 3, (Math.random() - 0.5) * 0.18);
     dummy.scale.set(1, h, 1);
     dummy.updateMatrix();
     reeds.setMatrixAt(i, dummy.matrix);
-    dummy.position.y = h - 0.05;
+    dummy.position.y = h - 0.04;
     dummy.scale.set(1, 1, 1);
     dummy.updateMatrix();
     reedHeads.setMatrixAt(i, dummy.matrix);
@@ -696,14 +691,14 @@ export function createWorld(scene, renderer, M, {
     const fish = new THREE.Mesh(fishGeo, bodyMat);
     fish.castShadow = true;
     g.add(fish);
-    g.position.set(pond.x, 0.09, pond.z);
+    g.position.set(pond.x, 0.035, pond.z);
     const shadow = new THREE.Mesh(
       new THREE.CircleGeometry(0.16, 12),
       new THREE.MeshBasicMaterial({ color: 0x04100c, transparent: true, opacity: 0.22, depthWrite: false }),
     );
     shadow.rotation.x = -Math.PI / 2;
     shadow.scale.set(1.8, 1, 1);
-    shadow.position.y = -0.03;
+    shadow.position.y = -0.015;
     g.add(shadow);
     koiGroup.add(g);
     koi.push({
@@ -982,7 +977,7 @@ export function createWorld(scene, renderer, M, {
   sign.position.set(1.9, 0, 10.8);
   sign.rotation.y = -0.25;
   scene.add(sign);
-  obstacles.push({ x: 1.9, z: 10.8, r: 0.35 });
+  obstacles.push({ x: 1.9, z: 10.8, r: 0.82 });
 
   /* firecrackers */
   const firecracker = createFirecracker(scene, M, audio, onExplosion, onFlash);
@@ -1005,8 +1000,8 @@ export function createWorld(scene, renderer, M, {
   const slipData = [];
   const slipGroups = [];
   const slipSpots = [
-    { id: "one", x: 6.05, z: 1.75, entry: "bamboo", line: "line.slip.one" },
-    { id: "three", x: 4.55, z: -5.7, entry: "house", line: "line.slip.three" },
+    { id: "one", x: 3.9, z: 6.0, entry: "bamboo", line: "line.slip.one" },
+    { id: "three", x: 5.9, z: -5.4, entry: "house", line: "line.slip.three" },
   ];
   for (const spot of slipSpots) {
     const g = makeSlip(M, glowTex);
@@ -1022,7 +1017,7 @@ export function createWorld(scene, renderer, M, {
   const shootSpots = [[-2.4, 4.4], [4.7, 3.7], [-4.9, -3.9]];
   shootSpots.forEach(([x, z]) => {
     const g = new THREE.Group();
-    const green = new THREE.MeshStandardMaterial({ color: 0x8aa04a, roughness: 0.8 });
+    const green = new THREE.MeshStandardMaterial({ color: 0x4f6a2a, roughness: 0.95 });
     const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.075, 0.5, 7), green);
     stem.position.y = 0.25;
     stem.castShadow = true;
@@ -1208,7 +1203,7 @@ export function createWorld(scene, renderer, M, {
     bamboo: bambooMap,
     slips: slipData,
     landmarks: [
-      { x: 3.4, z: -6.0, type: "lantern", label: { zh: "石灯", en: "Stone Lantern" } },
+      { x: 3.4, z: -6.0, type: "lantern", label: { zh: "石灯 · 谜题", en: "Stone Lantern · Riddle" } },
       { x: 7.4, z: 3.2, type: "well", label: { zh: "古井", en: "Old Well" } },
       { x: 1.9, z: 10.8, type: "sign", label: { zh: "竹径", en: "Bamboo Path" } },
       { x: 3.8, z: 9.6, type: "firecracker", label: { zh: "鞭炮", en: "Firecrackers" } },

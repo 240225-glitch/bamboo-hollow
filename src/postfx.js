@@ -77,6 +77,10 @@ export function createPostFX(renderer, scene, camera) {
     grade.material.uniforms.uVignette.value = name === "low" ? 0.24 : 0.32;
   }
 
+  function setPixelRatio(pr) {
+    composer.setPixelRatio(pr);
+  }
+
   function setSize(w, h) {
     composer.setSize(w, h);
   }
@@ -86,5 +90,5 @@ export function createPostFX(renderer, scene, camera) {
     composer.render();
   }
 
-  return { composer, gtao: null, bloom: null, grade, setQuality, setSize, render, state };
+  return { composer, gtao: null, bloom: null, grade, setQuality, setPixelRatio, setSize, render, state };
 }
