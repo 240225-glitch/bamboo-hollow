@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { createMaterials, loadHDRI } from "./assets.js";
 import { createWorld, QUALITY, TIME_PRESETS, TIME_ORDER } from "./world.js";
 import { buildHouse, buildPavilion } from "./houses.js";
@@ -32,6 +33,9 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.0;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+// Static-ish scene: refresh the sun shadow at ~10 Hz instead of every frame.
+renderer.shadowMap.autoUpdate = false;
+renderer.shadowMap.needsUpdate = true;
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(62, 1, 0.08, 180);
@@ -44,12 +48,14 @@ camera.position.set(0, 1.64, 15);
 const savedProgress = loadProgress();
 const storedTime = savedProgress?.time || localStorage.getItem("bh-time");
 
+const QUALITY_KEY = "bh-quality-v3";
+
 const state = {
   started: false,
   paused: false,
-  quality: QUALITY[localStorage.getItem("bh-quality")]
-    ? localStorage.getItem("bh-quality")
-    : "high",
+  quality: QUALITY[localStorage.getItem(QUALITY_KEY)]
+    ? localStorage.getItem(QUALITY_KEY)
+    : "medium",
   time: TIME_PRESETS[storedTime] ? storedTime : "dusk",
   photo: false,
   importing: false,
@@ -72,6 +78,7 @@ let mapView = null;
 let shake = 0;
 let flash = 0;
 let captureRequested = false;
+let qualityGraceUntil = 0;
 const flashEl = document.getElementById("flash");
 const houses = [];
 const houseColliders = [];
@@ -210,6 +217,7 @@ function enterWorld() {
   if (!state.ready) return;
   state.started = true;
   state.paused = false;
+  qualityGraceUntil = performance.now() + 14000;
   ui.start();
   ui.pause(false);
   audio.start();
@@ -253,15 +261,16 @@ canvas.addEventListener("click", () => {
 
 const QORDER = ["low", "medium", "high"];
 
-function applyQuality(name, notify = false) {
+function applyQuality(name, notify = false, persist = true) {
   if (!world || !postfx) return;
   state.quality = name;
   const preset = QUALITY[name] || QUALITY.medium;
   world.setQuality(name);
   postfx.setQuality(name);
+  renderer.shadowMap.needsUpdate = true;
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, preset.dpr));
   ui.setQualityLabel(name);
-  localStorage.setItem("bh-quality", name);
+  if (persist) localStorage.setItem(QUALITY_KEY, name);
   resize();
   if (notify) {
     const cap = name[0].toUpperCase() + name.slice(1);
@@ -348,7 +357,7 @@ const loader = new GLTFLoader();
 const BUNDLED_MODELS = {
   panda: { url: "./assets/models/panda.glb", name: "panda.glb" },
   monkey: { url: "./assets/models/monkey.glb", name: "monkey.glb" },
-  bamboo: { url: "./assets/models/bamboo.glb", name: "bamboo.glb" },
+  bamboo: { url: "./assets/models/bamboo.glb", name: "bamboo.glb", autoLoad: false },
 };
 
 function countTriangles(object) {
@@ -360,6 +369,52 @@ function countTriangles(object) {
     else if (g?.attributes?.position) tris += g.attributes.position.count / 3;
   });
   return Math.round(tris);
+}
+
+/**
+ * The scanned bamboo arrives as 33 separate meshes. Merge them by material
+ * (and attribute layout) so the hero plant costs a handful of draw calls
+ * instead of three dozen.
+ */
+function mergeModelByMaterial(object) {
+  object.updateMatrixWorld(true);
+  const buckets = new Map();
+  object.traverse((o) => {
+    if (!o.isMesh) return;
+    const mat = Array.isArray(o.material) ? o.material[0] : o.material;
+    if (!mat) return;
+    const geo = o.geometry.clone();
+    geo.applyMatrix4(o.matrixWorld);
+    const signature = `${mat.uuid}|${Object.keys(geo.attributes).sort().join(",")}|${geo.index ? 1 : 0}`;
+    if (!buckets.has(signature)) buckets.set(signature, { mat, geos: [] });
+    buckets.get(signature).geos.push(geo);
+  });
+  const out = new THREE.Group();
+  for (const { mat, geos } of buckets.values()) {
+    if (geos.length === 1) {
+      const mesh = new THREE.Mesh(geos[0], mat);
+      mesh.castShadow = false;
+      mesh.receiveShadow = true;
+      out.add(mesh);
+      continue;
+    }
+    const merged = mergeGeometries(geos, false);
+    if (!merged) {
+      for (const g of geos) {
+        const mesh = new THREE.Mesh(g, mat);
+        mesh.castShadow = false;
+        mesh.receiveShadow = true;
+        out.add(mesh);
+      }
+      continue;
+    }
+    geos.forEach((g) => g.dispose());
+    const mesh = new THREE.Mesh(merged, mat);
+    mesh.castShadow = false;
+    mesh.receiveShadow = true;
+    out.add(mesh);
+  }
+  return out;
 }
 
 async function parseGLB(file) {
@@ -422,8 +477,11 @@ function applyModel(slot, gltf, name) {
   const object = gltf.scene;
   object.userData.animations = gltf.animations || [];
   if (slot === "bamboo") {
-    const tris = countTriangles(object);
-    setHeroBamboo(object);
+    const merged = mergeModelByMaterial(object);
+    // The original primitives are no longer needed once merged.
+    object.traverse((o) => { if (o.isMesh) o.geometry?.dispose?.(); });
+    const tris = countTriangles(merged);
+    setHeroBamboo(merged);
     return tris;
   }
   const animal = slot === "panda" ? panda : monkey;
@@ -442,6 +500,7 @@ async function loadBundledModel(slot) {
 
 async function loadBundledModels() {
   const slots = Object.keys(BUNDLED_MODELS).filter((slot) => {
+    if (BUNDLED_MODELS[slot].autoLoad === false) return false;
     if (slot === "bamboo") return !heroBamboo;
     const animal = slot === "panda" ? panda : monkey;
     return animal && !animal.modelRoot;
@@ -729,6 +788,9 @@ async function boot() {
   player.setColliders(houseColliders);
   player.setObstacles(world.obstacles);
 
+  pointLights = [];
+  scene.traverse((o) => { if (o.isPointLight) pointLights.push(o); });
+
   const chestItem = houses[0]?.items.find((i) => i.id === "chest");
   const chestSlip = chestItem
     ? {
@@ -758,7 +820,7 @@ async function boot() {
 
   postfx = createPostFX(renderer, scene, camera);
 
-  applyQuality(state.quality, false);
+  applyQuality(state.quality, false, false);
   applyTime(state.time, false);
   ui.setInventory(inventory);
 
@@ -769,6 +831,15 @@ async function boot() {
 
   await restoreSavedModels();
   await loadBundledModels();
+
+  // Compile scene and post-process shaders behind the loading screen so the
+  // first seconds in the grove do not stutter on material compilation.
+  try {
+    renderer.compile(scene, camera);
+    postfx.render(0);
+  } catch (err) {
+    console.warn("[warmup]", err);
+  }
 
   state.ready = true;
   ui.hideLoading();
@@ -788,6 +859,10 @@ let fps = 60;
 let statTimer = 0;
 let autoTimer = 0;
 let lowCount = 0;
+let shadowTimer = 0;
+let lightBudgetTimer = 0;
+let pointLights = [];
+const tmpLightPos = new THREE.Vector3();
 
 function bootLoop() {
   requestAnimationFrame(tick);
@@ -841,6 +916,26 @@ function tick() {
     }
   }
 
+  shadowTimer += dt;
+  if (shadowTimer > 0.2) {
+    renderer.shadowMap.needsUpdate = true;
+    shadowTimer = 0;
+  }
+
+  lightBudgetTimer += dt;
+  if (lightBudgetTimer > 0.2 && pointLights.length) {
+    lightBudgetTimer = 0;
+    const active = [];
+    for (const light of pointLights) {
+      if (light.intensity <= 0.01) { light.visible = false; continue; }
+      light.getWorldPosition(tmpLightPos);
+      active.push({ light, d: player.position.distanceToSquared(tmpLightPos) });
+    }
+    active.sort((a, b) => a.d - b.d);
+    for (const { light } of active) light.visible = false;
+    for (let i = 0; i < Math.min(3, active.length); i++) active[i].light.visible = true;
+  }
+
   frames++;
   fpsAccum += dt;
   statTimer += dt;
@@ -857,16 +952,21 @@ function tick() {
       ui.setStats(fps, info.render.triangles, info.render.calls, info.memory.geometries, info.memory.textures);
     }
   }
-  if (state.started && !state.paused && autoTimer >= 2.0) {
+  if (state.started && !state.paused && autoTimer >= 2.5) {
     autoTimer = 0;
-    if (fps < 40) lowCount++; else lowCount = 0;
-    if (lowCount >= 3 && state.quality !== "low" && !state.importing) {
-      const i = QORDER.indexOf(state.quality);
-      const next = QORDER[Math.max(0, i - 1)];
-      applyQuality(next, false);
-      const cap = next[0].toUpperCase() + next.slice(1);
-      ui.toast(t("ui.toastAutoQuality", { q: t(`ui.quality${cap}`) }), 3.4);
+    if (performance.now() < qualityGraceUntil) {
       lowCount = 0;
+    } else {
+      if (fps < 34) lowCount++; else lowCount = 0;
+      if (lowCount >= 3 && state.quality !== "low" && !state.importing) {
+        const i = QORDER.indexOf(state.quality);
+        const next = QORDER[Math.max(0, i - 1)];
+        applyQuality(next, false, false);
+        qualityGraceUntil = performance.now() + 10000;
+        const cap = next[0].toUpperCase() + next.slice(1);
+        ui.toast(t("ui.toastAutoQuality", { q: t(`ui.quality${cap}`) }), 3.4);
+        lowCount = 0;
+      }
     }
   }
 

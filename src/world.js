@@ -6,9 +6,9 @@ import { createSky } from "./sky.js";
 import { t } from "./i18n.js";
 
 export const QUALITY = {
-  low:    { dpr: 1.0, clumps: 160, particles: 70,  shadow: 1024, span: 20 },
-  medium: { dpr: 1.3, clumps: 280, particles: 150, shadow: 1536, span: 26 },
-  high:   { dpr: 1.55, clumps: 400, particles: 260, shadow: 2048, span: 32 },
+  low:    { dpr: 1.0, clumps: 160, particles: 70,  shadow: 768,  span: 20 },
+  medium: { dpr: 1.0, clumps: 280, particles: 150, shadow: 768, span: 26 },
+  high:   { dpr: 1.0, clumps: 320, particles: 220, shadow: 1024, span: 32 },
 };
 
 /*
@@ -651,15 +651,26 @@ export function createWorld(scene, renderer, M, {
     });
     const body = new THREE.Mesh(new THREE.SphereGeometry(0.1, 12, 8), bodyMat);
     body.scale.set(1, 0.55, 2.1);
-    g.add(body);
     const tail = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.18, 4), bodyMat);
     tail.rotation.x = Math.PI / 2;
     tail.position.z = -0.24;
-    g.add(tail);
     const fin = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.1, 3), bodyMat);
     fin.position.set(0.06, 0.02, 0.02);
     fin.rotation.z = -0.9;
-    g.add(fin);
+    // One merged fish mesh instead of three draw calls per koi.
+    const parts = [];
+    for (const part of [body, tail, fin]) {
+      part.updateMatrix();
+      const pg = part.geometry.clone();
+      pg.applyMatrix4(part.matrix);
+      parts.push(pg);
+      part.geometry.dispose();
+    }
+    const fishGeo = mergeGeometries(parts, false);
+    parts.forEach((pg) => pg.dispose());
+    const fish = new THREE.Mesh(fishGeo, bodyMat);
+    fish.castShadow = true;
+    g.add(fish);
     g.position.set(pond.x, 0.09, pond.z);
     const shadow = new THREE.Mesh(
       new THREE.CircleGeometry(0.16, 12),
@@ -1205,8 +1216,11 @@ export function createWorld(scene, renderer, M, {
   function update(dt, time) {
     leafTime.value = time;
 
-    sun.position.set(player.position.x + sunOffset.x, sunOffset.y, player.position.z + sunOffset.z);
-    sun.target.position.set(player.position.x, 0, player.position.z);
+    // Keep the sun and its shadow camera fixed over the central clearing.
+    // The light direction is unchanged, and the shadow map can refresh at a
+    // low rate instead of every frame while the player walks around.
+    sun.position.set(sunOffset.x, sunOffset.y, sunOffset.z);
+    sun.target.position.set(0, 0, 0);
     sun.target.updateMatrixWorld();
 
     skyPos.set(player.position.x, player.position.y + 1.64, player.position.z);

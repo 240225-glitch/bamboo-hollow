@@ -2,9 +2,7 @@ import * as THREE from "three";
 import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
-import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
-import { GTAOPass } from "three/addons/postprocessing/GTAOPass.js";
 
 const GradeShader = {
   uniforms: {
@@ -60,22 +58,9 @@ export function createPostFX(renderer, scene, camera) {
   const composer = new EffectComposer(renderer);
   composer.addPass(new RenderPass(scene, camera));
 
-  const gtao = new GTAOPass(scene, camera, size.x, size.y);
-  gtao.output = GTAOPass.OUTPUT.Default;
-  gtao.blendIntensity = 0.92;
-  gtao.updateGtaoMaterial({
-    radius: 0.42,
-    distanceExponent: 1.2,
-    thickness: 1.2,
-    scale: 1.0,
-    samples: 12,
-    distanceFallOff: 1.0,
-    screenSpaceRadius: false,
-  });
-  composer.addPass(gtao);
-
-  const bloom = new UnrealBloomPass(new THREE.Vector2(size.x, size.y), 0.14, 0.5, 1.2);
-  composer.addPass(bloom);
+  // GTAO and full-scene bloom were the two biggest frame costs. The grove's
+  // PBR materials, additive particles and ACES tone mapping read well without
+  // them, so the only post pass left is the cheap colour grade.
 
   const output = new OutputPass();
   composer.addPass(output);
@@ -88,9 +73,6 @@ export function createPostFX(renderer, scene, camera) {
 
   function setQuality(name) {
     state.quality = name;
-    gtao.enabled = name === "high";
-    bloom.enabled = name !== "low";
-    bloom.strength = name === "high" ? 0.26 : 0.16;
     grade.material.uniforms.uGrain.value = name === "low" ? 0.008 : 0.016;
     grade.material.uniforms.uVignette.value = name === "low" ? 0.24 : 0.32;
   }
@@ -104,5 +86,5 @@ export function createPostFX(renderer, scene, camera) {
     composer.render();
   }
 
-  return { composer, gtao, bloom, grade, setQuality, setSize, render, state };
+  return { composer, gtao: null, bloom: null, grade, setQuality, setSize, render, state };
 }

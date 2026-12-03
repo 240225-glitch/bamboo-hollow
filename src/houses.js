@@ -140,6 +140,76 @@ function makePlankTexture() {
 /*  small interior props                                              */
 /* ------------------------------------------------------------------ */
 
+function mergeGroupByMaterial(root) {
+  root.updateMatrixWorld(true);
+  const buckets = new Map();
+  root.traverse((o) => {
+    if (!o.isMesh) return;
+    const mat = Array.isArray(o.material) ? o.material[0] : o.material;
+    if (!mat) return;
+    const geo = o.geometry.clone();
+    geo.applyMatrix4(o.matrixWorld);
+    const signature = `${mat.uuid}|${Object.keys(geo.attributes).sort().join(",")}|${geo.index ? 1 : 0}`;
+    if (!buckets.has(signature)) buckets.set(signature, { mat, geos: [] });
+    buckets.get(signature).geos.push(geo);
+  });
+  const out = new THREE.Group();
+  for (const { mat, geos } of buckets.values()) {
+    const merged = geos.length > 1 ? mergeGeometries(geos, false) : geos[0];
+    if (!merged) {
+      for (const g of geos) out.add(new THREE.Mesh(g, mat));
+      continue;
+    }
+    if (merged !== geos[0]) geos.forEach((g) => g.dispose());
+    const mesh = new THREE.Mesh(merged, mat);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    out.add(mesh);
+  }
+  root.traverse((o) => { if (o.isMesh) o.geometry?.dispose?.(); });
+  return out;
+}
+
+function mergeStaticMeshes(root) {
+  root.updateMatrixWorld(true);
+  const buckets = new Map();
+  root.traverse((o) => {
+    if (!o.isMesh || o.userData.dynamic) return;
+    const mat = Array.isArray(o.material) ? o.material[0] : o.material;
+    if (!mat) return;
+    const geo = o.geometry.clone();
+    geo.applyMatrix4(o.matrixWorld);
+    const signature = `${mat.uuid}|${Object.keys(geo.attributes).sort().join(",")}|${geo.index ? 1 : 0}`;
+    if (!buckets.has(signature)) buckets.set(signature, { mat, geos: [], origins: [] });
+    const bucket = buckets.get(signature);
+    bucket.geos.push(geo);
+    bucket.origins.push(o);
+  });
+  for (const { mat, geos, origins } of buckets.values()) {
+    if (geos.length < 2) {
+      geos.forEach((g) => g.dispose());
+      continue;
+    }
+    const merged = mergeGeometries(geos, false);
+    if (!merged) {
+      geos.forEach((g) => g.dispose());
+      continue;
+    }
+    geos.forEach((g) => g.dispose());
+    for (const o of origins) o.parent?.remove(o);
+    const mesh = new THREE.Mesh(merged, mat);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    root.add(mesh);
+  }
+}
+
+function markDynamic(object) {
+  object.traverse((o) => {
+    if (o.isMesh) o.userData.dynamic = true;
+  });
+}
+
 function makePottedBamboo(M, scale = 1) {
   const g = new THREE.Group();
   const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.18, 0.36, 12), M.ceramic);
@@ -167,10 +237,10 @@ function makePottedBamboo(M, scale = 1) {
     }
   }
   g.scale.setScalar(scale);
-  return g;
+  return mergeGroupByMaterial(g);
 }
 
-function makePaperLamp(M, { height = 1.35, radius = 0.2, light = false } = {}) {
+function makePaperLamp(M, { height = 1.35, radius = 0.2 } = {}) {
   const g = new THREE.Group();
   const base = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 0.06, 12), M.woodDark);
   base.position.y = 0.03;
@@ -192,13 +262,8 @@ function makePaperLamp(M, { height = 1.35, radius = 0.2, light = false } = {}) {
   const cap = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.9, radius * 0.9, 0.03, 16), M.woodDark);
   cap.position.y = height - 0.02;
   g.add(cap);
-  let point = null;
-  if (light) {
-    point = new THREE.PointLight(0xffb066, 0.55, 4.2, 2);
-    point.position.y = height - 0.24;
-    g.add(point);
-  }
-  return { group: g, shade, shadeMat, point };
+  // Emissive shade only: the scene stays within a small forward-light budget.
+  return { group: mergeGroupByMaterial(g) };
 }
 
 function makeWallScroll(M, text, sub, width = 0.7, height = 1.3) {
@@ -231,6 +296,29 @@ function makeNamePlaque(M, text) {
   );
   plaque.castShadow = true;
   return plaque;
+}
+
+function makeRedLantern(M) {
+  const g = new THREE.Group();
+  const mat = new THREE.MeshStandardMaterial({
+    color: 0xb33a2a,
+    emissive: new THREE.Color(0x5a0e08),
+    emissiveIntensity: 0.42,
+    roughness: 0.62,
+  });
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.18, 12, 8), mat);
+  body.scale.y = 1.25;
+  g.add(body);
+  const capGeo = new THREE.CylinderGeometry(0.06, 0.06, 0.035, 10);
+  for (const y of [0.23, -0.23]) {
+    const cap = new THREE.Mesh(capGeo, M.gold);
+    cap.position.y = y;
+    g.add(cap);
+  }
+  const tassel = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.2, 4), M.gold);
+  tassel.position.y = -0.36;
+  g.add(tassel);
+  return mergeGroupByMaterial(g);
 }
 
 /* ------------------------------------------------------------------ */
@@ -477,7 +565,9 @@ export function buildHouse(opts) {
     const panels = [];
     for (const s of [-1, 1]) {
       const leafW = width / 2 - 0.02;
-      const leaf = kind === "wood" ? makeWoodLeaf(leafW, height - 0.06) : makeShojiLeaf(leafW, height - 0.06);
+      const rawLeaf = kind === "wood" ? makeWoodLeaf(leafW, height - 0.06) : makeShojiLeaf(leafW, height - 0.06);
+      const leaf = mergeGroupByMaterial(rawLeaf);
+      markDynamic(leaf);
       const closed = s * width / 4;
       const open = s * width * 0.78;
       leaf.position.set(closed, 0, 0);
@@ -589,7 +679,7 @@ export function buildHouse(opts) {
   }
 
   // rug + extra floor cushions
-  B.box("silk", 2.7, 0.03, 1.9, 0, y0 + 0.05, 0.2, { tile: 1.2 });
+  B.box("cloth", 2.7, 0.03, 1.9, 0, y0 + 0.05, 0.2, { tile: 1.2 });
   B.box("gold", 2.74, 0.015, 0.04, 0, y0 + 0.065, -0.74, { tile: 0 });
   B.box("gold", 2.74, 0.015, 0.04, 0, y0 + 0.065, 1.14, { tile: 0 });
   for (const [x, z] of [[0, -0.5], [0, 0.9]]) {
@@ -644,6 +734,7 @@ export function buildHouse(opts) {
     roughness: 0.9, side: THREE.DoubleSide,
   });
   const lantern = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.45, 12, 1, true), lanternMat);
+  markDynamic(lantern);
   lantern.position.set(-w / 2 + 0.9, 2.35, 0.2);
   group.add(lantern);
   const lanternLight = new THREE.PointLight(0xffb066, 1.15, 5, 2);
@@ -667,6 +758,7 @@ export function buildHouse(opts) {
   lidMesh.position.set(0, 0.04, 0.31);
   lidMesh.castShadow = true;
   lid.add(lidMesh);
+  markDynamic(lid);
   chest.add(lid);
   group.add(chest);
 
@@ -698,12 +790,12 @@ export function buildHouse(opts) {
   }
   // paper lamp with a small warm point light
   {
-    const lamp = makePaperLamp(M, { height: 1.3, radius: 0.19, light: true });
+    const lamp = makePaperLamp(M, { height: 1.3, radius: 0.19 });
     lamp.group.position.set(w / 2 - 0.9, wallTop + 0.02, 1.5);
     group.add(lamp.group);
   }
   // rug near the window
-  B.box("silk", 2.3, 0.03, 1.5, 0, wallTop + 0.05, 0.9, { tile: 1.2 });
+  B.box("cloth", 2.3, 0.03, 1.5, 0, wallTop + 0.05, 0.9, { tile: 1.2 });
   B.box("gold", 2.34, 0.015, 0.04, 0, wallTop + 0.065, 0.17, { tile: 0 });
   B.box("gold", 2.34, 0.015, 0.04, 0, wallTop + 0.065, 1.63, { tile: 0 });
 
@@ -716,6 +808,7 @@ export function buildHouse(opts) {
 
   /* build merged house */
   B.build(group);
+  mergeStaticMeshes(group);
 
   /* ---------------- interaction anchors ---------------- */
   const local = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -977,6 +1070,23 @@ export function buildPavilion(M, ctx) {
     }
   }
 
+  // Front facade: timber framing, red lanterns and a stone foot to the stair.
+  for (const x of [-2.9, -2.1, 2.1, 2.9]) {
+    B.box("woodDark", 0.12, 2.35, 0.08, x, fy + 1.2, roomFront + 0.11, { tile: 0.8 });
+  }
+  B.box("woodDark", 5.9, 0.12, 0.08, 0, fy + 2.32, roomFront + 0.11, { tile: 1.2 });
+  for (const x of [-2.45, 2.45]) {
+    B.box("woodDark", 1.0, 0.1, 0.08, x, fy + 0.95, roomFront + 0.11, { tile: 1.0 });
+  }
+  for (const x of [-1.65, 1.65]) {
+    B.box("woodDark", 0.05, 0.42, 0.05, x, fy + 2.55, roomFront + 0.2, { tile: 0 });
+    const redLantern = makeRedLantern(M);
+    redLantern.position.set(x, fy + 2.32, roomFront + 0.24);
+    group.add(redLantern);
+  }
+  B.box("stone", 2.6, 0.1, 1.0, 0, 0.05, 10.45, { tile: 1.0 });
+  B.box("stone", 2.2, 0.08, 0.5, 0, 0.04, 10.0, { tile: 1.0 });
+
   // gold trim + corner posts
   for (const s of [-1, 1]) {
     B.box("woodDark", 0.16, roomH, 0.16, s * 2.96, fy + roomH / 2, roomBack + 0.1, { tile: 0.9, collider: {} });
@@ -1024,6 +1134,24 @@ export function buildPavilion(M, ctx) {
     }
   }
 
+  // Back-wall shoji window on the right of the stair opening.
+  {
+    const bx = 0.85;
+    const by = fy + 1.7;
+    const bz = roomBack + 0.08;
+    const paper = new THREE.Mesh(new THREE.PlaneGeometry(2.0, 1.0), M.paper);
+    paper.position.set(bx, by, bz);
+    group.add(paper);
+    B.box("woodDark", 2.1, 0.06, 0.05, bx, by + 0.52, bz + 0.025, { tile: 0 });
+    B.box("woodDark", 2.1, 0.06, 0.05, bx, by - 0.52, bz + 0.025, { tile: 0 });
+    for (const x of [bx - 1.0, bx - 0.5, bx, bx + 0.5, bx + 1.0]) {
+      B.box("woodDark", 0.05, 1.03, 0.05, x, by, bz + 0.025, { tile: 0 });
+    }
+    for (const y of [by - 0.25, by + 0.25]) {
+      B.box("woodDark", 2.0, 0.04, 0.05, bx, y, bz + 0.025, { tile: 0 });
+    }
+  }
+
   // Side stair from the mid-room up to the upper walkway.
   // It hugs the left wall so the centre of the room stays usable.
   const stairX = -2.2;
@@ -1063,7 +1191,7 @@ export function buildPavilion(M, ctx) {
     B.box("woodDark", roomW - 0.2, 0.12, 0.12, 0, roomTop - 0.28, z, { tile: 0.8 });
   }
   // rug
-  B.box("silk", 2.2, 0.03, 1.55, 0.65, fy + 0.045, 6.25, { tile: 1.2 });
+  B.box("cloth", 2.2, 0.03, 1.55, 0.65, fy + 0.045, 6.25, { tile: 1.2 });
   B.box("gold", 2.24, 0.015, 0.04, 0.65, fy + 0.06, 5.48, { tile: 0 });
   B.box("gold", 2.24, 0.015, 0.04, 0.65, fy + 0.06, 7.02, { tile: 0 });
   // tatami pieces
@@ -1104,23 +1232,9 @@ export function buildPavilion(M, ctx) {
   }
   // potted bamboo in the front-right corner
   {
-    const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.16, 0.34, 12), M.ceramic);
-    pot.position.set(2.45, fy + 0.17, 6.8);
-    pot.castShadow = true;
-    group.add(pot);
-    const stemMat = new THREE.MeshStandardMaterial({ color: 0x7d9b48, roughness: 0.8 });
-    for (let i = 0; i < 4; i++) {
-      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.02, 1.0 + i * 0.16, 5), stemMat);
-      stem.position.set(2.45 + (i - 1.5) * 0.06, fy + 0.75 + i * 0.03, 6.8 + (i % 2 ? 0.04 : -0.04));
-      stem.rotation.z = (i - 1.5) * 0.08;
-      group.add(stem);
-      for (let l = 0; l < 3; l++) {
-        const leaf = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.28, 4), stemMat);
-        leaf.position.set(stem.position.x + (l - 1) * 0.09, fy + 1.05 + l * 0.18, stem.position.z);
-        leaf.rotation.set(0.6, l * 2.1, 0.5);
-        group.add(leaf);
-      }
-    }
+    const plant = makePottedBamboo(M, 1.0);
+    plant.position.set(2.45, fy, 6.8);
+    group.add(plant);
   }
   // wall shelf with small ceramics on the back right wall
   B.box("woodDark", 1.2, 0.08, 0.3, 0.9, fy + 2.25, 4.52, { tile: 0.7 });
@@ -1144,6 +1258,7 @@ export function buildPavilion(M, ctx) {
     roughness: 0.9, side: THREE.DoubleSide,
   });
   const lantern = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.42, 14, 1, true), lanternMat);
+  markDynamic(lantern);
   lantern.position.set(0.9, lanternY, 6.2);
   group.add(lantern);
   const lanternLight = new THREE.PointLight(0xffb066, 1.6, 8, 2);
@@ -1169,6 +1284,7 @@ export function buildPavilion(M, ctx) {
 
   /* build merged pavilion */
   B.build(group);
+  mergeStaticMeshes(group);
 
   /* ---------------- interactions ---------------- */
   const local = (x, y, z) => new THREE.Vector3(x, y, z);

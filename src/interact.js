@@ -44,7 +44,7 @@ export class Interactions {
       opacity: 0,
     });
     this.marker = new THREE.Sprite(mat);
-    this.marker.scale.setScalar(0.5);
+    this.marker.scale.setScalar(0.28);
     this.marker.visible = false;
     scene.add(this.marker);
   }
@@ -103,8 +103,8 @@ export class Interactions {
       this.marker.position.set(a.x, a.y + 0.45 + Math.sin(time * 2.2) * 0.06, a.z);
       this.marker.visible = true;
       const m = this.marker.material;
-      m.opacity += (0.9 - m.opacity) * Math.min(1, dt * 10);
-      this.marker.scale.setScalar(0.45 + Math.sin(time * 2.4) * 0.03);
+      m.opacity += (0.58 - m.opacity) * Math.min(1, dt * 10);
+      this.marker.scale.setScalar(0.26 + Math.sin(time * 2.4) * 0.012);
     } else {
       if (this.lastPrompt) { this.lastPrompt = ""; this.ui.setPrompt(null); }
       const m = this.marker.material;

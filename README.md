@@ -8,7 +8,7 @@ A walkable bamboo grove: first-person movement, panda & macaque interactions, bi
 
 - 凌云阁中庭重新设计：下层楼梯从地面进入中庭，上层楼梯改为沿左墙的单跑楼梯，直达二层回廊；中庭铺满木地板，不再是一个贯穿的楼梯井。
 - 三处室内都补充了木墙裙、地毯、坐垫、柜子、挂轴、纸灯、盆栽、书架、被褥等陈设；竹影秘境的室内不再是大片白墙。
-- 内置熊猫、猕猴与主景竹模型；支持导入自己的 GLB，模型和进度会自动保存。
+- 内置熊猫、猕猴；主景竹扫描模型可按需导入；支持导入自己的 GLB，模型和进度会自动保存。
 - 新增晨光 / 白昼 / 黄昏 / 夜晚四档光景、拍照模式（隐藏 HUD，保存 PNG）、触屏奔跑按钮和小地图实际竹林分布。
 
 ---
@@ -31,13 +31,13 @@ A walkable bamboo grove: first-person movement, panda & macaque interactions, bi
 
 ## 内置模型与自定义导入 / Models
 
-项目已内置三款免费模型（首次打开自动加载，无需登录）：
+项目内置熊猫和猕猴，首次打开自动加载；主景竹扫描模型体积较大，保留为可手动导入的额外模型（在「导入模型」里点竹子的「重置」即可载入内置版本）：
 
 | 槽位 | 模型 | 作者 / 许可 | 本地文件 |
 |---|---|---|---|
 | 熊猫 Panda | realistic panda (sitting) | Akiko.Tomiyoshi · CC BY 4.0 | `assets/models/panda.glb` |
 | 猴子 Monkey | Medium Poly Monkey Animal | iRahulRajput · CC BY | `assets/models/monkey.glb` |
-| 竹子 Bamboo | CC0 Timber Bamboo, Phyllostachys reticulata | ffish.asia / floraZia · CC0 | `assets/models/bamboo.glb` |
+| 竹子 Bamboo（可选导入） | CC0 Timber Bamboo, Phyllostachys reticulata | ffish.asia / floraZia · CC0 | `assets/models/bamboo.glb` |
 
 原始链接：
 
@@ -86,7 +86,9 @@ A walkable bamboo grove: first-person movement, panda & macaque interactions, bi
 - **低模几何**：竹杆 6 边、开放端面；叶片 alphaTest 而非透明排序。
 - **阴影近场化**：只有动物和石头投影，阴影相机跟随玩家（±12~20m），竹子和草不投影。
 - **自适应分辨率**：`Q` 可切 低/中/高；帧率连续低于 38 会自动降一档。
-- **后期轻量化**：GTAO 仅高画质开启，Bloom 阈值提高避免白色毛发过曝；低画质只保留基础色调。
+- **后期轻量化**：只保留轻量的色调分级；GTAO 和全屏 Bloom 已移除，高画质也以帧率优先。
+- **默认中画质**：首次进入不自动降档；`Q` 可手动切到高画质。
+- **静态合并**：房屋和室内陈设按材质合并；阴影每 0.2 秒刷新；最多 3 个点光源进入着色器。
 - **高面数保护**：导入的竹子若超过 50 万三角面，只放 1 株作为“主景竹”，不参与阴影，避免卡顿；内置竹子为约 8.3 万三角面。
 - **移动端**：自动隐藏部分 HUD，关闭指针锁定，使用触摸控制，并提供独立的奔跑开关。
 

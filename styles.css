@@ -86,6 +86,10 @@ html, body {
 .btn:hover { background: rgba(40,58,42,.72); border-color: var(--gold-soft); }
 .btn:active { transform: translateY(1px); }
 .btn .ico { color: var(--gold); font-size: 13px; }
+/* Secondary actions stay icon-only so the HUD does not cover the pavilion plaque. */
+#photoBtn > span:not(.ico),
+#importBtn > span:not(.ico),
+#statsBtn > span:not(.ico) { display: none; }
 .btn.on { border-color: var(--gold); color: #ffe9bf; }
 
 /* ---------- stats ---------- */
