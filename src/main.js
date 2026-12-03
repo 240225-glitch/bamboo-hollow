@@ -876,13 +876,13 @@ async function boot() {
 
   addHouse({
     M,
-    x: -11.8, z: -2.5, rotY: Math.PI / 2,
+    x: -13.0, z: -2.5, rotY: Math.PI / 2,
     w: 7.4, d: 6.2, stairX: 1.7, roofRise: 1.15,
     name: "竹隐居", nameEn: "Bamboo Retreat",
   });
   addHouse({
     M,
-    x: 11.8, z: -3.5, rotY: -Math.PI / 2,
+    x: 13.0, z: -3.5, rotY: -Math.PI / 2,
     w: 6.6, d: 5.6, stairX: -1.3, roofRise: 1.0, secondTop: 5.2,
     name: "听风阁", nameEn: "Wind Pavilion",
   });

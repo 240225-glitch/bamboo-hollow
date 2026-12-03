@@ -344,6 +344,17 @@ export function createWorld(scene, renderer, M, {
   const pond = { x: 8.6, z: 6.8, r: 3.2 };
   const sky = createSky(scene);
 
+  // Keep instanced ground cover and rocks out of the buildings and their
+  // porches; otherwise a rock can end up inside a room.
+  function insideBuilding(x, z) {
+    if (Math.abs(x + 13) < 4.5 && Math.abs(z + 2.5) < 4.8) return true;
+    if (Math.abs(x - 13) < 4.4 && Math.abs(z + 3.5) < 4.4) return true;
+    if (Math.abs(x) < 5.2 && z < -9.0) return true;
+    if (Math.abs(x) < 1.5 && z < -3.6 && z > -7.5) return true;
+    if (Math.abs(x) < 2.0 && Math.abs(z - 9.8) < 2.0) return true;
+    return false;
+  }
+
   /* ---------------- lights ---------------- */
   const hemi = new THREE.HemisphereLight(0xc8ddd2, 0x3c4527, 0.85);
   scene.add(hemi);
@@ -408,8 +419,8 @@ export function createWorld(scene, renderer, M, {
   /* ---------------- stone path ---------------- */
   const pathPts = [
     [[0, 15], [0.3, 10], [-0.3, 5], [0, -1.4], [0, -4.0]],
-    [[0, -1.4], [-3, -2], [-6, -2.2], [-8.6, -2.4]],
-    [[0, -1.4], [3.2, -2.4], [6.4, -3.1], [8.6, -3.4]],
+    [[0, -1.4], [-3, -2], [-6, -2.2], [-8.6, -2.4], [-10.0, -2.5]],
+    [[0, -1.4], [3.2, -2.4], [6.4, -3.1], [8.6, -3.4], [10.0, -3.5]],
     [[0, 2], [3.6, 4.2], [5.4, 5.8]],
   ];
   {
@@ -460,15 +471,19 @@ export function createWorld(scene, renderer, M, {
   const grassCount = 620;
   const grass = new THREE.InstancedMesh(grassGeo, grassMat, grassCount);
   const dummy = new THREE.Object3D();
-  for (let i = 0; i < grassCount; i++) {
+  let placedGrass = 0;
+  while (placedGrass < grassCount) {
     const a = Math.random() * Math.PI * 2;
     const r = 4 + Math.pow(Math.random(), 0.7) * 42;
-    dummy.position.set(Math.cos(a) * r, 0, Math.sin(a) * r);
+    const x = Math.cos(a) * r;
+    const z = Math.sin(a) * r;
+    if (insideBuilding(x, z)) continue;
+    dummy.position.set(x, 0, z);
     dummy.rotation.set(0, Math.random() * Math.PI, 0);
     const s = 0.6 + Math.random() * 0.9;
     dummy.scale.set(s, s * (0.8 + Math.random() * 0.5), s);
     dummy.updateMatrix();
-    grass.setMatrixAt(i, dummy.matrix);
+    grass.setMatrixAt(placedGrass++, dummy.matrix);
   }
   grass.instanceMatrix.needsUpdate = true;
   grass.frustumCulled = false;
@@ -485,15 +500,19 @@ export function createWorld(scene, renderer, M, {
   const fernGeo = mergeGeometries([fernPlane, fernPlaneB], false);
   const fernCount = 220;
   const ferns = new THREE.InstancedMesh(fernGeo, fernMat, fernCount);
-  for (let i = 0; i < fernCount; i++) {
+  let placedFerns = 0;
+  while (placedFerns < fernCount) {
     const a = Math.random() * Math.PI * 2;
     const r = 6 + Math.pow(Math.random(), 0.65) * 40;
-    dummy.position.set(Math.cos(a) * r, 0, Math.sin(a) * r);
+    const x = Math.cos(a) * r;
+    const z = Math.sin(a) * r;
+    if (insideBuilding(x, z)) continue;
+    dummy.position.set(x, 0, z);
     dummy.rotation.set(0, Math.random() * Math.PI, 0);
     const s = 0.55 + Math.random() * 0.8;
     dummy.scale.set(s, s, s);
     dummy.updateMatrix();
-    ferns.setMatrixAt(i, dummy.matrix);
+    ferns.setMatrixAt(placedFerns++, dummy.matrix);
   }
   ferns.instanceMatrix.needsUpdate = true;
   ferns.frustumCulled = false;
@@ -506,16 +525,20 @@ export function createWorld(scene, renderer, M, {
   const litterGeo = new THREE.PlaneGeometry(0.3, 0.16);
   const litterCount = 900;
   const litter = new THREE.InstancedMesh(litterGeo, litterMat, litterCount);
-  for (let i = 0; i < litterCount; i++) {
+  let placedLitter = 0;
+  while (placedLitter < litterCount) {
     const a = Math.random() * Math.PI * 2;
     const r = 2 + Math.pow(Math.random(), 0.6) * 44;
-    dummy.position.set(Math.cos(a) * r, 0.012, Math.sin(a) * r);
+    const x = Math.cos(a) * r;
+    const z = Math.sin(a) * r;
+    if (insideBuilding(x, z)) continue;
+    dummy.position.set(x, 0.012, z);
     dummy.rotation.set(-Math.PI / 2, 0, Math.random() * Math.PI * 2);
     dummy.scale.setScalar(0.7 + Math.random() * 0.9);
     dummy.updateMatrix();
-    litter.setMatrixAt(i, dummy.matrix);
+    litter.setMatrixAt(placedLitter, dummy.matrix);
     const c = new THREE.Color().setHSL(0.11 + Math.random() * 0.06, 0.35, 0.28 + Math.random() * 0.2);
-    litter.setColorAt(i, c);
+    litter.setColorAt(placedLitter++, c);
   }
   litter.instanceMatrix.needsUpdate = true;
   if (litter.instanceColor) litter.instanceColor.needsUpdate = true;
@@ -528,18 +551,20 @@ export function createWorld(scene, renderer, M, {
   const rocks = new THREE.InstancedMesh(rockGeo, M.stoneDark, rockCount);
   rocks.castShadow = true;
   rocks.receiveShadow = true;
-  for (let i = 0; i < rockCount; i++) {
+  let placedRocks = 0;
+  while (placedRocks < rockCount) {
     const a = Math.random() * Math.PI * 2;
-    const pondSide = i < 18;
+    const pondSide = placedRocks < 18;
     const r = pondSide ? 3.9 + Math.random() * 1.6 : 7 + Math.random() * 38;
     const x = pondSide ? pond.x + Math.cos(a) * r : Math.cos(a) * r;
     const z = pondSide ? pond.z + Math.sin(a) * r : Math.sin(a) * r;
+    if (insideBuilding(x, z)) continue;
     const s = pondSide ? 0.18 + Math.random() * 0.4 : 0.2 + Math.random() * 0.55;
     dummy.position.set(x, s * 0.3, z);
     dummy.rotation.set(Math.random() * 3, Math.random() * 3, Math.random() * 3);
     dummy.scale.set(s * (1.2 + Math.random() * 0.6), s * (0.55 + Math.random() * 0.4), s * (1.1 + Math.random() * 0.5));
     dummy.updateMatrix();
-    rocks.setMatrixAt(i, dummy.matrix);
+    rocks.setMatrixAt(placedRocks++, dummy.matrix);
   }
   rocks.instanceMatrix.needsUpdate = true;
   scene.add(rocks);

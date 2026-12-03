@@ -251,6 +251,7 @@ export function createMaterials() {
       clearcoat: 1, clearcoatRoughness: 0.18,
     }),
     silk: new THREE.MeshStandardMaterial({ color: 0x8f2b2b, roughness: 0.88 }),
+    linen: new THREE.MeshStandardMaterial({ color: 0xd8cfb4, roughness: 0.95 }),
     waterNormal,
   };
 

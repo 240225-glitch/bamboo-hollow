@@ -240,7 +240,7 @@ function makePottedBamboo(M, scale = 1) {
   return mergeGroupByMaterial(g);
 }
 
-function makePaperLamp(M, { height = 1.35, radius = 0.2 } = {}) {
+function makePaperLamp(M, { height = 1.35, radius = 0.2, light = false } = {}) {
   const g = new THREE.Group();
   const base = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 0.06, 12), M.woodDark);
   base.position.y = 0.03;
@@ -262,8 +262,13 @@ function makePaperLamp(M, { height = 1.35, radius = 0.2 } = {}) {
   const cap = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.9, radius * 0.9, 0.03, 16), M.woodDark);
   cap.position.y = height - 0.02;
   g.add(cap);
-  // Emissive shade only: the scene stays within a small forward-light budget.
-  return { group: mergeGroupByMaterial(g) };
+  const merged = mergeGroupByMaterial(g);
+  if (light) {
+    const point = new THREE.PointLight(0xffb066, 1.25, 5, 2);
+    point.position.y = height - 0.24;
+    merged.add(point);
+  }
+  return { group: merged };
 }
 
 function makeWallScroll(M, text, sub, width = 0.7, height = 1.3) {
@@ -339,12 +344,35 @@ export function buildHouse(opts) {
   const doorW = 2.1;
   const doorH = 2.15;
 
+  // Internal stair along the right wall, with a real opening in the upper floor.
+  const innerStairW = 1.3;
+  const innerStairX = w / 2 - 0.75;
+  const innerStairSteps = 14;
+  const innerStairRise = (wallTop - y0) / innerStairSteps;
+  const innerStairRun = 0.34;
+  const innerStairStartZ = d / 2 - 0.4;
+  const innerStairEndZ = innerStairStartZ - innerStairRun * innerStairSteps;
+  const openW = innerStairW + 0.05;
+  const openBack = innerStairEndZ - 0.04;
+  const openFront = 1.4;
+
   /* foundation + floors */
   B.box("stone", w + 0.8, 0.34, d + 0.8, 0, 0.17, 0, { tile: 1.2, collider: { walkable: true } });
   B.box("woodFloor", w - 0.2, 0.05, d - 0.2, 0, y0 - 0.02, 0, { tile: 1.2 });
-  B.box("woodFloor", w + 0.2, 0.18, d + 0.2, 0, wallTop - 0.09, 0, {
-    tile: 1.2, collider: { walkable: true },
-  });
+  const leftStripMin = -w / 2 - 0.1;
+  const leftStripMax = innerStairX - openW / 2;
+  B.box("woodFloor", leftStripMax - leftStripMin, 0.18, d + 0.2,
+    (leftStripMin + leftStripMax) / 2, wallTop - 0.09, 0, {
+      tile: 1.2, collider: { walkable: true },
+    });
+  B.box("woodFloor", openW, 0.18, (d / 2 + 0.1) - openFront,
+    innerStairX, wallTop - 0.09, (openFront + d / 2 + 0.1) / 2, {
+      tile: 1.2, collider: { walkable: true },
+    });
+  B.box("woodFloor", openW, 0.18, openBack - (-d / 2 - 0.1),
+    innerStairX, wallTop - 0.09, (openBack - d / 2 - 0.1) / 2, {
+      tile: 1.2, collider: { walkable: true },
+    });
 
   /* ground floor walls */
   const frontZ = d / 2;
@@ -409,37 +437,71 @@ export function buildHouse(opts) {
   B.box("woodDark", 0.09, 0.09, balD, -w / 2 + 0.05, wallTop + railH, balZ, { tile: 1 });
   B.box("woodDark", 0.09, 0.09, balD, w / 2 - 0.05, wallTop + railH, balZ, { tile: 1 });
 
-  /* external staircase */
-  const steps = 15;
-  const rise = wallTop / steps;
-  const run = 0.32;
-  const stairStartZ = frontZ + 0.05 + balD;
-  for (let i = 0; i < steps; i++) {
-    const top = rise * (i + 1);
-    B.box(woodMat, stairWidth, 0.18, run, stairX, top - 0.09, stairStartZ + run * (i + 0.5), {
-      tile: 1.0, collider: { walkable: true },
+  /* internal staircase (the upper floor has a matching opening) */
+  for (let i = 0; i < innerStairSteps; i++) {
+    const top = y0 + innerStairRise * (i + 1);
+    const z = innerStairStartZ - innerStairRun * (i + 0.5);
+    B.box("woodFloor", innerStairW, 0.18, innerStairRun, innerStairX, top - 0.09, z, {
+      tile: 0.9, collider: { walkable: true },
     });
+    B.box("woodDark", innerStairW + 0.04, 0.035, 0.04, innerStairX, top + 0.01,
+      z - innerStairRun / 2, { tile: 0 });
+    B.box("woodDark", innerStairW, innerStairRise + 0.01, 0.035, innerStairX,
+      top - innerStairRise / 2, z + innerStairRun / 2, { tile: 0.8 });
   }
-  // stringers
-  const slope = Math.atan2(wallTop, steps * run);
-  const len = Math.hypot(steps * run, wallTop);
-  for (const s of [-1, 1]) {
-    B.box(woodMat, 0.08, 0.24, len, stairX + s * (stairWidth / 2 + 0.05),
-      wallTop / 2 - 0.02, stairStartZ + (steps * run) / 2, { rx: -slope, tile: 1.4 });
+  // A simple newel at the bottom keeps a furniture-like edge without a heavy
+  // diagonal rail crossing the room.
+  B.box("woodDark", 0.09, 1.0, 0.09, innerStairX - innerStairW / 2 - 0.04,
+    y0 + 0.5, innerStairStartZ + 0.08, { tile: 0 });
+
+  // Trim around the stairwell opening.
+  for (const [x, z, ww, dd] of [
+    [innerStairX - openW / 2, (openFront + openBack) / 2, 0.06, openFront - openBack],
+    [innerStairX + openW / 2, (openFront + openBack) / 2, 0.06, openFront - openBack],
+    [innerStairX, openFront, openW, 0.06],
+    [innerStairX, openBack, openW, 0.06],
+  ]) {
+    B.box("woodDark", ww, 0.05, dd, x, wallTop + 0.03, z, { tile: 0.6 });
   }
-  // stair railing posts
-  for (let i = 0; i <= 5; i++) {
-    const k = (i / 5) * (steps - 1);
-    const y = rise * (k + 1);
-    for (const s of [-1, 1]) {
-      B.box("woodDark", 0.07, 0.95, 0.07, stairX + s * (stairWidth / 2 + 0.03),
-        y + 0.45, stairStartZ + run * (k + 0.5), { tile: 1 });
+  // A lamp hanging in the stairwell makes the climb readable and gives the
+  // upper room a warm point of light.
+  {
+    const stairLampMat = new THREE.MeshStandardMaterial({
+      color: 0xf6e6c2, emissive: new THREE.Color(0xffb46a), emissiveIntensity: 1.0,
+      roughness: 0.92, side: THREE.DoubleSide,
+    });
+    const stairLamp = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.32, 12, 1, true), stairLampMat);
+    stairLamp.position.set(innerStairX - 0.1, wallTop - 0.62, innerStairEndZ + 1.8);
+    group.add(stairLamp);
+    const stairLight = new THREE.PointLight(0xffb066, 1.6, 5.2, 2);
+    stairLight.position.copy(stairLamp.position);
+    group.add(stairLight);
+    B.box("gold", 0.22, 0.03, 0.22, stairLamp.position.x, stairLamp.position.y + 0.18, stairLamp.position.z, { tile: 0 });
+    B.box("gold", 0.22, 0.03, 0.22, stairLamp.position.x, stairLamp.position.y - 0.18, stairLamp.position.z, { tile: 0 });
+    B.box("woodDark", 0.014, Math.max(0.1, wallTop - stairLamp.position.y - 0.2), 0.014,
+      stairLamp.position.x, (wallTop + stairLamp.position.y + 0.18) / 2, stairLamp.position.z, { tile: 0 });
+  }
+  // Low guard on the front and open left edge of the stairwell; the back end
+  // stays open so the player can step off the stairs.
+  B.box("woodDark", openW, 0.06, 0.06, innerStairX, wallTop + 0.62, openFront, { tile: 0 });
+  B.box("woodDark", 0.06, 0.06, openFront - openBack, innerStairX - openW / 2,
+    wallTop + 0.62, (openFront + openBack) / 2, { tile: 0 });
+  for (const sx of [-1, 1]) {
+    B.box("woodDark", 0.06, 0.58, 0.06, innerStairX + sx * (openW / 2 - 0.03), wallTop + 0.31, openFront, { tile: 0 });
+  }
+  B.box("woodDark", 0.06, 0.58, 0.06, innerStairX - openW / 2, wallTop + 0.31, openBack + 0.1, { tile: 0 });
+  // Storage cabinet tucked under the stairs: closes the dark void and gives
+  // the lower room a useful piece of furniture.
+  {
+    const cz = innerStairEndZ + 1.25;
+    B.box("woodDark", innerStairW, 0.95, 0.65, innerStairX, y0 + 0.475, cz, { tile: 0.8 });
+    B.box("woodFloor", innerStairW + 0.04, 0.045, 0.69, innerStairX, y0 + 0.97, cz, { tile: 0.8 });
+    for (const dz of [-0.17, 0.17]) {
+      B.box("wood", 0.028, 0.72, innerStairW * 0.44, innerStairX - innerStairW / 2 - 0.014,
+        y0 + 0.48, cz + dz, { tile: 0.7 });
+      B.box("gold", 0.035, 0.035, 0.035, innerStairX - innerStairW / 2 - 0.035,
+        y0 + 0.55, cz + dz + 0.02, { tile: 0 });
     }
-  }
-  // sloped handrail
-  for (const s of [-1, 1]) {
-    B.box("woodDark", 0.07, 0.09, len, stairX + s * (stairWidth / 2 + 0.03),
-      wallTop / 2 + 0.9, stairStartZ + (steps * run) / 2, { rx: -slope, tile: 1.4 });
   }
 
   /* roof */
@@ -677,6 +739,16 @@ export function buildHouse(opts) {
     B.box("woodDark", 0.05, 1.05, d - 0.12, sx * (w / 2 - 0.09), y0 + 0.55, 0, { tile: 1.4 });
     B.box("woodDark", 0.09, 0.05, d - 0.12, sx * (w / 2 - 0.1), y0 + 1.09, 0, { tile: 0 });
   }
+  for (const x of [-w / 2 + 1.25, -w / 2 + 2.6, w / 2 - 2.6, w / 2 - 1.25]) {
+    B.box("woodDark", 0.07, wallTop - y0 - 1.28, 0.035, x,
+      y0 + 1.18 + (wallTop - y0 - 1.28) / 2, backZ + 0.1, { tile: 0.8 });
+  }
+  for (const z of [-d / 2 + 1.0, -d / 2 + 2.7, d / 2 - 2.7, d / 2 - 1.0]) {
+    for (const sx of [-1, 1]) {
+      B.box("woodDark", 0.035, wallTop - y0 - 1.28, 0.07, sx * (w / 2 - 0.1),
+        y0 + 1.18 + (wallTop - y0 - 1.28) / 2, z, { tile: 0.8 });
+    }
+  }
 
   // rug + extra floor cushions
   B.box("cloth", 2.7, 0.03, 1.9, 0, y0 + 0.05, 0.2, { tile: 1.2 });
@@ -701,7 +773,7 @@ export function buildHouse(opts) {
     plant.position.set(-w / 2 + 0.85, y0, backZ + 0.9);
     group.add(plant);
     const lamp = makePaperLamp(M, { height: 1.3, radius: 0.18 });
-    lamp.group.position.set(w / 2 - 0.85, y0, 1.45);
+    lamp.group.position.set(-w / 2 + 0.85, y0, 1.45);
     group.add(lamp.group);
   }
   // wall shelf with tiny ceramics
@@ -737,7 +809,7 @@ export function buildHouse(opts) {
   markDynamic(lantern);
   lantern.position.set(-w / 2 + 0.9, 2.35, 0.2);
   group.add(lantern);
-  const lanternLight = new THREE.PointLight(0xffb066, 1.15, 5, 2);
+  const lanternLight = new THREE.PointLight(0xffb066, 2.4, 8, 2);
   lanternLight.position.copy(lantern.position);
   group.add(lanternLight);
 
@@ -747,7 +819,7 @@ export function buildHouse(opts) {
   }
   // chest
   const chest = new THREE.Group();
-  chest.position.set(w / 2 - 1.0, wallTop + 0.03, -d / 2 + 1.0);
+  chest.position.set(-w / 2 + 1.2, wallTop + 0.03, d / 2 - 1.2);
   const chestBody = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.55, 0.62), M.woodDark);
   chestBody.position.y = 0.275;
   chestBody.castShadow = true;
@@ -769,7 +841,8 @@ export function buildHouse(opts) {
   }
   // futon on the left rear side
   B.box("cloth", 1.7, 0.16, 2.1, -w / 2 + 1.35, wallTop + 0.10, -d / 2 + 1.8, { tile: 1.0 });
-  B.box("silk", 1.58, 0.07, 1.4, -w / 2 + 1.35, wallTop + 0.21, -d / 2 + 1.55, { tile: 0.9 });
+  B.box("linen", 1.58, 0.08, 1.4, -w / 2 + 1.35, wallTop + 0.21, -d / 2 + 1.55, { tile: 0.9 });
+  B.box("silk", 1.58, 0.1, 0.34, -w / 2 + 1.35, wallTop + 0.24, -d / 2 + 2.0, { tile: 0.9 });
   B.box("paper", 0.55, 0.12, 0.32, -w / 2 + 1.35, wallTop + 0.24, -d / 2 + 0.78, { tile: 0.6 });
   // low side table next to the futon
   B.box("woodFloor", 0.62, 0.07, 0.46, -w / 2 + 2.95, wallTop + 0.38, -d / 2 + 1.6, { tile: 0.6 });
@@ -790,8 +863,8 @@ export function buildHouse(opts) {
   }
   // paper lamp with a small warm point light
   {
-    const lamp = makePaperLamp(M, { height: 1.3, radius: 0.19 });
-    lamp.group.position.set(w / 2 - 0.9, wallTop + 0.02, 1.5);
+    const lamp = makePaperLamp(M, { height: 1.3, radius: 0.19, light: true });
+    lamp.group.position.set(-w / 2 + 0.9, wallTop + 0.02, 0.8);
     group.add(lamp.group);
   }
   // rug near the window
@@ -847,8 +920,8 @@ export function buildHouse(opts) {
     label: () => t(state.lit ? "int.lanternOff" : "int.lanternOn"),
     action: () => {
       state.lit = !state.lit;
-      lanternMat.emissiveIntensity = state.lit ? 0.6 : 0.05;
-      lanternLight.intensity = state.lit ? 1.15 : 0;
+      lanternMat.emissiveIntensity = state.lit ? 0.7 : 0.05;
+      lanternLight.intensity = state.lit ? 2.4 : 0;
       ctx.audio?.click?.();
       return state.lit ? "line.lantern.on" : "line.lantern.off";
     },
@@ -881,7 +954,7 @@ export function buildHouse(opts) {
 
   const chestItem = {
     id: "chest",
-    local: local(w / 2 - 1.0, wallTop + 0.6, -d / 2 + 1.0),
+    local: local(-w / 2 + 1.2, wallTop + 0.6, d / 2 - 1.2),
     radius: 1.9,
     label: () => t(state.chestOpen ? "int.closeChest" : "int.openChest"),
     action: () => {
@@ -1261,7 +1334,7 @@ export function buildPavilion(M, ctx) {
   markDynamic(lantern);
   lantern.position.set(0.9, lanternY, 6.2);
   group.add(lantern);
-  const lanternLight = new THREE.PointLight(0xffb066, 1.6, 8, 2);
+  const lanternLight = new THREE.PointLight(0xffb066, 2.2, 9, 2);
   lanternLight.position.copy(lantern.position);
   group.add(lanternLight);
   B.box("gold", 0.3, 0.04, 0.3, 0.9, lanternY + 0.33, 6.2, { tile: 0 });
@@ -1323,7 +1396,7 @@ export function buildPavilion(M, ctx) {
     action: () => {
       state.lit = !state.lit;
       lanternMat.emissiveIntensity = state.lit ? 0.8 : 0.04;
-      lanternLight.intensity = state.lit ? 1.6 : 0;
+      lanternLight.intensity = state.lit ? 2.2 : 0;
       ctx.audio?.click?.();
       return state.lit ? "line.lantern.on" : "line.lantern.off";
     },
@@ -1343,7 +1416,7 @@ export function buildPavilion(M, ctx) {
   function update(dt) {
     // subtle lantern breathing
     const k = 0.94 + Math.sin(performance.now() * 0.004) * 0.06;
-    if (state.lit) lanternLight.intensity = 1.6 * k;
+    if (state.lit) lanternLight.intensity = 2.2 * k;
   }
 
   return {
