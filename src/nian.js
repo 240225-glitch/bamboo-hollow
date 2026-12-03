@@ -31,23 +31,24 @@ function makeSleeveTexture() {
   const c = document.createElement("canvas");
   c.width = c.height = 128;
   const ctx = c.getContext("2d");
-  ctx.fillStyle = "#4b4a35";
+  ctx.fillStyle = "#5a5342";
   ctx.fillRect(0, 0, 128, 128);
-  const colors = ["#343a29", "#5e5c40", "#2d2d22", "#72704f"];
-  for (let i = 0; i < 26; i++) {
-    ctx.fillStyle = colors[i % colors.length];
+  // Fine woven linen instead of camouflage blotches.
+  for (let i = 0; i < 128; i += 3) {
+    ctx.fillStyle = i % 6 === 0 ? "rgba(28,26,19,0.22)" : "rgba(214,204,176,0.06)";
+    ctx.fillRect(i, 0, 1, 128);
+    ctx.fillRect(0, i, 128, 1);
+  }
+  for (let i = 0; i < 18; i++) {
+    ctx.fillStyle = i % 2 ? "rgba(35,32,24,0.12)" : "rgba(232,220,190,0.05)";
     ctx.beginPath();
-    ctx.ellipse(
-      Math.random() * 128, Math.random() * 128,
-      5 + Math.random() * 16, 3 + Math.random() * 10,
-      Math.random() * Math.PI, 0, Math.PI * 2,
-    );
+    ctx.ellipse(Math.random() * 128, Math.random() * 128, 3 + Math.random() * 9, 2 + Math.random() * 5, Math.random() * Math.PI, 0, Math.PI * 2);
     ctx.fill();
   }
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(1.5, 3);
+  tex.repeat.set(2, 2);
   return tex;
 }
 
@@ -121,11 +122,17 @@ export class NianFight {
   _buildGun() {
     this.gunRig = new THREE.Group();
     this.gunRig.visible = false;
-    this.gunRig.position.set(0.17, -0.20, -0.50);
+    this.gunBase = new THREE.Vector3(0.17, -0.12, -0.62);
+    this.gunRig.position.copy(this.gunBase);
+    this.gunRig.rotation.set(0, 0.08, 0.03);
+    this.gunRaise = 0;
     this.camera.add(this.gunRig);
     this._buildArms();
-    this.viewLight = new THREE.PointLight(0xffe0b0, 0.65, 1.05, 2);
-    this.viewLight.position.set(0.22, -0.12, -0.38);
+
+    // A short-range fill light keeps the weapon and gloves readable against a
+    // night background without adding to the scene's light budget.
+    this.viewLight = new THREE.PointLight(0xffd9a8, 0.32, 2.2, 0);
+    this.viewLight.position.set(0.42, 0.05, -0.5);
     this.viewLight.userData.viewLight = true;
     this.viewLight.visible = false;
     this.camera.add(this.viewLight);
@@ -136,10 +143,12 @@ export class NianFight {
       color: 0xffd08a,
       transparent: true,
       depthWrite: false,
+      depthTest: false,
       blending: THREE.AdditiveBlending,
     }));
-    this.muzzle.scale.setScalar(0.55);
-    this.muzzle.position.set(0, 0, -0.84);
+    this.muzzle.renderOrder = 8;
+    this.muzzle.scale.setScalar(0.5);
+    this.muzzle.position.set(0, 0.09, -1.02);
     this.muzzle.visible = false;
     this.gunRig.add(this.muzzle);
   }
@@ -147,57 +156,115 @@ export class NianFight {
   _buildArms() {
     const sleeveTex = makeSleeveTexture();
     const sleeveMat = new THREE.MeshStandardMaterial({
-      map: sleeveTex, color: 0xb0a886, roughness: 0.92, metalness: 0,
-      emissive: new THREE.Color(0x14140f), emissiveIntensity: 0.5,
+      map: sleeveTex, color: 0x3f392d, roughness: 1, metalness: 0,
+      emissive: new THREE.Color(0x0c0b08), emissiveIntensity: 0.5,
     });
     const gloveMat = new THREE.MeshStandardMaterial({
-      color: 0x35251a, roughness: 0.78,
-      emissive: new THREE.Color(0x160b06), emissiveIntensity: 0.5,
+      color: 0x2c1d15, roughness: 0.62, metalness: 0.02,
+      emissive: new THREE.Color(0x120a06), emissiveIntensity: 0.6,
     });
-    const cuffMat = new THREE.MeshStandardMaterial({ color: 0x2b2a21, roughness: 0.9 });
+    const gloveHi = new THREE.MeshStandardMaterial({
+      color: 0x452e20, roughness: 0.56, metalness: 0.03,
+      emissive: new THREE.Color(0x150c07), emissiveIntensity: 0.55,
+    });
+    const leatherMat = new THREE.MeshStandardMaterial({ color: 0x392318, roughness: 0.82 });
+    const cordMat = new THREE.MeshStandardMaterial({
+      color: 0x8e2a20, roughness: 0.85, emissive: 0x2a0603, emissiveIntensity: 0.45,
+    });
+    const goldMat = new THREE.MeshStandardMaterial({ color: 0xb08a45, roughness: 0.38, metalness: 0.6 });
     const arm = new THREE.Group();
     this.armGroup = arm;
     this.gunRig.add(arm);
 
-    const glove = (pos, rot, sx, sy, sz) => {
-      const mesh = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz, 2, 2, 2), gloveMat);
-      mesh.position.copy(pos);
-      mesh.rotation.set(rot[0], rot[1], rot[2]);
-      arm.add(mesh);
-      for (let i = 0; i < 3; i++) {
-        const finger = new THREE.Mesh(new THREE.BoxGeometry(sx * 0.28, sy * 0.2, sz * 0.5), gloveMat);
-        finger.position.set(pos.x - sx * 0.6, pos.y + (i - 1) * sy * 0.2, pos.z + sz * 0.3);
-        finger.rotation.set(rot[0], rot[1], rot[2]);
-        arm.add(finger);
+    const capsule = (r, len, mat) => new THREE.Mesh(new THREE.CapsuleGeometry(r, len, 3, 8), mat);
+
+    const makeHand = (pos, yaw, roll, s = 1) => {
+      const g = new THREE.Group();
+      g.position.copy(pos);
+      g.rotation.set(-0.08, yaw, roll);
+      g.scale.setScalar(s);
+      arm.add(g);
+
+      const palm = new THREE.Mesh(new THREE.SphereGeometry(0.046, 12, 9), gloveMat);
+      palm.scale.set(0.9, 1.25, 1.55);
+      palm.position.set(0.012, -0.005, 0.004);
+      g.add(palm);
+
+      // Padded back of the glove, facing the camera.
+      const back = new THREE.Mesh(new THREE.SphereGeometry(0.036, 10, 7), gloveHi);
+      back.scale.set(0.7, 1.0, 1.2);
+      back.position.set(0.034, 0.012, 0.0);
+      g.add(back);
+
+      // Four fingers crossing the top of the stock and curling over the far side.
+      for (let i = 0; i < 4; i++) {
+        const z = 0.055 - i * 0.03;
+        const f = capsule(0.0105, 0.042, gloveMat);
+        f.rotation.z = Math.PI / 2 - 0.2;
+        f.rotation.y = 0.18;
+        f.position.set(-0.018, 0.043 - Math.abs(i - 1.5) * 0.002, z);
+        g.add(f);
+        const tip = capsule(0.0095, 0.026, gloveMat);
+        tip.rotation.z = 0.75;
+        tip.position.set(-0.048, 0.024, z - 0.004);
+        g.add(tip);
       }
-      const thumb = new THREE.Mesh(new THREE.BoxGeometry(sx * 0.4, sy * 0.28, sz * 0.55), gloveMat);
-      thumb.position.set(pos.x + sx * 0.55, pos.y + sy * 0.1, pos.z - sz * 0.04);
-      thumb.rotation.set(rot[0], rot[1], rot[2]);
-      arm.add(thumb);
+      const thumb = capsule(0.0125, 0.038, gloveHi);
+      thumb.rotation.x = Math.PI / 2 - 0.3;
+      thumb.rotation.z = -0.35;
+      thumb.position.set(0.043, 0.002, -0.035);
+      g.add(thumb);
+      return g;
     };
 
-    const rightHand = new THREE.Vector3(0.015, -0.058, 0.08);
-    const leftHand = new THREE.Vector3(0.012, -0.086, -0.36);
-    glove(rightHand, [0.12, 0.06, 0.06], 0.07, 0.09, 0.12);
-    glove(leftHand, [0.06, -0.04, -0.04], 0.062, 0.082, 0.13);
+    makeHand(new THREE.Vector3(0.045, -0.045, 0.07), -0.28, -0.15, 1.0);
+    makeHand(new THREE.Vector3(0.0, -0.035, -0.53), 0.25, 0.2, 0.92);
 
-    const cuff = (hand) => {
-      const c = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.048, 0.07, 8), sleeveMat);
-      c.position.copy(hand);
-      c.position.y -= 0.075;
-      c.rotation.x = Math.PI / 2;
-      arm.add(c);
+    const limb = (from, to, r0, r1, mat, radial = 10) => {
+      const dir = new THREE.Vector3().subVectors(to, from);
+      const len = dir.length();
+      const mesh = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, len, radial, 1, false), mat);
+      mesh.position.copy(from).addScaledVector(dir, 0.5);
+      mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().normalize());
+      arm.add(mesh);
+      return mesh;
     };
-    cuff(rightHand);
-    cuff(leftHand);
 
-    // A small red charm ties the weapon to the New Year theme.
-    const ribbon = new THREE.Mesh(
-      new THREE.BoxGeometry(0.075, 0.18, 0.018),
-      new THREE.MeshStandardMaterial({ color: 0xa5251c, roughness: 0.85, emissive: 0x3a0805, emissiveIntensity: 0.4 }),
-    );
-    ribbon.position.set(0.06, -0.13, 0.2);
-    arm.add(ribbon);
+    // Forearms run out of frame at the lower corners.
+    limb(new THREE.Vector3(0.055, -0.075, 0.12), new THREE.Vector3(0.36, -0.50, 0.10), 0.030, 0.048, sleeveMat);
+    limb(new THREE.Vector3(-0.01, -0.072, -0.49), new THREE.Vector3(-0.36, -0.48, -0.06), 0.026, 0.044, sleeveMat);
+    // Cuff bands at the wrists.
+    limb(new THREE.Vector3(0.052, -0.077, 0.10), new THREE.Vector3(0.064, -0.095, 0.14), 0.043, 0.044, leatherMat, 12);
+    limb(new THREE.Vector3(-0.012, -0.074, -0.48), new THREE.Vector3(-0.022, -0.09, -0.44), 0.04, 0.041, leatherMat, 12);
+    limb(new THREE.Vector3(0.054, -0.08, 0.11), new THREE.Vector3(0.058, -0.086, 0.122), 0.0455, 0.0455, cordMat, 12);
+    limb(new THREE.Vector3(-0.014, -0.078, -0.473), new THREE.Vector3(-0.01, -0.082, -0.463), 0.0425, 0.0425, cordMat, 12);
+
+    // Elliptical leather bands hug the stock instead of sitting on it as
+    // floating slabs.
+    for (const [z, y] of [[0.235, -0.062], [0.30, -0.086]]) {
+      const wrap = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 0.028, 14, 1, false), leatherMat);
+      wrap.position.set(0.002, y, z);
+      wrap.rotation.x = Math.PI / 2 + 0.34;
+      wrap.scale.x = 0.48;
+      arm.add(wrap);
+      const stud = new THREE.Mesh(new THREE.SphereGeometry(0.006, 6, 5), goldMat);
+      stud.position.set(0.031, y + 0.01, z);
+      arm.add(stud);
+    }
+
+    // A knotted red charm hangs from the lever loop.
+    const knot = new THREE.Mesh(new THREE.SphereGeometry(0.016, 8, 6), cordMat);
+    knot.position.set(-0.004, -0.118, 0.02);
+    arm.add(knot);
+    for (const dx of [-0.013, 0.0, 0.012]) {
+      const strand = new THREE.Mesh(new THREE.BoxGeometry(0.007, 0.105, 0.007), cordMat);
+      strand.position.set(-0.004 + dx, -0.178, 0.02);
+      strand.rotation.z = dx * 5.5;
+      arm.add(strand);
+    }
+    const bead = new THREE.Mesh(new THREE.SphereGeometry(0.011, 7, 5), goldMat);
+    bead.position.set(-0.004, -0.122, 0.02);
+    arm.add(bead);
 
     arm.visible = false;
   }
@@ -205,21 +272,35 @@ export class NianFight {
   _setGunModel(object) {
     const box = new THREE.Box3().setFromObject(object);
     const size = box.getSize(new THREE.Vector3());
-    const s = 1.2 / Math.max(size.x, size.y, size.z, 0.001);
+    const center = box.getCenter(new THREE.Vector3());
+    const length = Math.max(size.x, size.y, size.z, 0.001);
+    const s = 1.42 / length;
     object.scale.multiplyScalar(s);
+    // The model points along -Z. Put the butt at z = +0.42 so the grip and
+    // trigger sit inside the frame, then scale to a view-model length.
+    object.position.set(
+      -center.x * s,
+      -center.y * s,
+      0.42 - (box.max.z - center.z) * s,
+    );
     object.traverse((o) => {
       if (!o.isMesh) return;
       o.castShadow = false;
       o.receiveShadow = false;
+      o.frustumCulled = false;
       const mats = Array.isArray(o.material) ? o.material : [o.material];
       for (const mat of mats) {
         if (!mat) continue;
         mat.envMapIntensity = Math.min(mat.envMapIntensity ?? 1, 0.75);
+        mat.roughness = Math.max(mat.roughness ?? 0.5, 0.72);
+        mat.metalness = Math.min(mat.metalness ?? 0, 0.25);
+        if (mat.color) mat.color.multiplyScalar(0.82);
         if (mat.emissive) { mat.emissive = new THREE.Color(0x1a1814); mat.emissiveIntensity = 0.5; }
       }
     });
     this.gunRig.add(object);
     this.gunModel = object;
+    this.muzzle.position.set(0, 0.09, 0.42 - length * s - 0.015);
     if (this.armGroup) this.armGroup.visible = true;
   }
 
@@ -332,6 +413,7 @@ export class NianFight {
     this.cooldown = 0;
     this.invuln = 0;
     this.hitFlash = 0;
+    this.gunRaise = 0;
     this.gunRig.visible = true;
     if (this.viewLight) this.viewLight.visible = true;
     this.ui.showNian(true);
@@ -415,7 +497,7 @@ export class NianFight {
   shoot() {
     if (!this.active || !this.model || this.cooldown > 0) return false;
     this.cooldown = 0.34;
-    this.muzzleTimer = 0.065;
+    this.muzzleTimer = 0.085;
     this.muzzle.visible = true;
     this.muzzle.material.rotation = Math.random() * Math.PI;
     this.recoil = 1;
@@ -539,11 +621,21 @@ export class NianFight {
     this.hitFlash = Math.max(0, this.hitFlash - dt * 3);
     this.muzzle.visible = this.muzzleTimer > 0;
 
-    // Gun sway and recoil.
+    // Gun raise, idle sway and recoil.
     this.recoil += (0 - this.recoil) * Math.min(1, dt * 16);
-    this.gunRig.position.y = -0.20 + Math.sin(time * 1.7) * 0.004 - this.recoil * 0.012;
-    this.gunRig.position.z = -0.50 - this.recoil * 0.05;
-    this.gunRig.rotation.x = this.recoil * 0.055;
+    this.gunRaise = Math.min(1, this.gunRaise + dt * 4.2);
+    const raise = 1 - Math.pow(1 - this.gunRaise, 3);
+    const bob = Math.sin(time * 1.7) * 0.004 + Math.sin(time * 0.9 + 1.3) * 0.002;
+    this.gunRig.position.set(
+      this.gunBase.x,
+      this.gunBase.y + bob - this.recoil * 0.012 - (1 - raise) * 0.26,
+      this.gunBase.z - this.recoil * 0.05 + (1 - raise) * 0.08,
+    );
+    this.gunRig.rotation.set(
+      -0.22 * (1 - raise) + this.recoil * 0.055,
+      0.08 - this.recoil * 0.02,
+      0.03 - this.recoil * 0.018,
+    );
 
     if (!this.model || !this.group) return;
     if (this.mixer) this.mixer.update(dt);
