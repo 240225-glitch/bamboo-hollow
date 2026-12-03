@@ -139,6 +139,7 @@ function cycleTime() {
 }
 
 function togglePhoto(force) {
+  if (!state.started) return;
   const on = typeof force === "boolean" ? force : !state.photo;
   if (on === state.photo) return;
   state.photo = on;
