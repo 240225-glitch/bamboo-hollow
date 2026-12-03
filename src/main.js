@@ -12,6 +12,7 @@ import { UI } from "./ui.js";
 import { Quest } from "./quest.js";
 import { MapView } from "./map.js";
 import { AudioFX } from "./audio.js";
+import { NianFight } from "./nian.js";
 import { t } from "./i18n.js";
 import {
   loadProgress, saveProgress, clearProgress,
@@ -75,6 +76,9 @@ let panda = null;
 let monkey = null;
 let heroBamboo = null;
 let mapView = null;
+let nian = null;
+let nianDrumGroup = null;
+let nianDrumObstacle = null;
 let shake = 0;
 let flash = 0;
 let captureRequested = false;
@@ -251,6 +255,11 @@ canvas.addEventListener("click", () => {
     else if (!coarse) lockPointer();
     return;
   }
+  if (nian?.active) {
+    if (document.pointerLockElement === canvas) nian.shoot();
+    else if (!coarse) lockPointer();
+    return;
+  }
   if (document.pointerLockElement === canvas) interact();
   else if (!coarse) lockPointer();
 });
@@ -341,6 +350,10 @@ window.addEventListener("resize", resize);
 
 function interact() {
   if (!state.started || state.paused || ui.panelOpen || state.photo) return;
+  if (nian?.active) {
+    nian.shoot();
+    return;
+  }
   if (player.seated) {
     player.stand();
     return;
@@ -720,6 +733,106 @@ function addAnimalInteractions() {
   });
 }
 
+function addNianDrum() {
+  const x = 0;
+  const z = 9.8;
+  const group = new THREE.Group();
+  group.position.set(x, 0, z);
+
+  const redMat = new THREE.MeshStandardMaterial({
+    color: 0xa5251c, roughness: 0.62, emissive: new THREE.Color(0x220402), emissiveIntensity: 0.35,
+  });
+  const skinMat = new THREE.MeshStandardMaterial({ color: 0xdcc79b, roughness: 0.82 });
+  const woodMat = M.woodDark;
+
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.48, 0.95, 20), redMat);
+  body.rotation.x = Math.PI / 2;
+  body.position.y = 0.92;
+  body.castShadow = true;
+  group.add(body);
+
+  for (const s of [-1, 1]) {
+    const head = new THREE.Mesh(new THREE.CircleGeometry(0.46, 20), skinMat);
+    head.position.set(0, 0.92, s * 0.481);
+    head.rotation.y = s > 0 ? 0 : Math.PI;
+    group.add(head);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.47, 0.035, 8, 28), M.gold);
+    rim.position.set(0, 0.92, s * 0.49);
+    group.add(rim);
+  }
+  for (const s of [-1, 1]) {
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.05, 0.14), woodMat);
+    post.position.set(s * 0.6, 0.525, 0);
+    post.castShadow = true;
+    group.add(post);
+    const foot = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.12, 0.7), woodMat);
+    foot.position.set(s * 0.6, 0.06, 0);
+    group.add(foot);
+  }
+  const cross = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.1, 0.1), woodMat);
+  cross.position.y = 1.5;
+  group.add(cross);
+
+  const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.02, 0.7, 6), woodMat);
+  stick.position.set(0.85, 1.0, 0.28);
+  stick.rotation.z = -0.5;
+  group.add(stick);
+  const stickHead = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6), skinMat);
+  stickHead.position.set(1.05, 1.2, 0.28);
+  group.add(stickHead);
+
+  const tagCanvas = document.createElement("canvas");
+  tagCanvas.width = 128;
+  tagCanvas.height = 160;
+  const tagCtx = tagCanvas.getContext("2d");
+  tagCtx.fillStyle = "#a5251c";
+  tagCtx.fillRect(0, 0, 128, 160);
+  tagCtx.strokeStyle = "#e8c477";
+  tagCtx.lineWidth = 5;
+  tagCtx.strokeRect(7, 7, 114, 146);
+  tagCtx.fillStyle = "#f2d79a";
+  tagCtx.font = "88px 'Songti SC', 'STSong', serif";
+  tagCtx.textAlign = "center";
+  tagCtx.textBaseline = "middle";
+  tagCtx.fillText("年", 64, 84);
+  const tagTex = new THREE.CanvasTexture(tagCanvas);
+  tagTex.colorSpace = THREE.SRGBColorSpace;
+  const tag = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.42, 0.52),
+    new THREE.MeshStandardMaterial({ map: tagTex, roughness: 0.8, side: THREE.DoubleSide }),
+  );
+  tag.position.set(0, 0.62, 0.5);
+  group.add(tag);
+
+  scene.add(group);
+  nianDrumGroup = group;
+  nianDrumObstacle = { x, z, r: 0.8 };
+  world.obstacles.push(nianDrumObstacle);
+  world.mapData.landmarks.push({
+    x, z, type: "nian",
+    label: { zh: "年兽鼓", en: "Nian Drum" },
+  });
+
+  interactions.add({
+    position: new THREE.Vector3(x, 0.9, z),
+    anchor: new THREE.Vector3(x, 1.55, z),
+    radius: 2.5,
+    enabled: () => !nian?.active,
+    label: () => (nian?.active
+      ? t("nian.drumBusy")
+      : (state.time === "night" ? t("nian.drum") : t("nian.drumDay"))),
+    action: () => {
+      if (nian?.active) return null;
+      if (state.time !== "night") {
+        ui.toast(t("nian.needNight"), 3.4);
+        return null;
+      }
+      nian.start();
+      return "line.nian.summon";
+    },
+  });
+}
+
 /* ------------------------------------------------------------------ */
 /*  boot                                                              */
 /* ------------------------------------------------------------------ */
@@ -784,6 +897,35 @@ async function boot() {
   monkey.facing = Math.atan2(-5.4, 16.2);
   scene.add(panda.group, monkey.group);
   addAnimalInteractions();
+
+  nian = new NianFight({
+    scene, camera, player, ui, audio,
+    onPlayerHit: () => {
+      shake = Math.max(shake, 0.72);
+      flash = Math.max(flash, 0.28);
+    },
+    onDefeat: () => {
+      quest.addEntry("nian");
+      world.firecracker?.setOff();
+    },
+    onStart: () => {
+      ui.setPrompt(t("nian.fire"));
+      if (nianDrumGroup) nianDrumGroup.visible = false;
+      if (nianDrumObstacle) {
+        const i = world.obstacles.indexOf(nianDrumObstacle);
+        if (i >= 0) world.obstacles.splice(i, 1);
+      }
+    },
+    onEnd: () => {
+      ui.setPrompt(null);
+      if (interactions) interactions.marker.visible = false;
+      if (nianDrumGroup) nianDrumGroup.visible = true;
+      if (nianDrumObstacle && !world.obstacles.includes(nianDrumObstacle)) {
+        world.obstacles.push(nianDrumObstacle);
+      }
+    },
+  });
+  addNianDrum();
 
   player.setColliders(houseColliders);
   player.setObstacles(world.obstacles);
@@ -879,12 +1021,16 @@ function tick() {
     if (state.photo) {
       if (interactions) interactions.marker.visible = false;
       ui.setPrompt(null);
+    } else if (nian?.active) {
+      if (interactions) interactions.marker.visible = false;
+      ui.setPrompt(nian.ready ? t("nian.fire") : null);
     } else if (player.seated) {
       ui.setPrompt(t("int.stand"));
       interactions.update(dt, time);
     } else {
       interactions.update(dt, time);
     }
+    if (!state.photo && nian) nian.update(dt, time);
     for (const a of [panda, monkey]) {
       if (a) a.update(dt, time, player.position, ui.langCode);
     }
@@ -1019,6 +1165,9 @@ window.__grove = {
   get postfx() { return postfx; },
   get mapView() { return mapView; },
   get quest() { return quest; },
+  get nian() { return nian; },
+  get nianDrum() { return nianDrumGroup; },
+  startNian: () => nian?.start(),
   applyQuality,
   applyTime,
   cycleTime,

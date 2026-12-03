@@ -9,6 +9,7 @@ A walkable bamboo grove: first-person movement, panda & macaque interactions, bi
 - 凌云阁中庭重新设计：下层楼梯从地面进入中庭，上层楼梯改为沿左墙的单跑楼梯，直达二层回廊；中庭铺满木地板，不再是一个贯穿的楼梯井。
 - 三处室内都补充了木墙裙、地毯、坐垫、柜子、挂轴、纸灯、盆栽、书架、被褥等陈设；竹影秘境的室内不再是大片白墙。
 - 内置熊猫、猕猴；主景竹扫描模型可按需导入；支持导入自己的 GLB，模型和进度会自动保存。
+- **彩蛋：打年兽**。切到「夜晚」，到石径中央的红鼓前按 `E` 击鼓，年兽会踏出竹林；用岁火铳（左键 / `E` / 触屏按钮）击退它。
 - 新增晨光 / 白昼 / 黄昏 / 夜晚四档光景、拍照模式（隐藏 HUD，保存 PNG）、触屏奔跑按钮和小地图实际竹林分布。
 
 ---
@@ -38,6 +39,8 @@ A walkable bamboo grove: first-person movement, panda & macaque interactions, bi
 | 熊猫 Panda | realistic panda (sitting) | Akiko.Tomiyoshi · CC BY 4.0 | `assets/models/panda.glb` |
 | 猴子 Monkey | Medium Poly Monkey Animal | iRahulRajput · CC BY | `assets/models/monkey.glb` |
 | 竹子 Bamboo（可选导入） | CC0 Timber Bamboo, Phyllostachys reticulata | ffish.asia / floraZia · CC0 | `assets/models/bamboo.glb` |
+| 年兽 Nian（彩蛋） | Day#28: Nian the beast | JuanG3D · CC BY | `assets/models/nian.glb` |
+| 岁火铳 | Classic Weapons Pack | Stein Games · CC0 | `assets/models/nian_gun.glb` |
 
 原始链接：
 
@@ -65,7 +68,7 @@ A walkable bamboo grove: first-person movement, panda & macaque interactions, bi
 | 鼠标 | 环顾（点击画面锁定指针，`Esc` 暂停） |
 | `Shift` | 奔跑 |
 | `Space` | 跳跃 |
-| `E` / 左键 | 与准星对准的动物互动 |
+| `E` / 左键 | 与准星对准的动物互动；年兽战斗中开火 |
 | `L` | 中 / EN 切换 |
 | `Q` | 画质 低 / 中 / 高 |
 | `T` | 光景：晨光 / 白昼 / 黄昏 / 夜晚 |
@@ -119,6 +122,7 @@ bamboo-grove/
    ├─ interact.js      准星互动与标记
    ├─ quest.js         竹简、图鉴、谜题
    ├─ map.js           小地图 / 大地图
+   ├─ nian.js          年兽彩蛋、岁火铳、Boss 状态机
    ├─ store.js         进度（localStorage）与模型（IndexedDB）持久化
    ├─ ui.js            HUD、气泡、导入面板
    └─ i18n.js          中英词条
@@ -136,6 +140,15 @@ bamboo-grove/
 
 ---
 
+## 彩蛋：打年兽 / Nian easter egg
+
+1. 按 `T` 切到「夜晚」。
+2. 到石径中央的红鼓前，按 `E` 击鼓。
+3. 年兽从竹林踏出；用岁火铳射击（左键 / `E` / 触屏「开火」），命中头部伤害更高。
+4. 躲开冲撞和踏地；击败后解锁图鉴「年兽 · 岁火」，会放鞭炮庆祝。
+
+年兽和岁火铳按需加载，不影响普通漫游；模型来源与许可见 `CREDITS.md`（JuanG3D / CC BY；Stein Games / CC0）。
+
 ## 空间动线 / Layout
 
 - **凌云阁**：地面大台阶 → 中层居室（匾额「凌云阁」、暖帘、木地板、茶席、柜架、纸窗）→ 沿左墙的单跑楼梯 → 二层回廊。中层是可以停留的正房，不再被上层楼梯贯穿成楼梯井。
@@ -149,6 +162,7 @@ bamboo-grove/
 - 互动为轻量状态机：熊猫吃东西 + 爱心；猴子翻跟头后跟随你 10 秒。
 - 语言偏好、画质偏好、光景偏好、竹简/图鉴进度会存进 `localStorage`；导入的模型存进 IndexedDB。
 - 拍照模式保存的是 WebGL 画面，不含 HUD 和对话气泡。
+- 年兽彩蛋：夜晚在石径中央的红鼓处击鼓；年兽模型和岁火铳按需加载，不增加普通漫游的开销。
 
 ---
 
@@ -159,6 +173,8 @@ bamboo-grove/
 - **realistic panda (sitting)** — Akiko.Tomiyoshi — CC BY 4.0 — Sketchfab（已转换为 metallic-roughness 并匹配场景材质）
 - **Medium Poly Monkey Animal** — iRahulRajput — CC BY — Sketchfab
 - **CC0 Timber Bamboo, Phyllostachys reticulata** — ffish.asia / floraZia — CC0（已减面至约 8.3 万三角面）
+- **Day#28: Nian the beast** — JuanG3D — CC BY — Sketchfab（已减面至约 5.4 万三角面）
+- **Classic Weapons Pack** — Stein Games — CC0（岁火铳使用 rifle_01 模型）
 - **ambientCG** 贴图 — CC0
 - 代码与程序化场景：本项目原创
 

@@ -131,7 +131,7 @@ export class MapView {
     for (const l of data.landmarks || []) {
       const [px, py] = this.project(l.x, l.z, size);
       const color = l.type === "lantern" ? "#ffd27a"
-        : l.type === "firecracker" ? "#ff6b52"
+        : l.type === "firecracker" || l.type === "nian" ? "#ff6b52"
           : l.type === "well" ? "#7fb0c0"
             : l.type === "sign" ? "#d9c9a0" : "#c9b279";
       ctx.fillStyle = color;

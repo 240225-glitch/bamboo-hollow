@@ -38,6 +38,11 @@ export class UI {
       invCount: $("#invCount"),
       timeLabel: $("#timeLabel"),
       timeIcon: $("#timeIcon"),
+      bossBar: $("#bossBar"),
+      bossState: $("#bossState"),
+      bossFill: $("#bossFill"),
+      fightHearts: $("#fightHearts"),
+      touchInteract: $("#touchInteract"),
       photoBar: $("#photoBar"),
       photoBtn: $("#photoBtn"),
     };
@@ -178,6 +183,28 @@ export class UI {
     document.body.classList.toggle("photo-mode", on);
     if (this.el.photoBar) this.el.photoBar.hidden = !on;
     this.el.photoBtn?.classList.toggle("on", on);
+  }
+
+  /* ---------- nian fight ---------- */
+  showNian(show) {
+    document.body.classList.toggle("nian-fight", show);
+    if (this.el.bossBar) this.el.bossBar.hidden = !show;
+    this.el.crosshair?.classList.toggle("fight", show);
+    if (this.el.touchInteract) this.el.touchInteract.textContent = show ? t("nian.fire") : "E";
+    if (!show) this.el.fightHearts.textContent = "";
+  }
+
+  setBossHp(ratio, state) {
+    const r = Math.max(0, Math.min(1, ratio));
+    if (this.el.bossFill) this.el.bossFill.style.width = `${(r * 100).toFixed(1)}%`;
+    if (this.el.bossState && state) this.el.bossState.textContent = state;
+  }
+
+  setNianHearts(n, max) {
+    if (!this.el.fightHearts) return;
+    const hearts = [];
+    for (let i = 0; i < max; i++) hearts.push(i < n ? "♥" : "♡");
+    this.el.fightHearts.textContent = hearts.join(" ");
   }
 
   /* ---------- speech bubbles ---------- */

@@ -20,6 +20,22 @@
 - Local file: `assets/models/monkey.glb`
 - Modified: material response tuned for the scene; the model is rotated in code to match the scene's forward axis.
 
+### Day#28: Nian the beast
+
+- Author: JuanG3D
+- Source: https://sketchfab.com/3d-models/day28-nian-the-beast-a72c9bec4caa4468807df1c8a03b50be
+- License: CC BY — attribution required, commercial use allowed
+- Local file: `assets/models/nian.glb`
+- Modified: decimated with Blender from about 452k triangles to about 54k triangles; baked shadow card removed; materials tuned for the night scene.
+
+### Classic Weapons Pack
+
+- Author: Stein Games
+- Source: https://stein-indie.itch.io/classic-weapons-pack
+- License: CC0
+- Local file: `assets/models/nian_gun.glb` (from `rifle_01.glb`)
+- Used as the easter-egg "岁火铳" view model. The in-game name is original; the model is a placeholder from the CC0 pack.
+
 ### CC0 Timber Bamboo, Phyllostachys reticulata
 
 - Authors: ffish.asia / floraZia.com
