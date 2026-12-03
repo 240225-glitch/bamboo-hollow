@@ -135,6 +135,7 @@ function applyTime(name, notify = false) {
   renderer.toneMappingExposure = preset?.exposure ?? 1;
   ui.setTimeLabel(key, TIME_ICONS[key]);
   localStorage.setItem("bh-time", key);
+  if (key === "night" || key === "dusk") nian?.preload();
   if (notify) {
     const cap = key[0].toUpperCase() + key.slice(1);
     ui.toast(t("ui.toastTime", { t: t(`ui.time${cap}`) }), 2.4);
@@ -906,7 +907,9 @@ async function boot() {
     },
     onDefeat: () => {
       quest.addEntry("nian");
-      world.firecracker?.setOff();
+      // Sound-only celebration: the visual firecracker burst is a frame spike
+      // at the exact moment the player is already in a heavy scene.
+      audio.firecrackers();
     },
     onStart: () => {
       ui.setPrompt(t("nian.fire"));
@@ -931,7 +934,7 @@ async function boot() {
   player.setObstacles(world.obstacles);
 
   pointLights = [];
-  scene.traverse((o) => { if (o.isPointLight) pointLights.push(o); });
+  scene.traverse((o) => { if (o.isPointLight && !o.userData.viewLight) pointLights.push(o); });
 
   const chestItem = houses[0]?.items.find((i) => i.id === "chest");
   const chestSlip = chestItem
@@ -988,6 +991,9 @@ async function boot() {
   ui.startBtn?.focus?.();
 
   bootLoop();
+  if (state.time === "dusk" || state.time === "night") {
+    setTimeout(() => nian?.preload(), 2500);
+  }
 }
 
 /* ------------------------------------------------------------------ */
@@ -1016,6 +1022,11 @@ function tick() {
   const time = clock.elapsedTime;
 
   const uiOpen = !!ui.panelOpen;
+  if (nian && !nian.ready && !nian.active && nianDrumGroup) {
+    const dxDrum = player.position.x - nianDrumGroup.position.x;
+    const dzDrum = player.position.z - nianDrumGroup.position.z;
+    if (dxDrum * dxDrum + dzDrum * dzDrum < 25) nian.preload();
+  }
   if (!state.paused && state.started && !uiOpen) {
     player.update(dt);
     if (state.photo) {

@@ -9,7 +9,7 @@ A walkable bamboo grove: first-person movement, panda & macaque interactions, bi
 - 凌云阁中庭重新设计：下层楼梯从地面进入中庭，上层楼梯改为沿左墙的单跑楼梯，直达二层回廊；中庭铺满木地板，不再是一个贯穿的楼梯井。
 - 三处室内都补充了木墙裙、地毯、坐垫、柜子、挂轴、纸灯、盆栽、书架、被褥等陈设；竹影秘境的室内不再是大片白墙。
 - 内置熊猫、猕猴；主景竹扫描模型可按需导入；支持导入自己的 GLB，模型和进度会自动保存。
-- **彩蛋：打年兽**。切到「夜晚」，到石径中央的红鼓前按 `E` 击鼓，年兽会踏出竹林；用岁火铳（左键 / `E` / 触屏按钮）击退它。
+- **彩蛋：打年兽**。切到「夜晚」，到石径中央的红鼓前按 `E` 击鼓，年兽会踏出竹林；用岁火铳（左键 / `E` / 触屏按钮）击退它。年兽模型减到约 3.2 万面，在黄昏/夜晚或靠近红鼓时预载。
 - 新增晨光 / 白昼 / 黄昏 / 夜晚四档光景、拍照模式（隐藏 HUD，保存 PNG）、触屏奔跑按钮和小地图实际竹林分布。
 
 ---
@@ -91,7 +91,8 @@ A walkable bamboo grove: first-person movement, panda & macaque interactions, bi
 - **自适应分辨率**：`Q` 可切 低/中/高；帧率连续低于 38 会自动降一档。
 - **后期轻量化**：只保留轻量的色调分级；GTAO 和全屏 Bloom 已移除，高画质也以帧率优先。
 - **默认中画质**：首次进入不自动降档；`Q` 可手动切到高画质。
-- **静态合并**：房屋和室内陈设按材质合并；阴影每 0.2 秒刷新；最多 3 个点光源进入着色器。
+- **静态合并**：房屋和室内陈设按材质合并；阴影每 0.2 秒刷新；最多 3 个场景点光源进入着色器（第一人称枪模另有 1 个短距离补光）。
+- **年兽彩蛋**：模型按需预载、减面到约 3.2 万；Boss 血条不使用 backdrop-filter；击败特效只播放声音，避免一次粒子爆发造成掉帧。
 - **高面数保护**：导入的竹子若超过 50 万三角面，只放 1 株作为“主景竹”，不参与阴影，避免卡顿；内置竹子为约 8.3 万三角面。
 - **移动端**：自动隐藏部分 HUD，关闭指针锁定，使用触摸控制，并提供独立的奔跑开关。
 
@@ -173,8 +174,8 @@ bamboo-grove/
 - **realistic panda (sitting)** — Akiko.Tomiyoshi — CC BY 4.0 — Sketchfab（已转换为 metallic-roughness 并匹配场景材质）
 - **Medium Poly Monkey Animal** — iRahulRajput — CC BY — Sketchfab
 - **CC0 Timber Bamboo, Phyllostachys reticulata** — ffish.asia / floraZia — CC0（已减面至约 8.3 万三角面）
-- **Day#28: Nian the beast** — JuanG3D — CC BY — Sketchfab（已减面至约 5.4 万三角面）
-- **Classic Weapons Pack** — Stein Games — CC0（岁火铳使用 rifle_01 模型）
+- **Day#28: Nian the beast** — JuanG3D — CC BY — Sketchfab（已减面至约 3.2 万三角面）
+- **Classic Weapons Pack** — Stein Games — CC0（岁火铳使用 rifle_03 模型）
 - **ambientCG** 贴图 — CC0
 - 代码与程序化场景：本项目原创
 

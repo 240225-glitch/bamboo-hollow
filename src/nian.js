@@ -27,6 +27,30 @@ function makeGlowTexture() {
   return tex;
 }
 
+function makeSleeveTexture() {
+  const c = document.createElement("canvas");
+  c.width = c.height = 128;
+  const ctx = c.getContext("2d");
+  ctx.fillStyle = "#4b4a35";
+  ctx.fillRect(0, 0, 128, 128);
+  const colors = ["#343a29", "#5e5c40", "#2d2d22", "#72704f"];
+  for (let i = 0; i < 26; i++) {
+    ctx.fillStyle = colors[i % colors.length];
+    ctx.beginPath();
+    ctx.ellipse(
+      Math.random() * 128, Math.random() * 128,
+      5 + Math.random() * 16, 3 + Math.random() * 10,
+      Math.random() * Math.PI, 0, Math.PI * 2,
+    );
+    ctx.fill();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(1.5, 3);
+  return tex;
+}
+
 /**
  * A small, self-contained "Nian beast" easter-egg fight.
  * It lives outside the walking simulation: the player still moves normally,
@@ -86,6 +110,10 @@ export class NianFight {
     return !!this.model && !!this.group;
   }
 
+  preload() {
+    return this._loadAssets();
+  }
+
   /* ------------------------------------------------------------ */
   /*  view model                                                   */
   /* ------------------------------------------------------------ */
@@ -93,8 +121,14 @@ export class NianFight {
   _buildGun() {
     this.gunRig = new THREE.Group();
     this.gunRig.visible = false;
-    this.gunRig.position.set(0.16, -0.19, -0.48);
+    this.gunRig.position.set(0.17, -0.20, -0.50);
     this.camera.add(this.gunRig);
+    this._buildArms();
+    this.viewLight = new THREE.PointLight(0xffe0b0, 0.65, 1.05, 2);
+    this.viewLight.position.set(0.22, -0.12, -0.38);
+    this.viewLight.userData.viewLight = true;
+    this.viewLight.visible = false;
+    this.camera.add(this.viewLight);
     if (!this.camera.parent) this.scene.add(this.camera);
 
     this.muzzle = new THREE.Sprite(new THREE.SpriteMaterial({
@@ -105,15 +139,73 @@ export class NianFight {
       blending: THREE.AdditiveBlending,
     }));
     this.muzzle.scale.setScalar(0.55);
-    this.muzzle.position.set(0, 0, -0.61);
+    this.muzzle.position.set(0, 0, -0.84);
     this.muzzle.visible = false;
     this.gunRig.add(this.muzzle);
+  }
+
+  _buildArms() {
+    const sleeveTex = makeSleeveTexture();
+    const sleeveMat = new THREE.MeshStandardMaterial({
+      map: sleeveTex, color: 0xb0a886, roughness: 0.92, metalness: 0,
+      emissive: new THREE.Color(0x14140f), emissiveIntensity: 0.5,
+    });
+    const gloveMat = new THREE.MeshStandardMaterial({
+      color: 0x35251a, roughness: 0.78,
+      emissive: new THREE.Color(0x160b06), emissiveIntensity: 0.5,
+    });
+    const cuffMat = new THREE.MeshStandardMaterial({ color: 0x2b2a21, roughness: 0.9 });
+    const arm = new THREE.Group();
+    this.armGroup = arm;
+    this.gunRig.add(arm);
+
+    const glove = (pos, rot, sx, sy, sz) => {
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz, 2, 2, 2), gloveMat);
+      mesh.position.copy(pos);
+      mesh.rotation.set(rot[0], rot[1], rot[2]);
+      arm.add(mesh);
+      for (let i = 0; i < 3; i++) {
+        const finger = new THREE.Mesh(new THREE.BoxGeometry(sx * 0.28, sy * 0.2, sz * 0.5), gloveMat);
+        finger.position.set(pos.x - sx * 0.6, pos.y + (i - 1) * sy * 0.2, pos.z + sz * 0.3);
+        finger.rotation.set(rot[0], rot[1], rot[2]);
+        arm.add(finger);
+      }
+      const thumb = new THREE.Mesh(new THREE.BoxGeometry(sx * 0.4, sy * 0.28, sz * 0.55), gloveMat);
+      thumb.position.set(pos.x + sx * 0.55, pos.y + sy * 0.1, pos.z - sz * 0.04);
+      thumb.rotation.set(rot[0], rot[1], rot[2]);
+      arm.add(thumb);
+    };
+
+    const rightHand = new THREE.Vector3(0.015, -0.058, 0.08);
+    const leftHand = new THREE.Vector3(0.012, -0.086, -0.36);
+    glove(rightHand, [0.12, 0.06, 0.06], 0.07, 0.09, 0.12);
+    glove(leftHand, [0.06, -0.04, -0.04], 0.062, 0.082, 0.13);
+
+    const cuff = (hand) => {
+      const c = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.048, 0.07, 8), sleeveMat);
+      c.position.copy(hand);
+      c.position.y -= 0.075;
+      c.rotation.x = Math.PI / 2;
+      arm.add(c);
+    };
+    cuff(rightHand);
+    cuff(leftHand);
+
+    // A small red charm ties the weapon to the New Year theme.
+    const ribbon = new THREE.Mesh(
+      new THREE.BoxGeometry(0.075, 0.18, 0.018),
+      new THREE.MeshStandardMaterial({ color: 0xa5251c, roughness: 0.85, emissive: 0x3a0805, emissiveIntensity: 0.4 }),
+    );
+    ribbon.position.set(0.06, -0.13, 0.2);
+    arm.add(ribbon);
+
+    arm.visible = false;
   }
 
   _setGunModel(object) {
     const box = new THREE.Box3().setFromObject(object);
     const size = box.getSize(new THREE.Vector3());
-    const s = 0.72 / Math.max(size.x, size.y, size.z, 0.001);
+    const s = 1.2 / Math.max(size.x, size.y, size.z, 0.001);
     object.scale.multiplyScalar(s);
     object.traverse((o) => {
       if (!o.isMesh) return;
@@ -128,6 +220,7 @@ export class NianFight {
     });
     this.gunRig.add(object);
     this.gunModel = object;
+    if (this.armGroup) this.armGroup.visible = true;
   }
 
   /* ------------------------------------------------------------ */
@@ -166,7 +259,7 @@ export class NianFight {
 
     object.traverse((o) => {
       if (!o.isMesh) return;
-      o.castShadow = true;
+      o.castShadow = false;
       o.receiveShadow = true;
       const mats = Array.isArray(o.material) ? o.material : [o.material];
       for (const mat of mats) {
@@ -240,6 +333,7 @@ export class NianFight {
     this.invuln = 0;
     this.hitFlash = 0;
     this.gunRig.visible = true;
+    if (this.viewLight) this.viewLight.visible = true;
     this.ui.showNian(true);
     this.ui.setBossHp(1, t("nian.state.wake"));
     this.ui.setNianHearts(this.playerHp, this.maxPlayerHp);
@@ -286,6 +380,7 @@ export class NianFight {
     this.active = false;
     this.phase = "idle";
     this.gunRig.visible = false;
+    if (this.viewLight) this.viewLight.visible = false;
     this.muzzle.visible = false;
     if (this.group) this.group.visible = false;
     if (this.obstacle) {
@@ -446,8 +541,8 @@ export class NianFight {
 
     // Gun sway and recoil.
     this.recoil += (0 - this.recoil) * Math.min(1, dt * 16);
-    this.gunRig.position.y = -0.19 + Math.sin(time * 1.7) * 0.004 - this.recoil * 0.012;
-    this.gunRig.position.z = -0.48 - this.recoil * 0.05;
+    this.gunRig.position.y = -0.20 + Math.sin(time * 1.7) * 0.004 - this.recoil * 0.012;
+    this.gunRig.position.z = -0.50 - this.recoil * 0.05;
     this.gunRig.rotation.x = this.recoil * 0.055;
 
     if (!this.model || !this.group) return;
