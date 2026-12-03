@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { createMaterials, loadHDRI } from "./assets.js";
-import { createWorld, QUALITY } from "./world.js";
+import { createWorld, QUALITY, TIME_PRESETS, TIME_ORDER } from "./world.js";
 import { buildHouse, buildPavilion } from "./houses.js";
 import { Animal } from "./animals.js";
 import { Player } from "./controls.js";
@@ -12,6 +12,10 @@ import { Quest } from "./quest.js";
 import { MapView } from "./map.js";
 import { AudioFX } from "./audio.js";
 import { t } from "./i18n.js";
+import {
+  loadProgress, saveProgress, clearProgress,
+  saveModel, loadModels, deleteModel, clearModels,
+} from "./store.js";
 
 /* ------------------------------------------------------------------ */
 /*  renderer                                                          */
@@ -37,19 +41,24 @@ camera.position.set(0, 1.64, 15);
 /*  state                                                             */
 /* ------------------------------------------------------------------ */
 
+const savedProgress = loadProgress();
+const storedTime = savedProgress?.time || localStorage.getItem("bh-time");
+
 const state = {
   started: false,
   paused: false,
   quality: QUALITY[localStorage.getItem("bh-quality")]
     ? localStorage.getItem("bh-quality")
     : "high",
+  time: TIME_PRESETS[storedTime] ? storedTime : "dusk",
+  photo: false,
   importing: false,
   everLocked: false,
   ready: false,
 };
 
 const coarse = window.matchMedia("(pointer: coarse)").matches;
-let inventory = 0;
+let inventory = savedProgress?.inventory || 0;
 
 let M = null;
 let world = null;
@@ -62,6 +71,7 @@ let heroBamboo = null;
 let mapView = null;
 let shake = 0;
 let flash = 0;
+let captureRequested = false;
 const flashEl = document.getElementById("flash");
 const houses = [];
 const houseColliders = [];
@@ -76,6 +86,9 @@ const ui = new UI({
   onStart: enterWorld,
   onResume: resume,
   onCycleQuality: cycleQuality,
+  onCycleTime: cycleTime,
+  onTogglePhoto: (force) => togglePhoto(force),
+  onShootPhoto: () => shootPhoto(),
   onLangChange: () => quest?.setLang(),
   onFile: (slot, file) => loadModelFile(slot, file),
   onDrop: handleDrop,
@@ -85,6 +98,7 @@ const ui = new UI({
 const quest = new Quest({
   ui,
   audio,
+  onChange: () => saveAll(),
   onSolve: () => {
     world?.lightPuzzleLantern();
     world?.firecracker?.setOff();
@@ -92,6 +106,58 @@ const quest = new Quest({
     shake = 0.5;
   },
 });
+
+quest.restore(savedProgress);
+
+const TIME_ICONS = { dawn: "◐", day: "☀", dusk: "◑", night: "☾" };
+
+function saveAll() {
+  if (!quest) return;
+  saveProgress({ ...quest.snapshot(), inventory, time: state.time });
+}
+
+function applyTime(name, notify = false) {
+  if (!world) return;
+  const key = TIME_PRESETS[name] ? name : "dusk";
+  const preset = world.setTimeOfDay(key);
+  state.time = key;
+  renderer.toneMappingExposure = preset?.exposure ?? 1;
+  ui.setTimeLabel(key, TIME_ICONS[key]);
+  localStorage.setItem("bh-time", key);
+  if (notify) {
+    const cap = key[0].toUpperCase() + key.slice(1);
+    ui.toast(t("ui.toastTime", { t: t(`ui.time${cap}`) }), 2.4);
+  }
+  saveAll();
+}
+
+function cycleTime() {
+  const i = TIME_ORDER.indexOf(state.time);
+  const next = TIME_ORDER[(i + 1) % TIME_ORDER.length];
+  applyTime(next, true);
+  return next;
+}
+
+function togglePhoto(force) {
+  const on = typeof force === "boolean" ? force : !state.photo;
+  if (on === state.photo) return;
+  state.photo = on;
+  ui.setPhoto(on);
+  if (on) {
+    ui.closePanels();
+    ui.setPrompt(null);
+    if (interactions) interactions.marker.visible = false;
+    ui.toast(t("ui.photoOn"), 2.8);
+  } else {
+    ui.setPrompt(null);
+    if (state.started && !state.paused) lockPointer();
+  }
+}
+
+function shootPhoto() {
+  if (!state.photo) return;
+  captureRequested = true;
+}
 
 function openPanel(el) {
   ui.openPanel(el);
@@ -109,6 +175,14 @@ document.getElementById("minimapWrap")?.addEventListener("click", () => {
 document.getElementById("codexBtn")?.addEventListener("click", () => {
   quest.openCodex();
 });
+document.getElementById("codexReset")?.addEventListener("click", () => resetProgress());
+
+async function resetProgress() {
+  if (!window.confirm(t("ui.resetConfirm"))) return;
+  clearProgress();
+  await clearModels();
+  location.reload();
+}
 
 let muted = false;
 document.getElementById("soundBtn")?.addEventListener("click", () => {
@@ -155,7 +229,7 @@ document.addEventListener("pointerlockchange", () => {
     state.everLocked = true;
     state.paused = false;
     ui.pause(false);
-  } else if (state.everLocked && state.started && !coarse && !ui.panelOpen) {
+  } else if (state.everLocked && state.started && !coarse && !ui.panelOpen && !state.photo) {
     state.paused = true;
     ui.pause(true);
   }
@@ -163,6 +237,11 @@ document.addEventListener("pointerlockchange", () => {
 
 canvas.addEventListener("click", () => {
   if (!state.started || ui.panelOpen) return;
+  if (state.photo) {
+    if (document.pointerLockElement === canvas) shootPhoto();
+    else if (!coarse) lockPointer();
+    return;
+  }
   if (document.pointerLockElement === canvas) interact();
   else if (!coarse) lockPointer();
 });
@@ -202,6 +281,10 @@ function cycleQuality() {
 
 window.addEventListener("keydown", (e) => {
   if (e.repeat) return;
+  if (state.photo) {
+    if (e.code === "KeyF" || e.code === "Escape") { togglePhoto(false); e.preventDefault(); return; }
+    if (e.code === "Enter") { shootPhoto(); e.preventDefault(); return; }
+  }
   const quizPanel = document.getElementById("quizPanel");
   if (quizPanel && !quizPanel.hidden) {
     if (e.code === "Digit1") { quest.answer(0); return; }
@@ -211,6 +294,8 @@ window.addEventListener("keydown", (e) => {
   switch (e.code) {
     case "KeyL": document.getElementById("langBtn").click(); break;
     case "KeyQ": cycleQuality(); break;
+    case "KeyT": cycleTime(); break;
+    case "KeyF": togglePhoto(true); break;
     case "KeyP": document.getElementById("statsBtn").click(); break;
     case "KeyH": document.getElementById("helpBtn").click(); break;
     case "KeyM": {
@@ -245,7 +330,7 @@ window.addEventListener("resize", resize);
 /* ------------------------------------------------------------------ */
 
 function interact() {
-  if (!state.started || state.paused || ui.panelOpen) return;
+  if (!state.started || state.paused || ui.panelOpen || state.photo) return;
   if (player.seated) {
     player.stand();
     return;
@@ -258,6 +343,12 @@ function interact() {
 /* ------------------------------------------------------------------ */
 
 const loader = new GLTFLoader();
+
+const BUNDLED_MODELS = {
+  panda: { url: "./assets/models/panda.glb", name: "panda.glb" },
+  monkey: { url: "./assets/models/monkey.glb", name: "monkey.glb" },
+  bamboo: { url: "./assets/models/bamboo.glb", name: "bamboo.glb" },
+};
 
 function countTriangles(object) {
   let tris = 0;
@@ -277,6 +368,9 @@ async function parseGLB(file) {
   return gltf;
 }
 
+const HERO_BAMBOO = { height: 6.0, x: 13.4, z: -9.5, radius: 1.2 };
+let heroBambooObstacle = null;
+
 function setHeroBamboo(object) {
   clearHeroBamboo();
   const holder = new THREE.Group();
@@ -284,22 +378,31 @@ function setHeroBamboo(object) {
   object.updateMatrixWorld(true);
   let box = new THREE.Box3().setFromObject(object);
   const size = box.getSize(new THREE.Vector3());
-  const s = 10.5 / Math.max(size.y, 0.001);
+  const s = HERO_BAMBOO.height / Math.max(size.y, 0.001);
   object.scale.multiplyScalar(s);
   object.updateMatrixWorld(true);
   box = new THREE.Box3().setFromObject(object);
-  object.position.x += 5.6 - (box.min.x + box.max.x) / 2;
-  object.position.z += -6.6 - (box.min.z + box.max.z) / 2;
+  object.position.x += HERO_BAMBOO.x - (box.min.x + box.max.x) / 2;
+  object.position.z += HERO_BAMBOO.z - (box.min.z + box.max.z) / 2;
   object.position.y -= box.min.y;
   object.traverse((o) => {
     if (o.isMesh) { o.castShadow = false; o.receiveShadow = true; }
   });
   scene.add(holder);
   heroBamboo = holder;
+  if (world && !heroBambooObstacle) {
+    heroBambooObstacle = { x: HERO_BAMBOO.x, z: HERO_BAMBOO.z, r: HERO_BAMBOO.radius };
+    world.obstacles.push(heroBambooObstacle);
+  }
 }
 
 function clearHeroBamboo() {
   if (!heroBamboo) return;
+  if (heroBambooObstacle && world) {
+    const i = world.obstacles.indexOf(heroBambooObstacle);
+    if (i >= 0) world.obstacles.splice(i, 1);
+    heroBambooObstacle = null;
+  }
   scene.remove(heroBamboo);
   heroBamboo.traverse((o) => {
     if (!o.isMesh) return;
@@ -314,10 +417,50 @@ function clearHeroBamboo() {
   heroBamboo = null;
 }
 
-async function loadModelFile(slot, file) {
-  if (state.importing) return;
-  if (/\.zip$/i.test(file.name)) { ui.toast(t("ui.toastZip")); return; }
-  if (!/\.(glb|gltf)$/i.test(file.name)) { ui.toast(t("ui.toastBad")); return; }
+function applyModel(slot, gltf, name) {
+  const object = gltf.scene;
+  object.userData.animations = gltf.animations || [];
+  if (slot === "bamboo") {
+    const tris = countTriangles(object);
+    setHeroBamboo(object);
+    return tris;
+  }
+  const animal = slot === "panda" ? panda : monkey;
+  animal.setModel(object, name);
+  return animal.triangles || 0;
+}
+
+async function loadBundledModel(slot) {
+  const info = BUNDLED_MODELS[slot];
+  if (!info) return false;
+  const gltf = await loader.loadAsync(info.url);
+  applyModel(slot, gltf, info.name);
+  ui.setSlot(slot, info.name);
+  return true;
+}
+
+async function loadBundledModels() {
+  const slots = Object.keys(BUNDLED_MODELS).filter((slot) => {
+    if (slot === "bamboo") return !heroBamboo;
+    const animal = slot === "panda" ? panda : monkey;
+    return animal && !animal.modelRoot;
+  });
+  if (!slots.length) return;
+  await Promise.allSettled(slots.map(async (slot) => {
+    try {
+      await loadBundledModel(slot);
+    } catch (err) {
+      console.warn("[bundled model]", slot, err);
+    }
+  }));
+}
+
+async function loadModelFile(slot, file, opts = {}) {
+  const { persist = true, silent = false } = opts;
+  if (!["panda", "monkey", "bamboo"].includes(slot)) return false;
+  if (state.importing) return false;
+  if (/\.zip$/i.test(file.name)) { ui.toast(t("ui.toastZip")); return false; }
+  if (!/\.(glb|gltf)$/i.test(file.name)) { ui.toast(t("ui.toastBad")); return false; }
 
   state.importing = true;
   ui.showLoading(t("ui.loading"));
@@ -325,24 +468,49 @@ async function loadModelFile(slot, file) {
 
   try {
     const gltf = await parseGLB(file);
-    if (slot === "bamboo") {
-      const tris = countTriangles(gltf.scene);
-      setHeroBamboo(gltf.scene);
-      if (tris > 500000) {
-        ui.toast(t("ui.toastHighPoly", { n: Math.round(tris / 1000) }), 4.5);
-      }
-    } else {
-      const animal = slot === "panda" ? panda : monkey;
-      animal.setModel(gltf.scene, file.name);
+    const tris = applyModel(slot, gltf, file.name);
+    if (slot === "bamboo" && tris > 500000 && !silent) {
+      ui.toast(t("ui.toastHighPoly", { n: Math.round(tris / 1000) }), 4.5);
     }
     ui.setSlot(slot, file.name);
-    ui.toast(t("ui.toastLoaded", { name: file.name }));
+    if (!silent) ui.toast(t("ui.toastLoaded", { name: file.name }));
+
+    if (persist) {
+      try {
+        const stored = await saveModel(slot, file);
+        if (!stored && /\.glb$/i.test(file.name) && !silent) {
+          ui.toast(t("ui.toastModelPersistFail"), 4.2);
+        }
+      } catch (err) {
+        console.warn("[model store]", err);
+        if (!silent) ui.toast(t("ui.toastModelPersistFail"), 4.2);
+      }
+    }
+    return true;
   } catch (err) {
     console.error("[import]", err);
-    ui.toast(t("ui.toastBad"), 4);
+    if (!silent) ui.toast(t("ui.toastBad"), 4);
+    return false;
   } finally {
     ui.hideLoading();
     state.importing = false;
+  }
+}
+
+async function restoreSavedModels() {
+  try {
+    const entries = await loadModels();
+    if (!entries.length) return;
+    const restored = [];
+    for (const { slot, file } of entries) {
+      const ok = await loadModelFile(slot, file, { persist: false, silent: true });
+      if (ok) restored.push(file.name);
+    }
+    if (restored.length) {
+      ui.toast(t("ui.toastRestored", { name: restored.join(" · ") }), 3.6);
+    }
+  } catch (err) {
+    console.warn("[model restore]", err);
   }
 }
 
@@ -368,12 +536,22 @@ async function handleDrop(files) {
   }
 }
 
-function resetSlot(slot) {
+async function resetSlot(slot) {
+  deleteModel(slot);
   if (slot === "bamboo") {
     clearHeroBamboo();
   } else {
     const animal = slot === "panda" ? panda : monkey;
     animal.clearModel();
+  }
+  if (BUNDLED_MODELS[slot]) {
+    try {
+      await loadBundledModel(slot);
+      ui.toast(t("ui.toastReset", { name: t(`ui.${slot}`) }));
+      return;
+    } catch (err) {
+      console.warn("[bundled model]", slot, err);
+    }
   }
   ui.setSlot(slot, null);
   ui.toast(t("ui.toastReset", { name: t(`ui.${slot}`) }));
@@ -450,8 +628,8 @@ function addPavilion() {
 
 function addAnimalInteractions() {
   const pandaItem = {
-    position: panda.group.position.clone(),
-    anchor: panda.group.position.clone().setY(1.55),
+    position: panda.group.position,
+    anchor: () => panda.getAnchor(),
     radius: 4.4,
     animal: panda,
     label: () => t(inventory > 0 ? "int.feedPanda" : "int.petPanda"),
@@ -461,6 +639,7 @@ function addAnimalInteractions() {
       if (inventory > 0) {
         inventory--;
         ui.setInventory(inventory);
+        saveAll();
         return "line.panda.feed";
       }
       return key;
@@ -469,8 +648,8 @@ function addAnimalInteractions() {
   interactions.add(pandaItem);
 
   interactions.add({
-    position: monkey.group.position.clone(),
-    anchor: monkey.group.position.clone().setY(1.35),
+    position: monkey.group.position,
+    anchor: () => monkey.getAnchor(),
     radius: 4.6,
     animal: monkey,
     label: () => t("int.playMonkey"),
@@ -491,13 +670,12 @@ async function boot() {
   try {
     const hdri = await loadHDRI(renderer);
     scene.environment = hdri.env;
-    scene.background = hdri.source;
-    scene.backgroundBlurriness = 0.15;
-    scene.backgroundIntensity = 1.0;
+    // The visible sky is drawn by src/sky.js so time-of-day can change it.
+    scene.background = null;
     scene.environmentIntensity = 0.9;
   } catch (err) {
     console.warn("[hdri]", err);
-    scene.background = new THREE.Color(0xc9d3b4);
+    scene.environment = null;
   }
 
   M = createMaterials();
@@ -515,6 +693,7 @@ async function boot() {
     onCollectShoot: () => {
       inventory++;
       ui.setInventory(inventory);
+      saveAll();
     },
     onExplosion: () => { shake = Math.max(shake, 0.55); },
     onFlash: (v) => { flash = Math.max(flash, v); },
@@ -566,6 +745,7 @@ async function boot() {
       houses: houseInfo,
       pond: world.mapData.pond,
       path: world.mapData.path,
+      bamboo: world.mapData.bamboo,
       landmarks: world.mapData.landmarks,
       animals: [
         { x: panda.group.position.x, z: panda.group.position.z, type: "panda" },
@@ -578,7 +758,16 @@ async function boot() {
   postfx = createPostFX(renderer, scene, camera);
 
   applyQuality(state.quality, false);
-  ui.setInventory(0);
+  applyTime(state.time, false);
+  ui.setInventory(inventory);
+
+  world.restoreProgress(savedProgress);
+  if (savedProgress && houses[0]?.state && quest.hasSlip("two")) {
+    houses[0].state.chestOpen = true;
+  }
+
+  await restoreSavedModels();
+  await loadBundledModels();
 
   state.ready = true;
   ui.hideLoading();
@@ -611,7 +800,10 @@ function tick() {
   const uiOpen = !!ui.panelOpen;
   if (!state.paused && state.started && !uiOpen) {
     player.update(dt);
-    if (player.seated) {
+    if (state.photo) {
+      if (interactions) interactions.marker.visible = false;
+      ui.setPrompt(null);
+    } else if (player.seated) {
       ui.setPrompt(t("int.stand"));
       interactions.update(dt, time);
     } else {
@@ -623,16 +815,16 @@ function tick() {
     for (const h of houses) h.update(dt);
   }
 
-  if (uiOpen && interactions) {
+  if ((uiOpen || state.photo) && interactions) {
     interactions.marker.visible = false;
-    ui.setPrompt(null);
+    if (uiOpen) ui.setPrompt(null);
   }
 
   if (world) world.update(dt, time);
   if (mapView) mapView.update(dt);
   if (state.ready) ui.updateBubbles(camera);
 
-  if (shake > 0.002 && !uiOpen) {
+  if (shake > 0.002 && !uiOpen && !state.photo) {
     camera.position.x += (Math.random() - 0.5) * shake * 0.12;
     camera.position.y += (Math.random() - 0.5) * shake * 0.1;
     camera.position.z += (Math.random() - 0.5) * shake * 0.12;
@@ -679,6 +871,33 @@ function tick() {
 
   if (postfx) postfx.render(time);
   else renderer.render(scene, camera);
+
+  if (captureRequested) {
+    captureRequested = false;
+    capturePhotoNow();
+  }
+}
+
+function capturePhotoNow() {
+  try {
+    const url = canvas.toDataURL("image/png");
+    const now = new Date();
+    const pad = (n) => String(n).padStart(2, "0");
+    const stamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `bamboo-hollow-${stamp}.png`;
+    a.style.display = "none";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    ui.toast(t("ui.photoSaved"), 2.4);
+    audio.click();
+  } catch (err) {
+    console.warn("[photo]", err);
+    ui.toast(t("ui.toastBad"), 4);
+  }
+  flash = Math.max(flash, 0.35);
 }
 
 /* ------------------------------------------------------------------ */
@@ -694,11 +913,19 @@ window.__grove = {
   get ui() { return ui; },
   get panda() { return panda; },
   get monkey() { return monkey; },
+  get heroBamboo() { return heroBamboo; },
   get state() { return state; },
   get postfx() { return postfx; },
   get mapView() { return mapView; },
   get quest() { return quest; },
   applyQuality,
+  applyTime,
+  cycleTime,
+  togglePhoto,
+  shootPhoto,
+  saveAll,
+  resetSlot,
+  loadBundledModels,
 };
 
 const params = new URLSearchParams(location.search);

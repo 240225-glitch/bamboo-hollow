@@ -18,8 +18,12 @@ function loadTexture(url, { srgb = false, repeat = [1, 1], offset = [0, 0] } = {
   return t;
 }
 
+// Only these ambientCG sets ship with an AO map in this repo.
+const AO_MAPS = new Set(["Ground037", "PavingStones151", "Planks037A", "RoofingTiles013A"]);
+
 function hasFile(id, kind) {
-  return !(id === "WoodFloor064" && kind === "ao.jpg");
+  if (kind === "ao.jpg") return AO_MAPS.has(id);
+  return true;
 }
 
 /**
@@ -278,6 +282,12 @@ export function createMaterials() {
     transparent: true,
     opacity: 0.96,
   });
+
+  // Slightly darker plaster for interior faces, so rooms lit by the HDRI/sun
+  // do not wash out into a flat white wall.
+  M.plasterInterior = M.plaster.clone();
+  M.plasterInterior.color.set(0xb9ad96);
+  M.plasterInterior.roughness = 1;
 
   return M;
 }

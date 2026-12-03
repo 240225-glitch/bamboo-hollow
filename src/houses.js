@@ -137,6 +137,103 @@ function makePlankTexture() {
 }
 
 /* ------------------------------------------------------------------ */
+/*  small interior props                                              */
+/* ------------------------------------------------------------------ */
+
+function makePottedBamboo(M, scale = 1) {
+  const g = new THREE.Group();
+  const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.18, 0.36, 12), M.ceramic);
+  pot.position.y = 0.18;
+  pot.castShadow = true;
+  g.add(pot);
+  const soil = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.03, 12), M.blackWood);
+  soil.position.y = 0.35;
+  g.add(soil);
+  const stemMat = new THREE.MeshStandardMaterial({ color: 0x7d9b48, roughness: 0.8 });
+  for (let i = 0; i < 4; i++) {
+    const h = 0.9 + i * 0.18;
+    const x = (i - 1.5) * 0.06;
+    const z = (i % 2 ? 0.04 : -0.04);
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.019, h, 5), stemMat);
+    stem.position.set(x, 0.36 + h / 2, z);
+    stem.rotation.z = (i - 1.5) * 0.08;
+    stem.castShadow = true;
+    g.add(stem);
+    for (let l = 0; l < 3; l++) {
+      const leaf = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.26, 4), stemMat);
+      leaf.position.set(x + (l - 1) * 0.09, 0.85 + l * 0.17 + i * 0.02, z);
+      leaf.rotation.set(0.6, l * 2.1, 0.5);
+      g.add(leaf);
+    }
+  }
+  g.scale.setScalar(scale);
+  return g;
+}
+
+function makePaperLamp(M, { height = 1.35, radius = 0.2, light = false } = {}) {
+  const g = new THREE.Group();
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 0.06, 12), M.woodDark);
+  base.position.y = 0.03;
+  base.castShadow = true;
+  g.add(base);
+  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, Math.max(0.2, height - 0.55), 6), M.woodDark);
+  post.position.y = Math.max(0.2, height - 0.55) / 2;
+  g.add(post);
+  const shadeMat = new THREE.MeshStandardMaterial({
+    color: 0xf6e6c2,
+    emissive: new THREE.Color(0xffb46a),
+    emissiveIntensity: 1.0,
+    roughness: 0.92,
+    side: THREE.DoubleSide,
+  });
+  const shade = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, 0.42, 16, 1, true), shadeMat);
+  shade.position.y = height - 0.24;
+  g.add(shade);
+  const cap = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.9, radius * 0.9, 0.03, 16), M.woodDark);
+  cap.position.y = height - 0.02;
+  g.add(cap);
+  let point = null;
+  if (light) {
+    point = new THREE.PointLight(0xffb066, 0.55, 4.2, 2);
+    point.position.y = height - 0.24;
+    g.add(point);
+  }
+  return { group: g, shade, shadeMat, point };
+}
+
+function makeWallScroll(M, text, sub, width = 0.7, height = 1.3) {
+  return new THREE.Mesh(
+    new THREE.PlaneGeometry(width, height),
+    new THREE.MeshStandardMaterial({ map: makeCalligraphy(text, sub), roughness: 0.9 }),
+  );
+}
+
+function makeNamePlaque(M, text) {
+  const c = document.createElement("canvas");
+  c.width = 512;
+  c.height = 128;
+  const ctx = c.getContext("2d");
+  ctx.fillStyle = "#2d2419";
+  ctx.fillRect(0, 0, 512, 128);
+  ctx.strokeStyle = "#8a6a3a";
+  ctx.lineWidth = 6;
+  ctx.strokeRect(8, 8, 496, 112);
+  ctx.fillStyle = "#e8cf96";
+  ctx.font = "64px 'Songti SC', 'STSong', serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(text, 256, 70);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const plaque = new THREE.Mesh(
+    new THREE.BoxGeometry(1.35, 0.34, 0.06),
+    new THREE.MeshStandardMaterial({ map: tex, roughness: 0.7, metalness: 0.05 }),
+  );
+  plaque.castShadow = true;
+  return plaque;
+}
+
+/* ------------------------------------------------------------------ */
 /*  house                                                             */
 /* ------------------------------------------------------------------ */
 
@@ -482,25 +579,74 @@ export function buildHouse(opts) {
     group.add(cup);
   }
 
+  // darker inner plaster + wood wainscoting: breaks up the large white surfaces
+  B.box("plasterInterior", w - 0.16, wallTop - y0 - 0.02, 0.02, 0, (wallTop + y0) / 2, backZ + 0.08, { tile: 2 });
+  B.box("woodDark", w - 0.12, 1.05, 0.05, 0, y0 + 0.55, backZ + 0.12, { tile: 1.4 });
+  B.box("woodDark", w - 0.12, 0.05, 0.09, 0, y0 + 1.09, backZ + 0.15, { tile: 0 });
+  for (const sx of [-1, 1]) {
+    B.box("woodDark", 0.05, 1.05, d - 0.12, sx * (w / 2 - 0.09), y0 + 0.55, 0, { tile: 1.4 });
+    B.box("woodDark", 0.09, 0.05, d - 0.12, sx * (w / 2 - 0.1), y0 + 1.09, 0, { tile: 0 });
+  }
+
+  // rug + extra floor cushions
+  B.box("silk", 2.7, 0.03, 1.9, 0, y0 + 0.05, 0.2, { tile: 1.2 });
+  B.box("gold", 2.74, 0.015, 0.04, 0, y0 + 0.065, -0.74, { tile: 0 });
+  B.box("gold", 2.74, 0.015, 0.04, 0, y0 + 0.065, 1.14, { tile: 0 });
+  for (const [x, z] of [[0, -0.5], [0, 0.9]]) {
+    B.box("cloth", 0.55, 0.08, 0.55, x, y0 + 0.085, z, { tile: 0.8 });
+  }
+  // low cabinet on the right back wall
+  B.box("woodDark", 1.05, 0.55, 0.42, w / 2 - 0.8, y0 + 0.28, backZ + 0.35, { tile: 0.8 });
+  B.box("gold", 1.1, 0.03, 0.45, w / 2 - 0.8, y0 + 0.57, backZ + 0.35, { tile: 0 });
+  for (const x of [w / 2 - 1.1, w / 2 - 0.5]) {
+    const vaseJar = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 0.2, 10), M.ceramic);
+    vaseJar.position.set(x, y0 + 0.68, backZ + 0.35);
+    vaseJar.castShadow = true;
+    group.add(vaseJar);
+  }
+  B.box("silk", 0.18, 0.12, 0.24, w / 2 - 1.45, y0 + 0.66, backZ + 0.35, { tile: 0 });
+  // potted bamboo + paper floor lamp
+  {
+    const plant = makePottedBamboo(M, 0.95);
+    plant.position.set(-w / 2 + 0.85, y0, backZ + 0.9);
+    group.add(plant);
+    const lamp = makePaperLamp(M, { height: 1.3, radius: 0.18 });
+    lamp.group.position.set(w / 2 - 0.85, y0, 1.45);
+    group.add(lamp.group);
+  }
+  // wall shelf with tiny ceramics
+  B.box("woodDark", 1.0, 0.07, 0.28, -w / 2 + 1.1, y0 + 1.72, backZ + 0.3, { tile: 0.7 });
+  for (const x of [-w / 2 + 0.8, -w / 2 + 1.1, -w / 2 + 1.4]) {
+    const cupShelf = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.045, 0.12, 9), M.ceramic);
+    cupShelf.position.set(x, y0 + 1.81, backZ + 0.3);
+    cupShelf.castShadow = true;
+    group.add(cupShelf);
+  }
+  // ceiling beams
+  for (const z of [-1.6, 0, 1.6]) {
+    B.box("woodDark", w - 0.3, 0.12, 0.12, 0, wallTop - 0.24, z, { tile: 1 });
+  }
+
   // hanging scroll
   const scroll = new THREE.Mesh(
     new THREE.PlaneGeometry(0.72, 1.44),
     new THREE.MeshStandardMaterial({ map: makeCalligraphy("静", "竹影入帘"), roughness: 0.9 }),
   );
-  scroll.position.set(0, 2.1, backZ + 0.085);
+  B.box("woodDark", 0.9, 1.6, 0.03, 0, 2.1, backZ + 0.19, { tile: 0 });
+  scroll.position.set(0, 2.1, backZ + 0.22);
   group.add(scroll);
-  B.box("woodDark", 0.84, 0.05, 0.06, 0, 2.85, backZ + 0.09, { tile: 0 });
-  B.box("woodDark", 0.84, 0.05, 0.06, 0, 1.38, backZ + 0.09, { tile: 0 });
+  B.box("woodDark", 0.84, 0.05, 0.06, 0, 2.85, backZ + 0.23, { tile: 0 });
+  B.box("woodDark", 0.84, 0.05, 0.06, 0, 1.38, backZ + 0.23, { tile: 0 });
 
   // hanging lantern
   const lanternMat = new THREE.MeshStandardMaterial({
-    color: 0xf2e4c2, emissive: new THREE.Color(0xffb46a), emissiveIntensity: 1.1,
+    color: 0xf2e4c2, emissive: new THREE.Color(0xffb46a), emissiveIntensity: 0.6,
     roughness: 0.9, side: THREE.DoubleSide,
   });
   const lantern = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.45, 12, 1, true), lanternMat);
   lantern.position.set(-w / 2 + 0.9, 2.35, 0.2);
   group.add(lantern);
-  const lanternLight = new THREE.PointLight(0xffb066, 4.5, 7, 2);
+  const lanternLight = new THREE.PointLight(0xffb066, 1.15, 5, 2);
   lanternLight.position.copy(lantern.position);
   group.add(lanternLight);
 
@@ -523,6 +669,50 @@ export function buildHouse(opts) {
   lid.add(lidMesh);
   chest.add(lid);
   group.add(chest);
+
+  // upper room: ceiling, futon, side table and a soft lamp
+  B.box("woodFloor", w - 0.2, 0.06, d - 0.2, 0, secondTop - 0.14, 0, { tile: 1.3 });
+  for (const z of [-1.6, 0, 1.6]) {
+    B.box("woodDark", w - 0.3, 0.12, 0.12, 0, secondTop - 0.26, z, { tile: 1 });
+  }
+  // futon on the left rear side
+  B.box("cloth", 1.7, 0.16, 2.1, -w / 2 + 1.35, wallTop + 0.10, -d / 2 + 1.8, { tile: 1.0 });
+  B.box("silk", 1.58, 0.07, 1.4, -w / 2 + 1.35, wallTop + 0.21, -d / 2 + 1.55, { tile: 0.9 });
+  B.box("paper", 0.55, 0.12, 0.32, -w / 2 + 1.35, wallTop + 0.24, -d / 2 + 0.78, { tile: 0.6 });
+  // low side table next to the futon
+  B.box("woodFloor", 0.62, 0.07, 0.46, -w / 2 + 2.95, wallTop + 0.38, -d / 2 + 1.6, { tile: 0.6 });
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    B.box("woodDark", 0.06, 0.36, 0.06, sx * 0.22 - w / 2 + 2.95, wallTop + 0.18, sz * 0.14 - d / 2 + 1.6, { tile: 0.5 });
+  }
+  // a folded robe and a book on the table
+  B.box("silk", 0.34, 0.05, 0.26, -w / 2 + 2.95, wallTop + 0.44, -d / 2 + 1.55, { tile: 0 });
+  B.box("paper", 0.24, 0.04, 0.17, -w / 2 + 2.95, wallTop + 0.43, -d / 2 + 1.78, { tile: 0 });
+  // upper wall scroll + low shelf
+  const upperScroll = makeWallScroll(M, "眠", "竹风入梦", 0.62, 1.24);
+  B.box("woodDark", 0.8, 1.4, 0.03, 0, wallTop + 1.72, backZ + 0.19, { tile: 0 });
+  upperScroll.position.set(0, wallTop + 1.72, backZ + 0.22);
+  group.add(upperScroll);
+  B.box("woodDark", 0.42, 1.1, 0.32, -w / 2 + 0.36, wallTop + 0.62, 2.0, { tile: 0.7 });
+  for (let i = 0; i < 3; i++) {
+    B.box("silk", 0.34, 0.06, 0.24, -w / 2 + 0.36, wallTop + 0.28 + i * 0.22, 2.0, { tile: 0 });
+  }
+  // paper lamp with a small warm point light
+  {
+    const lamp = makePaperLamp(M, { height: 1.3, radius: 0.19, light: true });
+    lamp.group.position.set(w / 2 - 0.9, wallTop + 0.02, 1.5);
+    group.add(lamp.group);
+  }
+  // rug near the window
+  B.box("silk", 2.3, 0.03, 1.5, 0, wallTop + 0.05, 0.9, { tile: 1.2 });
+  B.box("gold", 2.34, 0.015, 0.04, 0, wallTop + 0.065, 0.17, { tile: 0 });
+  B.box("gold", 2.34, 0.015, 0.04, 0, wallTop + 0.065, 1.63, { tile: 0 });
+
+  // upper-room inner plaster + wainscoting
+  B.box("plasterInterior", w - 0.16, secondTop - wallTop - 0.02, 0.02, 0, (secondTop + wallTop) / 2, backZ + 0.08, { tile: 2 });
+  B.box("woodDark", w - 0.12, 1.0, 0.05, 0, wallTop + 0.52, backZ + 0.12, { tile: 1.4 });
+  for (const sx of [-1, 1]) {
+    B.box("woodDark", 0.05, 1.0, d - 0.12, sx * (w / 2 - 0.09), wallTop + 0.52, 0, { tile: 1.4 });
+  }
 
   /* build merged house */
   B.build(group);
@@ -564,8 +754,8 @@ export function buildHouse(opts) {
     label: () => t(state.lit ? "int.lanternOff" : "int.lanternOn"),
     action: () => {
       state.lit = !state.lit;
-      lanternMat.emissiveIntensity = state.lit ? 1.1 : 0.05;
-      lanternLight.intensity = state.lit ? 4.5 : 0;
+      lanternMat.emissiveIntensity = state.lit ? 0.6 : 0.05;
+      lanternLight.intensity = state.lit ? 1.15 : 0;
       ctx.audio?.click?.();
       return state.lit ? "line.lantern.on" : "line.lantern.off";
     },
@@ -756,10 +946,8 @@ export function buildPavilion(M, ctx) {
   const roomH = 3.4;
   const roomTop = fy + roomH;
 
-  // floor around the upper stair opening
-  B.box("woodFloor", 2.1, 0.18, 2.8, -1.95, fy - 0.09, 5.7, { tile: 1.1, collider: { walkable: true } });
-  B.box("woodFloor", 2.1, 0.18, 2.8, 1.95, fy - 0.09, 5.7, { tile: 1.1, collider: { walkable: true } });
-  B.box("woodFloor", 1.8, 0.18, 1.35, 0, fy - 0.09, 6.425, { tile: 1.1, collider: { walkable: true } });
+  // One full floor: the mid-level is a room, not just a stairwell.
+  B.box("woodFloor", roomW, 0.18, 2.8, 0, fy - 0.09, 5.7, { tile: 1.1, collider: { walkable: true } });
 
   // room walls
   B.box("plaster", T, roomH, 2.8, -3.0, fy + roomH / 2, 5.7, { tile: 2, collider: {} });
@@ -768,9 +956,26 @@ export function buildPavilion(M, ctx) {
   B.box("plaster", 2.1, roomH, T, -1.95, fy + roomH / 2, roomFront, { tile: 2, collider: {} });
   B.box("plaster", 2.1, roomH, T, 1.95, fy + roomH / 2, roomFront, { tile: 2, collider: {} });
   B.box("woodDark", 1.9, roomH - 2.2, T, 0, fy + 2.2 + (roomH - 2.2) / 2, roomFront, { tile: 1.2 });
-  // back (full-height opening for the upper stair)
-  B.box("plaster", 2.2, roomH, T, -1.9, fy + roomH / 2, roomBack, { tile: 2, collider: {} });
-  B.box("plaster", 2.2, roomH, T, 1.9, fy + roomH / 2, roomBack, { tile: 2, collider: {} });
+
+  // Back wall: a wide opening on the left, where the side stair arrives.
+  B.box("plaster", 4.5, roomH, T, 0.85, fy + roomH / 2, roomBack, { tile: 2, collider: {} });
+  B.box("woodDark", 0.16, roomH, 0.2, -1.4, fy + roomH / 2, roomBack, { tile: 0.9, collider: {} });
+  B.box("gold", 1.7, 0.05, 0.22, -2.15, fy + roomH - 0.12, roomBack, { tile: 0 });
+
+  // name plaque and noren at the entrance to the mid-level room
+  {
+    const plaque = makeNamePlaque(M, "凌云阁");
+    plaque.position.set(0, fy + 2.5, roomFront + 0.1);
+    group.add(plaque);
+    const norenMat = new THREE.MeshStandardMaterial({
+      color: 0x2f3c2a, roughness: 0.95, side: THREE.DoubleSide,
+    });
+    for (let i = 0; i < 3; i++) {
+      const cloth = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.46), norenMat);
+      cloth.position.set(-0.62 + i * 0.62, fy + 2.0, roomFront - 0.03);
+      group.add(cloth);
+    }
+  }
 
   // gold trim + corner posts
   for (const s of [-1, 1]) {
@@ -799,67 +1004,159 @@ export function buildPavilion(M, ctx) {
   B.gable("plaster", 2.8, 0.9, T, -3.0 + T / 2, re, 2);
   B.gable("plaster", 2.8, 0.9, T, 3.0 - T / 2, re, 2);
 
-  // upper stair through the room
-  const upperStart = 5.75;
-  const upperRun = 0.19;
-  const upperW = 1.6;
-  for (let i = 0; i < 8; i++) {
-    const top = fy + stepH * (i + 1);
-    const z = upperStart - upperRun * (i + 0.5);
-    B.box("woodFloor", upperW, 0.18, upperRun, 0, top - 0.09, z, {
-      tile: 0.9, collider: { walkable: true },
-    });
-    B.box("gold", upperW + 0.04, 0.02, 0.03, 0, top + 0.01, z - upperRun / 2, { tile: 0 });
-  }
-  for (const s of [-1, 1]) {
-    for (let i = 0; i <= 3; i++) {
-      const z = upperStart - upperRun * (i * 2.4 + 0.5);
-      const y = fy + stepH * (i * 2.4 + 1);
-      B.box("gold", 0.04, 0.85, 0.04, s * (upperW / 2 + 0.04), y + 0.42, z, { tile: 0 });
+  // right-wall shoji window, to break up the plaster and bring in light
+  {
+    const wz = 5.75;
+    const wy = fy + 1.55;
+    const paper = new THREE.Mesh(new THREE.PlaneGeometry(1.25, 1.05), M.paper);
+    paper.position.set(2.93, wy, wz);
+    paper.rotation.y = -Math.PI / 2;
+    group.add(paper);
+    B.box("woodDark", 0.06, 0.06, 1.34, 2.93, wy + 0.55, wz, { tile: 0 });
+    B.box("woodDark", 0.06, 0.06, 1.34, 2.93, wy - 0.55, wz, { tile: 0 });
+    B.box("woodDark", 0.06, 1.1, 0.06, 2.93, wy, wz + 0.65, { tile: 0 });
+    B.box("woodDark", 0.06, 1.1, 0.06, 2.93, wy, wz - 0.65, { tile: 0 });
+    for (const dz of [-0.22, 0.22]) {
+      B.box("woodDark", 0.045, 1.04, 0.045, 2.93, wy, wz + dz, { tile: 0 });
+    }
+    for (const dy of [-0.18, 0.18]) {
+      B.box("woodDark", 0.045, 0.045, 1.2, 2.93, wy + dy, wz, { tile: 0 });
     }
   }
 
+  // Side stair from the mid-room up to the upper walkway.
+  // It hugs the left wall so the centre of the room stays usable.
+  const stairX = -2.2;
+  const stairW = 1.2;
+  const stairRun = 0.4;
+  const stairStart = 7.0;
+  const stairSteps = 7;
+  const stairRise = 1.6 / stairSteps;
+  const stairLen = stairRun * stairSteps;
+  const stairSlope = Math.atan2(1.6, stairLen);
+  for (let i = 0; i < stairSteps; i++) {
+    const top = fy + stairRise * (i + 1);
+    const z = stairStart - stairRun * (i + 0.5);
+    B.box("woodFloor", stairW, 0.18, stairRun, stairX, top - 0.09, z, {
+      tile: 0.85, collider: { walkable: true },
+    });
+    B.box("gold", stairW + 0.03, 0.02, 0.03, stairX, top + 0.01, z - stairRun / 2, { tile: 0 });
+  }
+  // top landing, passing through the left side of the back wall
+  B.box("woodFloor", 1.5, 0.18, 0.6, -2.2, fy + 1.6 - 0.09, 4.1, {
+    tile: 0.9, collider: { walkable: true },
+  });
+  // stair handrail on the open side (the treads read clearly without a heavy stringer)
+  for (let i = 0; i <= 3; i++) {
+    const z = stairStart - stairRun * (i * 2 + 0.5);
+    const y = fy + stairRise * (i * 2 + 1);
+    B.box("gold", 0.04, 0.9, 0.04, stairX + stairW / 2 + 0.05, y + 0.45, z, { tile: 0 });
+  }
+  B.box("gold", 0.045, 0.06, Math.hypot(1.6, stairLen),
+    stairX + stairW / 2 + 0.05, fy + 0.8 + 0.9, stairStart - stairLen / 2,
+    { rx: -stairSlope, tile: 0 });
+
   /* luxury interior */
+  // ceiling + beams: makes the room feel enclosed rather than a passage
+  B.box("woodFloor", roomW - 0.1, 0.07, 2.7, 0, roomTop - 0.16, 5.7, { tile: 1.3 });
+  for (const z of [4.55, 5.7, 6.85]) {
+    B.box("woodDark", roomW - 0.2, 0.12, 0.12, 0, roomTop - 0.28, z, { tile: 0.8 });
+  }
+  // rug
+  B.box("silk", 2.2, 0.03, 1.55, 0.65, fy + 0.045, 6.25, { tile: 1.2 });
+  B.box("gold", 2.24, 0.015, 0.04, 0.65, fy + 0.06, 5.48, { tile: 0 });
+  B.box("gold", 2.24, 0.015, 0.04, 0.65, fy + 0.06, 7.02, { tile: 0 });
   // tatami pieces
-  for (const [mx, mz] of [[-2.4, 6.1], [-1.2, 6.1], [1.2, 6.1], [2.4, 6.1], [-2.4, 4.9], [2.4, 4.9]]) {
+  for (const [mx, mz] of [[-1.9, 4.9], [-1.9, 6.05], [1.9, 4.9], [1.9, 6.05]]) {
     B.box("tatami", 1.15, 0.04, 1.05, mx, fy + 0.02, mz, { tile: 0.9 });
     B.box("tatamiBorder", 1.17, 0.045, 0.03, mx, fy + 0.022, mz - 0.525, { tile: 0 });
   }
-  // low lacquer table
-  B.box("lacquer", 1.35, 0.36, 0.8, -1.55, fy + 0.2, 6.25, { tile: 0.8 });
-  B.box("gold", 1.4, 0.03, 0.85, -1.55, fy + 0.39, 6.25, { tile: 0 });
-  for (const [cx, cz] of [[-2.15, 6.25], [-0.95, 6.25]]) {
+  // low lacquer table (moved clear of the stair)
+  B.box("lacquer", 1.35, 0.36, 0.8, 0.6, fy + 0.2, 6.25, { tile: 0.8 });
+  B.box("gold", 1.4, 0.03, 0.85, 0.6, fy + 0.39, 6.25, { tile: 0 });
+  for (const [cx, cz] of [[-0.05, 6.25], [1.25, 6.25], [0.6, 5.6], [0.6, 6.9]]) {
     B.box("silk", 0.52, 0.11, 0.52, cx, fy + 0.09, cz, { tile: 0.8 });
     B.box("gold", 0.54, 0.02, 0.54, cx, fy + 0.15, cz, { tile: 0 });
   }
-  // tokonoma scroll + vase
-  B.box("gold", 0.05, 1.5, 1.35, -2.94, fy + 1.05, 6.6, { tile: 0 });
+  // cabinet against the right wall
+  B.box("lacquer", 0.48, 0.62, 1.45, 2.72, fy + 0.31, 5.35, { tile: 0.7 });
+  B.box("gold", 0.5, 0.03, 1.48, 2.72, fy + 0.62, 5.35, { tile: 0 });
+  for (const z of [4.85, 5.35, 5.85]) {
+    B.box("gold", 0.5, 0.02, 0.02, 2.72, fy + 0.45, z, { tile: 0 });
+  }
+  // tokonoma scroll + vase on the right wall
+  B.box("gold", 0.05, 1.5, 1.35, 2.94, fy + 1.05, 6.55, { tile: 0 });
   const scroll = new THREE.Mesh(
     new THREE.PlaneGeometry(0.7, 1.3),
     new THREE.MeshStandardMaterial({ map: makeCalligraphy("逸", "凌云之阁"), roughness: 0.9 }),
   );
-  scroll.position.set(-2.91, fy + 1.12, 6.6);
-  scroll.rotation.y = Math.PI / 2;
+  scroll.position.set(2.91, fy + 1.12, 6.55);
+  scroll.rotation.y = -Math.PI / 2;
   group.add(scroll);
   const vase = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.12, 0.32, 12), M.ceramic);
-  vase.position.set(-2.6, fy + 0.17, 5.75);
+  vase.position.set(2.7, fy + 0.82, 5.55);
   vase.castShadow = true;
   group.add(vase);
-  B.box("gold", 0.32, 0.05, 0.32, -2.6, fy + 0.02, 5.75, { tile: 0 });
+  B.box("gold", 0.32, 0.05, 0.32, 2.7, fy + 0.63, 5.55, { tile: 0 });
+  // books/ceramics on the cabinet
+  for (const z of [4.95, 5.15, 5.75]) {
+    B.box("silk", 0.22, 0.16, 0.06, 2.7, fy + 0.71, z, { tile: 0 });
+  }
+  // potted bamboo in the front-right corner
+  {
+    const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.16, 0.34, 12), M.ceramic);
+    pot.position.set(2.45, fy + 0.17, 6.8);
+    pot.castShadow = true;
+    group.add(pot);
+    const stemMat = new THREE.MeshStandardMaterial({ color: 0x7d9b48, roughness: 0.8 });
+    for (let i = 0; i < 4; i++) {
+      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.02, 1.0 + i * 0.16, 5), stemMat);
+      stem.position.set(2.45 + (i - 1.5) * 0.06, fy + 0.75 + i * 0.03, 6.8 + (i % 2 ? 0.04 : -0.04));
+      stem.rotation.z = (i - 1.5) * 0.08;
+      group.add(stem);
+      for (let l = 0; l < 3; l++) {
+        const leaf = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.28, 4), stemMat);
+        leaf.position.set(stem.position.x + (l - 1) * 0.09, fy + 1.05 + l * 0.18, stem.position.z);
+        leaf.rotation.set(0.6, l * 2.1, 0.5);
+        group.add(leaf);
+      }
+    }
+  }
+  // wall shelf with small ceramics on the back right wall
+  B.box("woodDark", 1.2, 0.08, 0.3, 0.9, fy + 2.25, 4.52, { tile: 0.7 });
+  for (const x of [0.55, 0.9, 1.25]) {
+    const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.055, 0.14, 10), M.ceramic);
+    cup.position.set(x, fy + 2.36, 4.52);
+    cup.castShadow = true;
+    group.add(cup);
+  }
+  // hanging paper lamp near the stair
+  {
+    const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.55, 4), M.woodDark);
+    cord.position.set(-2.2, roomTop - 0.5, 5.3);
+    group.add(cord);
+  }
 
-  // big lantern
+  // big hanging lantern, high enough to walk under
+  const lanternY = roomTop - 0.95;
   const lanternMat = new THREE.MeshStandardMaterial({
-    color: 0xf6e6c2, emissive: new THREE.Color(0xffb46a), emissiveIntensity: 1.15,
+    color: 0xf6e6c2, emissive: new THREE.Color(0xffb46a), emissiveIntensity: 0.8,
     roughness: 0.9, side: THREE.DoubleSide,
   });
-  const lantern = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.55, 14, 1, true), lanternMat);
-  lantern.position.set(0.9, fy + 1.5, 6.2);
+  const lantern = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.42, 14, 1, true), lanternMat);
+  lantern.position.set(0.9, lanternY, 6.2);
   group.add(lantern);
-  const lanternLight = new THREE.PointLight(0xffb066, 6.5, 9, 2);
+  const lanternLight = new THREE.PointLight(0xffb066, 1.6, 8, 2);
   lanternLight.position.copy(lantern.position);
   group.add(lanternLight);
-  B.box("gold", 0.34, 0.05, 0.34, 0.9, fy + 1.8, 6.2, { tile: 0 });
-  B.box("gold", 0.34, 0.05, 0.34, 0.9, fy + 1.2, 6.2, { tile: 0 });
+  B.box("gold", 0.3, 0.04, 0.3, 0.9, lanternY + 0.33, 6.2, { tile: 0 });
+  B.box("gold", 0.3, 0.04, 0.3, 0.9, lanternY - 0.33, 6.2, { tile: 0 });
+  const lanternCord = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.008, 0.008, roomTop - 0.22 - (lanternY + 0.21), 4),
+    M.woodDark,
+  );
+  lanternCord.position.set(0.9, (roomTop - 0.22 + lanternY + 0.21) / 2, 6.2);
+  group.add(lanternCord);
 
   // music box
   B.box("gold", 0.3, 0.2, 0.22, 2.15, fy + 0.12, 6.45, { tile: 0 });
@@ -880,12 +1177,12 @@ export function buildPavilion(M, ctx) {
 
   items.push({
     id: "pavilion-sit",
-    local: local(-1.55, fy + 0.5, 6.25),
+    local: local(0.6, fy + 0.5, 6.25),
     radius: 2.2,
     label: () => t("int.sit"),
     action: () => {
       const p = new THREE.Vector3();
-      group.localToWorld(p.copy(local(-1.55, fy, 7.0)));
+      group.localToWorld(p.copy(local(0.6, fy, 6.9)));
       ctx.player.sitAt(p, group.rotation.y + Math.PI, 1.05);
       return "line.sit";
     },
@@ -893,7 +1190,7 @@ export function buildPavilion(M, ctx) {
 
   items.push({
     id: "pavilion-scroll",
-    local: local(-2.7, fy + 1.2, 6.6),
+    local: local(2.7, fy + 1.2, 6.55),
     radius: 2.0,
     label: () => t("int.read"),
     action: () => {
@@ -904,13 +1201,13 @@ export function buildPavilion(M, ctx) {
 
   items.push({
     id: "pavilion-lantern",
-    local: local(0.9, fy + 1.5, 6.2),
+    local: local(0.9, lanternY, 6.2),
     radius: 2.2,
     label: () => t(state.lit ? "int.lanternOff" : "int.lanternOn"),
     action: () => {
       state.lit = !state.lit;
-      lanternMat.emissiveIntensity = state.lit ? 1.15 : 0.04;
-      lanternLight.intensity = state.lit ? 6.5 : 0;
+      lanternMat.emissiveIntensity = state.lit ? 0.8 : 0.04;
+      lanternLight.intensity = state.lit ? 1.6 : 0;
       ctx.audio?.click?.();
       return state.lit ? "line.lantern.on" : "line.lantern.off";
     },
@@ -930,7 +1227,7 @@ export function buildPavilion(M, ctx) {
   function update(dt) {
     // subtle lantern breathing
     const k = 0.94 + Math.sin(performance.now() * 0.004) * 0.06;
-    if (state.lit) lanternLight.intensity = 6.5 * k;
+    if (state.lit) lanternLight.intensity = 1.6 * k;
   }
 
   return {

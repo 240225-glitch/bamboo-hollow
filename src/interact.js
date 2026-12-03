@@ -99,7 +99,7 @@ export class Interactions {
         this.lastPrompt = label;
         this.ui.setPrompt(label);
       }
-      const a = target.anchor || target.position;
+      const a = typeof target.anchor === "function" ? target.anchor() : (target.anchor || target.position);
       this.marker.position.set(a.x, a.y + 0.45 + Math.sin(time * 2.2) * 0.06, a.z);
       this.marker.visible = true;
       const m = this.marker.material;
@@ -118,7 +118,7 @@ export class Interactions {
     if (!it) return false;
     const key = it.action();
     if (key) {
-      const anchor = it.anchor || it.position;
+      const anchor = typeof it.anchor === "function" ? it.anchor() : (it.anchor || it.position);
       this.ui.sayAt(anchor, it.whoKey ? t(it.whoKey) : "", t(key));
     }
     // labels may have changed (open -> close)

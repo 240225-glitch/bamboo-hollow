@@ -4,6 +4,13 @@
 
 A walkable bamboo grove: first-person movement, panda & macaque interactions, bilingual UI, built with performance in mind.
 
+**本轮完善 / Recent pass**
+
+- 凌云阁中庭重新设计：下层楼梯从地面进入中庭，上层楼梯改为沿左墙的单跑楼梯，直达二层回廊；中庭铺满木地板，不再是一个贯穿的楼梯井。
+- 三处室内都补充了木墙裙、地毯、坐垫、柜子、挂轴、纸灯、盆栽、书架、被褥等陈设；竹影秘境的室内不再是大片白墙。
+- 内置熊猫、猕猴与主景竹模型；支持导入自己的 GLB，模型和进度会自动保存。
+- 新增晨光 / 白昼 / 黄昏 / 夜晚四档光景、拍照模式（隐藏 HUD，保存 PNG）、触屏奔跑按钮和小地图实际竹林分布。
+
 ---
 
 ## 快速开始 / Quick start
@@ -22,27 +29,31 @@ A walkable bamboo grove: first-person movement, panda & macaque interactions, bi
 
 ---
 
-## 导入你下载的 Sketchfab 模型 / Import models
+## 内置模型与自定义导入 / Models
 
-模型受 Sketchfab 登录 + CC 授权限制，**没有直接打包进项目**，需要你自己下载一次：
+项目已内置三款免费模型（首次打开自动加载，无需登录）：
 
-| 槽位 | 模型 | 下载 |
-|---|---|---|
-| 熊猫 Panda | realistic panda (sitting) | https://sketchfab.com/3d-models/realistic-pandasitting-15a85ff13ce242318af466c9a1caadde |
-| 猴子 Monkey | Medium Poly Monkey Animal | https://sketchfab.com/3d-models/medium-poly-monkey-animal-3d-model-free-ecce14d37e1648a49da3e7aede028889 |
-| 竹子 Bamboo | CC0 Timber Bamboo | https://sketchfab.com/3d-models/cc0-timber-bamboo-phyllostachys-reticulata-30165f27b4164481baf475bc9b664518 |
+| 槽位 | 模型 | 作者 / 许可 | 本地文件 |
+|---|---|---|---|
+| 熊猫 Panda | realistic panda (sitting) | Akiko.Tomiyoshi · CC BY 4.0 | `assets/models/panda.glb` |
+| 猴子 Monkey | Medium Poly Monkey Animal | iRahulRajput · CC BY | `assets/models/monkey.glb` |
+| 竹子 Bamboo | CC0 Timber Bamboo, Phyllostachys reticulata | ffish.asia / floraZia · CC0 | `assets/models/bamboo.glb` |
 
-步骤：
+原始链接：
 
-1. 打开链接 → **Download 3D Model**
-2. 格式选 **glTF / GLB**（选 **GLB**，单文件最省事）
-3. 解压后得到 `.glb`
-4. 把 `.glb` **直接拖进网页窗口**
+- https://sketchfab.com/3d-models/realistic-pandasitting-15a85ff13ce242318af466c9a1caadde
+- https://sketchfab.com/3d-models/medium-poly-monkey-animal-3d-model-free-ecce14d37e1648a49da3e7aede028889
+- https://sketchfab.com/3d-models/cc0-timber-bamboo-phyllostachys-reticulata-30165f27b4164481baf475bc9b664518
 
-文件名含 `panda` / `monkey` / `bamboo` 会自动归类；也可以在右上角 **导入模型** 里逐个指定。
+也可以用自己的模型替换：
 
-> `.zip` 不会被读取，请先解压。
-> CC-BY 模型商用需要署名，详见文末 Credits。
+- 把 `.glb` 直接拖进网页窗口，文件名含 `panda` / `monkey` / `bamboo` 会自动归类；
+- 或在右上角「导入模型」里逐个指定；
+- 导入的 GLB 会存进本机 IndexedDB，下次打开自动恢复（换设备不会同步）；
+- 点「重置」会删除自定义模型并恢复默认内置模型。
+
+> `.zip` 不会被读取，请先解压。CC-BY 模型商用需要保留署名，详见 `CREDITS.md`。
+> 内置竹子来自约 197 万三角面的原始扫描模型，已减面到约 8.3 万三角面并只作为主景竹使用。
 
 ---
 
@@ -57,11 +68,15 @@ A walkable bamboo grove: first-person movement, panda & macaque interactions, bi
 | `E` / 左键 | 与准星对准的动物互动 |
 | `L` | 中 / EN 切换 |
 | `Q` | 画质 低 / 中 / 高 |
+| `T` | 光景：晨光 / 白昼 / 黄昏 / 夜晚 |
+| `F` | 拍照模式（隐藏界面；`Enter` 保存 PNG） |
 | `P` | 性能面板（FPS / 三角面 / Draw Calls） |
+| `M` | 地图 |
+| `C` | 图鉴 |
 | `R` | 回到起点 |
 | `H` | 帮助 |
 
-移动端：左下虚拟摇杆 + 右侧拖动视角 + 右下互动按钮。
+移动端：左下虚拟摇杆 + 右侧拖动视角 + 右下互动按钮 + 奔跑切换按钮。拍照模式下点画面也可以保存照片。
 
 ---
 
@@ -71,9 +86,9 @@ A walkable bamboo grove: first-person movement, panda & macaque interactions, bi
 - **低模几何**：竹杆 6 边、开放端面；叶片 alphaTest 而非透明排序。
 - **阴影近场化**：只有动物和石头投影，阴影相机跟随玩家（±12~20m），竹子和草不投影。
 - **自适应分辨率**：`Q` 可切 低/中/高；帧率连续低于 38 会自动降一档。
-- **GPU 友好**：无后期处理，DPR 上限 1.6，雾裁剪远景，单方向光 + 半球光 + 1 个点光。
-- **高面数保护**：导入的竹子若超过 50 万三角面，只放 1 株作为“主景竹”，不参与阴影，避免卡顿。
-- **移动端**：自动隐藏部分 HUD，关闭指针锁定，使用触摸控制。
+- **后期轻量化**：GTAO 仅高画质开启，Bloom 阈值提高避免白色毛发过曝；低画质只保留基础色调。
+- **高面数保护**：导入的竹子若超过 50 万三角面，只放 1 株作为“主景竹”，不参与阴影，避免卡顿；内置竹子为约 8.3 万三角面。
+- **移动端**：自动隐藏部分 HUD，关闭指针锁定，使用触摸控制，并提供独立的奔跑开关。
 
 实测参考：核显 / 1080p / 中画质 ≈ 60fps；高画质约 20 万三角面、<40 draw calls。
 
@@ -87,36 +102,62 @@ bamboo-grove/
 ├─ styles.css          HUD 样式
 ├─ serve.py            零依赖静态服务器
 ├─ start.bat           Windows 一键启动
+├─ assets/
+│  ├─ models/          内置 panda / monkey / bamboo GLB
+│  ├─ textures/        ambientCG PBR 贴图
+│  └─ hdri/            环境光 HDRI
 ├─ vendor/             three.js r169 + GLTFLoader（本地化，可离线）
 └─ src/
-   ├─ main.js          入口、循环、导入、互动、画质
-   ├─ world.js         天空/地面/竹林/水塘/灯笼/粒子
-   ├─ animals.js       熊猫/猴子低模 + 互动动画 + 模型替换
+   ├─ main.js          入口、循环、导入、互动、画质、光景、拍照
+   ├─ world.js         天空/地面/竹林/水塘/灯笼/粒子/光景预设
+   ├─ sky.js           程序化天空穹顶 + 星空
+   ├─ animals.js       动物占位低模、模型替换、互动动画
+   ├─ houses.js        木屋 / 凌云阁 / 庭园小物件
    ├─ controls.js      第一人称 / 触摸 / 碰撞
+   ├─ interact.js      准星互动与标记
+   ├─ quest.js         竹简、图鉴、谜题
+   ├─ map.js           小地图 / 大地图
+   ├─ store.js         进度（localStorage）与模型（IndexedDB）持久化
    ├─ ui.js            HUD、气泡、导入面板
    └─ i18n.js          中英词条
 ```
 
-替换内置低模：导入模型后自动隐藏占位；在「导入模型」里点 **重置** 可恢复。
+在「导入模型」里点 **重置** 会删除自定义模型并恢复内置模型。
 
 ---
 
+## 进度与持久化 / Persistence
+
+- 竹简、图鉴、竹笋数量、谜题完成状态、光景偏好都会自动保存；
+- 刷新或下次打开会继续上次进度，图鉴面板底部可查看「图鉴 n / 9 · 竹简 n / 3」；
+- 图鉴面板里的 **重置进度** 会同时清空进度和本机导入的模型，并重新载入页面。
+
+---
+
+## 空间动线 / Layout
+
+- **凌云阁**：地面大台阶 → 中层居室（匾额「凌云阁」、暖帘、木地板、茶席、柜架、纸窗）→ 沿左墙的单跑楼梯 → 二层回廊。中层是可以停留的正房，不再被上层楼梯贯穿成楼梯井。
+- **竹隐居 / 听风阁**：外楼梯直达各自二层阳台，一层和二层都有木墙裙、地毯、柜子、纸灯、盆栽与卧具。
+- **竹林**：中央小径连接石灯、古井、石凳、锦鲤池和鞭炮架；主景竹位于右侧木屋后方。
+
 ## 说明 / Notes
 
-- 场景使用程序化贴图（Canvas 生成），没有额外图片资源，首次加载很快。
-- 两个动物低模是**占位用的程序化模型**，不是最终美术；导入 GLB 后会 1:1 替换尺寸与落地高度。
+- 场景主体使用程序化几何与 Canvas 贴图；地面、木材、瓦片、竹子等 PBR 贴图来自 ambientCG（CC0）。
+- 动物与主景竹使用内置 GLB，导入自定义模型后会等比适配高度并落地。
 - 互动为轻量状态机：熊猫吃东西 + 爱心；猴子翻跟头后跟随你 10 秒。
-- 语言偏好、画质偏好会存进 `localStorage`。
+- 语言偏好、画质偏好、光景偏好、竹简/图鉴进度会存进 `localStorage`；导入的模型存进 IndexedDB。
+- 拍照模式保存的是 WebGL 画面，不含 HUD 和对话气泡。
 
 ---
 
 ## Credits / 授权
 
-模型版权归原作者，本项目只做场景与交互整合：
+完整清单见 [`CREDITS.md`](CREDITS.md)。最重要的：
 
-- **realistic panda (sitting)** — Akiko.Tomiyoshi — CC BY 4.0 — Sketchfab
-- **Medium Poly Monkey Animal 3d model free** — Sketchfab 免费模型（以原页面许可为准）
-- **CC0 Timber Bamboo, Phyllostachys reticulata** — ffish.asia / floraZia — **CC0**
+- **realistic panda (sitting)** — Akiko.Tomiyoshi — CC BY 4.0 — Sketchfab（已转换为 metallic-roughness 并匹配场景材质）
+- **Medium Poly Monkey Animal** — iRahulRajput — CC BY — Sketchfab
+- **CC0 Timber Bamboo, Phyllostachys reticulata** — ffish.asia / floraZia — CC0（已减面至约 8.3 万三角面）
+- **ambientCG** 贴图 — CC0
 - 代码与程序化场景：本项目原创
 
 商用前请分别核对每个 Sketchfab 页面的 License；CC-BY 需保留作者署名与链接。

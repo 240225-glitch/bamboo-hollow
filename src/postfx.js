@@ -74,7 +74,7 @@ export function createPostFX(renderer, scene, camera) {
   });
   composer.addPass(gtao);
 
-  const bloom = new UnrealBloomPass(new THREE.Vector2(size.x, size.y), 0.14, 0.5, 0.95);
+  const bloom = new UnrealBloomPass(new THREE.Vector2(size.x, size.y), 0.14, 0.5, 1.2);
   composer.addPass(bloom);
 
   const output = new OutputPass();
@@ -90,7 +90,7 @@ export function createPostFX(renderer, scene, camera) {
     state.quality = name;
     gtao.enabled = name === "high";
     bloom.enabled = name !== "low";
-    bloom.strength = name === "high" ? 0.3 : 0.16;
+    bloom.strength = name === "high" ? 0.26 : 0.16;
     grade.material.uniforms.uGrain.value = name === "low" ? 0.008 : 0.016;
     grade.material.uniforms.uVignette.value = name === "low" ? 0.24 : 0.32;
   }

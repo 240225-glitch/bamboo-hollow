@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { makeStoneLantern, makeWell, makeBench, makeSignpost } from "./houses.js";
 import { createFirecracker } from "./fireworks.js";
+import { createSky } from "./sky.js";
 import { t } from "./i18n.js";
 
 export const QUALITY = {
@@ -9,6 +10,111 @@ export const QUALITY = {
   medium: { dpr: 1.3, clumps: 280, particles: 150, shadow: 1536, span: 26 },
   high:   { dpr: 1.55, clumps: 400, particles: 260, shadow: 2048, span: 32 },
 };
+
+/*
+ * Lighting / atmosphere presets. All values are plain numbers so they can be
+ * tweaked without touching any of the lighting code below.
+ */
+export const TIME_PRESETS = {
+  dawn: {
+    sunColor: 0xffd0a2,
+    sunIntensity: 1.65,
+    sunOffset: [-14, 11, 16],
+    hemiSky: 0xb9ccd9,
+    hemiGround: 0x3d4630,
+    hemiIntensity: 0.9,
+    fillIntensity: 0.5,
+    fog: 0xd8cfbd,
+    fogDensity: 0.0155,
+    exposure: 1.03,
+    lantern: 0.75,
+    shadow: true,
+    env: 0.78,
+    fireflies: 0,
+    sky: {
+      top: 0x557fa8,
+      horizon: 0xf0c4a0,
+      ground: 0x4b4b3b,
+      sunColor: 0xffd0a2,
+      sunPower: 0.95,
+      stars: 0,
+    },
+  },
+  day: {
+    sunColor: 0xfff2dc,
+    sunIntensity: 2.55,
+    sunOffset: [18, 30, 12],
+    hemiSky: 0xc9dee4,
+    hemiGround: 0x46502f,
+    hemiIntensity: 1.05,
+    fillIntensity: 0.5,
+    fog: 0xc8d7c7,
+    fogDensity: 0.0125,
+    exposure: 0.95,
+    lantern: 0.32,
+    shadow: true,
+    env: 1.0,
+    fireflies: 0,
+    sky: {
+      top: 0x5c99cc,
+      horizon: 0xdbe7e0,
+      ground: 0x9ba98c,
+      sunColor: 0xfff2d2,
+      sunPower: 1.15,
+      stars: 0,
+    },
+  },
+  dusk: {
+    sunColor: 0xffb26e,
+    sunIntensity: 1.95,
+    sunOffset: [17, 10, -9],
+    hemiSky: 0xa9b4b8,
+    hemiGround: 0x3b3d2b,
+    hemiIntensity: 0.78,
+    fillIntensity: 0.36,
+    fog: 0xd7b18c,
+    fogDensity: 0.018,
+    exposure: 1.07,
+    lantern: 1.0,
+    shadow: true,
+    env: 0.68,
+    fireflies: 0.35,
+    sky: {
+      top: 0x283b52,
+      horizon: 0xe39a63,
+      ground: 0x4f463c,
+      sunColor: 0xffb06a,
+      sunPower: 1.0,
+      stars: 0.28,
+    },
+  },
+  night: {
+    sunColor: 0x93b8e2,
+    sunIntensity: 0.62,
+    sunOffset: [-12, 24, -14],
+    hemiSky: 0x728aa4,
+    hemiGround: 0x1a2118,
+    hemiIntensity: 0.42,
+    fillIntensity: 0.16,
+    fog: 0x0c161d,
+    fogDensity: 0.025,
+    exposure: 1.2,
+    lantern: 1.35,
+    shadow: false,
+    env: 0.26,
+    fireflies: 1,
+    sky: {
+      top: 0x040812,
+      horizon: 0x102131,
+      ground: 0x070b0c,
+      sunColor: 0xa9c8f2,
+      sunPower: 0.4,
+      stars: 0.9,
+    },
+  },
+};
+
+export const TIME_ORDER = ["dawn", "day", "dusk", "night"];
 
 /* ------------------------------------------------------------------ */
 /*  canvas helpers                                                    */
@@ -236,6 +342,7 @@ export function createWorld(scene, renderer, M, {
   const obstacles = [];
   const lanterns = [];
   const pond = { x: 8.6, z: 6.8, r: 3.2 };
+  const sky = createSky(scene);
 
   /* ---------------- lights ---------------- */
   const hemi = new THREE.HemisphereLight(0xc8ddd2, 0x3c4527, 0.85);
@@ -254,6 +361,40 @@ export function createWorld(scene, renderer, M, {
   const fill = new THREE.DirectionalLight(0x9fc2b8, 0.38);
   fill.position.set(-16, 9, -14);
   scene.add(fill);
+
+  const sunOffset = new THREE.Vector3(17, 10, -9);
+  const skyPos = new THREE.Vector3();
+  let lanternScale = 1;
+  let timeName = "dusk";
+  let fireflyTarget = 0;
+
+  /* ---------------- time of day ---------------- */
+  function applyTime(name) {
+    const preset = TIME_PRESETS[name] || TIME_PRESETS.dusk;
+    timeName = TIME_PRESETS[name] ? name : "dusk";
+
+    sun.color.set(preset.sunColor);
+    sun.intensity = preset.sunIntensity;
+    sun.castShadow = preset.shadow !== false;
+    sunOffset.set(...preset.sunOffset);
+
+    hemi.color.set(preset.hemiSky);
+    hemi.groundColor.set(preset.hemiGround);
+    hemi.intensity = preset.hemiIntensity;
+    fill.intensity = preset.fillIntensity;
+
+    if (scene.fog) {
+      scene.fog.color.set(preset.fog);
+      scene.fog.density = preset.fogDensity;
+    }
+    scene.environmentIntensity = preset.env;
+    lanternScale = preset.lantern;
+    fireflyTarget = preset.fireflies || 0;
+
+    const sunDir = new THREE.Vector3(...preset.sunOffset).normalize();
+    sky.setPreset({ ...preset.sky, sunDir });
+    return preset;
+  }
 
   /* ---------------- ground ---------------- */
   const ground = new THREE.Mesh(
@@ -593,12 +734,20 @@ export function createWorld(scene, renderer, M, {
   const bambooGroup = new THREE.Group();
   scene.add(bambooGroup);
   let bambooState = null;
+  const bambooMap = [];
+  const bambooObstacles = [];
 
   function buildBamboo(preset) {
     if (bambooState) {
       bambooState.dispose();
       bambooState = null;
     }
+    bambooMap.length = 0;
+    for (const o of bambooObstacles) {
+      const i = obstacles.indexOf(o);
+      if (i >= 0) obstacles.splice(i, 1);
+    }
+    bambooObstacles.length = 0;
 
     const buckets = [[], [], []];
     const leafBuckets = [[], [], []];
@@ -613,7 +762,12 @@ export function createWorld(scene, renderer, M, {
       const cx = Math.cos(a) * r;
       const cz = Math.sin(a) * r;
       if (Math.hypot(cx - pond.x, cz - pond.z) < pond.r + 2.5) continue;
-      if (r < 40) obstacles.push({ x: cx, z: cz, r: 0.5 });
+      if (r < 40) {
+        const obstacle = { x: cx, z: cz, r: 0.5 };
+        obstacles.push(obstacle);
+        bambooObstacles.push(obstacle);
+      }
+      if (r < 52) bambooMap.push([cx, cz, 0.55 + Math.random() * 0.45]);
 
       const n = 4 + ((Math.random() * 4) | 0);
       for (let i = 0; i < n; i++) {
@@ -730,6 +884,38 @@ export function createWorld(scene, renderer, M, {
     particles.frustumCulled = false;
     particlesGroup.add(particles);
   }
+
+  /* ---------------- fireflies (dusk / night) ---------------- */
+  const fireflyCount = 110;
+  const fireflyBase = new Float32Array(fireflyCount * 3);
+  const fireflyPhase = new Float32Array(fireflyCount);
+  const fireflyPos = new Float32Array(fireflyCount * 3);
+  for (let i = 0; i < fireflyCount; i++) {
+    const a = Math.random() * Math.PI * 2;
+    const r = 4 + Math.pow(Math.random(), 0.7) * 30;
+    const x = Math.cos(a) * r;
+    const z = Math.sin(a) * r;
+    const y = 0.35 + Math.random() * 2.1;
+    fireflyBase.set([x, y, z], i * 3);
+    fireflyPos.set([x, y, z], i * 3);
+    fireflyPhase[i] = Math.random() * Math.PI * 2;
+  }
+  const fireflyGeo = new THREE.BufferGeometry();
+  fireflyGeo.setAttribute("position", new THREE.BufferAttribute(fireflyPos, 3));
+  const fireflyMat = new THREE.PointsMaterial({
+    map: glowTex,
+    size: 0.115,
+    color: 0xd8eda0,
+    transparent: true,
+    opacity: 0,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  });
+  const fireflies = new THREE.Points(fireflyGeo, fireflyMat);
+  fireflies.frustumCulled = false;
+  fireflies.visible = false;
+  scene.add(fireflies);
+  let fireflyOpacity = 0;
 
   /* ---------------- props / interactables ---------------- */
   const lanternA = makeStoneLantern(M, 1.0);
@@ -983,6 +1169,7 @@ export function createWorld(scene, renderer, M, {
   const mapData = {
     pond,
     path: pathPts,
+    bamboo: bambooMap,
     slips: slipData,
     landmarks: [
       { x: 3.4, z: -6.0, type: "lantern", label: { zh: "石灯", en: "Stone Lantern" } },
@@ -1001,13 +1188,29 @@ export function createWorld(scene, renderer, M, {
     l.light.userData.base = 14;
   }
 
+  /** Re-apply a saved run: collected slips disappear, solved lantern stays lit. */
+  function restoreProgress(progress) {
+    if (!progress) return;
+    const slips = new Set(progress.slips || []);
+    for (const { g, data } of slipGroups) {
+      if (slips.has(data.id)) {
+        data.active = false;
+        g.visible = false;
+      }
+    }
+    if (progress.solved) lightPuzzleLantern();
+  }
+
   /* ---------------- update ---------------- */
   function update(dt, time) {
     leafTime.value = time;
 
-    sun.position.set(player.position.x + 18, 24, player.position.z + 12);
+    sun.position.set(player.position.x + sunOffset.x, sunOffset.y, player.position.z + sunOffset.z);
     sun.target.position.set(player.position.x, 0, player.position.z);
     sun.target.updateMatrixWorld();
+
+    skyPos.set(player.position.x, player.position.y + 1.64, player.position.z);
+    sky.update(time, skyPos);
 
     M.waterNormal.offset.x = (M.waterNormal.offset.x + dt * 0.008) % 1;
     M.waterNormal.offset.y = (M.waterNormal.offset.y + dt * 0.005) % 1;
@@ -1064,10 +1267,24 @@ export function createWorld(scene, renderer, M, {
       particles.geometry.attributes.position.needsUpdate = true;
     }
 
+    fireflyOpacity += (fireflyTarget - fireflyOpacity) * Math.min(1, dt * 1.6);
+    fireflies.visible = fireflyOpacity > 0.01;
+    if (fireflies.visible) {
+      const arr = fireflyGeo.attributes.position.array;
+      for (let i = 0; i < fireflyCount; i++) {
+        const ph = fireflyPhase[i];
+        arr[i * 3] = fireflyBase[i * 3] + Math.sin(time * 0.42 + ph) * 0.7;
+        arr[i * 3 + 1] = fireflyBase[i * 3 + 1] + Math.sin(time * 0.31 + ph * 1.9) * 0.32;
+        arr[i * 3 + 2] = fireflyBase[i * 3 + 2] + Math.cos(time * 0.36 + ph) * 0.7;
+      }
+      fireflyGeo.attributes.position.needsUpdate = true;
+      fireflyMat.opacity = fireflyOpacity * (0.5 + Math.sin(time * 2.1) * 0.12 + Math.sin(time * 5.3) * 0.05);
+    }
+
     for (let i = 0; i < lanterns.length; i++) {
       const l = lanterns[i];
-      l.light.intensity = (l.light.userData.base ?? (l.light.userData.base = l.light.intensity)) *
-        (0.94 + Math.sin(time * 6.7 + i) * 0.06);
+      const base = l.light.userData.base ?? (l.light.userData.base = l.light.intensity);
+      l.light.intensity = base * lanternScale * (0.94 + Math.sin(time * 6.7 + i) * 0.06);
     }
 
     if (wellT > 0) {
@@ -1090,11 +1307,15 @@ export function createWorld(scene, renderer, M, {
   }
 
   setQuality("high");
+  applyTime("dusk");
   refreshShadowBases();
 
   return {
     update,
     setQuality,
+    setTimeOfDay: applyTime,
+    getTimeName: () => timeName,
+    restoreProgress,
     obstacles,
     pond,
     water,
@@ -1103,6 +1324,9 @@ export function createWorld(scene, renderer, M, {
     ground,
     sun,
     hemi,
+    fill,
+    sky,
+    fireflies,
     mapData,
     slipData,
     firecracker,

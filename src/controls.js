@@ -28,6 +28,7 @@ export class Player {
 
     this.keys = new Set();
     this.touch = { x: 0, y: 0 };
+    this.touchSprint = false;
     this.lookTouch = null;
     this.dragging = false;
     this.lastPointer = { x: 0, y: 0 };
@@ -117,6 +118,13 @@ export class Player {
     }
 
     document.getElementById("touchInteract")?.addEventListener("click", () => this.onInteract?.());
+    const runBtn = document.getElementById("touchRun");
+    if (runBtn) {
+      runBtn.addEventListener("click", () => {
+        this.touchSprint = !this.touchSprint;
+        runBtn.classList.toggle("on", this.touchSprint);
+      });
+    }
   }
 
   look(dx, dy) {
@@ -262,7 +270,7 @@ export class Player {
     const inputLen = Math.hypot(ix, iz);
     if (inputLen > 1) { ix /= inputLen; iz /= inputLen; }
 
-    const sprint = this.keys.has("ShiftLeft") || this.keys.has("ShiftRight");
+    const sprint = this.keys.has("ShiftLeft") || this.keys.has("ShiftRight") || this.touchSprint;
     const speed = sprint ? this.runSpeed : this.walkSpeed;
 
     const f = this.flatForward;

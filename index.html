@@ -35,6 +35,12 @@
     <button class="btn" id="qualityBtn" title="Quality / 画质">
       <span class="ico">◈</span><span id="qualityLabel">中</span>
     </button>
+    <button class="btn" id="timeBtn" title="Time of day / 光景">
+      <span class="ico" id="timeIcon">◑</span><span id="timeLabel">黄昏</span>
+    </button>
+    <button class="btn" id="photoBtn" title="Photo mode / 拍照模式">
+      <span class="ico">◎</span><span data-i18n="ui.photo">拍照</span>
+    </button>
     <button class="btn" id="importBtn" title="Import model / 导入模型">
       <span class="ico">＋</span><span data-i18n="ui.import">导入模型</span>
     </button>
@@ -87,8 +93,16 @@
   <!-- touch controls -->
   <div id="touchUI" class="touch-ui">
     <div id="stick" class="stick"><div id="stickKnob" class="stick-knob"></div></div>
+    <button id="touchRun" class="touch-run" title="Sprint / 奔跑">»</button>
     <button id="touchInteract" class="touch-interact">E</button>
   </div>
+</div>
+
+<!-- ================= PHOTO ================= -->
+<div id="photoBar" class="photo-bar" hidden>
+  <span class="photo-hint" data-i18n="ui.photoHint">F 退出 · Enter 拍照</span>
+  <button id="photoShoot" class="btn on"><span class="ico">◎</span><span data-i18n="ui.photoShoot">拍照</span></button>
+  <button id="photoExit" class="btn"><span data-i18n="ui.photoExit">退出</span></button>
 </div>
 
 <!-- ================= START ================= -->
@@ -97,8 +111,8 @@
     <div class="seal">竹</div>
     <h2 class="start-title">竹影秘境<small>Bamboo Hollow</small></h2>
     <p class="start-sub">
-      两栋可拾阶而上的木屋，一片能与之交谈的竹林。<br />
-      <em>Two climbable wooden houses in a grove that answers back.</em>
+      两栋木屋、一座凌云阁，一片能与之交谈的竹林。<br />
+      <em>Two timber houses, a cloud pavilion, and a grove that answers back.</em>
     </p>
     <button id="startBtn" class="start-btn">
       <span data-i18n="ui.start">进入竹林</span>
@@ -130,6 +144,8 @@
     <div><kbd>E</kbd><span data-i18n="ui.helpInteract">与动物互动 / Interact</span></div>
     <div><kbd>L</kbd><span data-i18n="ui.helpLang">切换语言 / Language</span></div>
     <div><kbd>Q</kbd><span data-i18n="ui.helpQuality">切换画质 / Quality</span></div>
+    <div><kbd>T</kbd><span data-i18n="ui.helpTime">切换光景 / Time of day</span></div>
+    <div><kbd>F</kbd><span data-i18n="ui.helpPhoto">拍照模式 / Photo mode</span></div>
     <div><kbd>P</kbd><span data-i18n="ui.helpStats">性能面板 / Stats</span></div>
     <div><kbd>R</kbd><span data-i18n="ui.helpReset">回到起点 / Reset</span></div>
     <div><kbd>Esc</kbd><span data-i18n="ui.helpPause">暂停 / Pause</span></div>
@@ -169,6 +185,9 @@
   <p class="panel-note" data-i18n="ui.importNote">
     拖拽区：把 .glb 文件直接拖到窗口任意位置。文件名含 panda / monkey / bamboo 会自动归类。
   </p>
+  <p class="panel-note" data-i18n="ui.importSave">
+    导入的模型会保存在本机浏览器，下次打开自动恢复；换设备或清理浏览器数据后需要重新导入。
+  </p>
   <input type="file" id="fileInput" accept=".glb,.gltf" hidden />
 </div>
 
@@ -194,6 +213,10 @@
   </div>
   <div id="codexList" class="codex-list"></div>
   <p class="panel-note" data-i18n="ui.codexNote">与场景中的事物互动，会逐条解锁科普条目。</p>
+  <div class="codex-footer">
+    <span id="codexProgress" class="codex-progress"></span>
+    <button id="codexReset" class="mini ghost" data-i18n="ui.resetProgress">重置进度</button>
+  </div>
 </div>
 
 <!-- ================= QUIZ ================= -->

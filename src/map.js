@@ -54,9 +54,10 @@ export class MapView {
     ctx.fillRect(0, 0, size, size);
 
     // grove dots
-    for (const [x, z, a] of this.bamboo) {
+    const bambooPoints = data.bamboo && data.bamboo.length ? data.bamboo : this.bamboo;
+    for (const [x, z, a] of bambooPoints) {
       const [px, py] = this.project(x, z, size);
-      ctx.fillStyle = `rgba(120,158,82,${0.1 + a * 0.18})`;
+      ctx.fillStyle = `rgba(120,158,82,${0.1 + (a ?? 0.7) * 0.18})`;
       ctx.beginPath();
       ctx.arc(px, py, big ? 1.4 : 1.0, 0, Math.PI * 2);
       ctx.fill();

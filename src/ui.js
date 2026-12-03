@@ -36,6 +36,10 @@ export class UI {
       fileInput: $("#fileInput"),
       inventory: $("#inventory"),
       invCount: $("#invCount"),
+      timeLabel: $("#timeLabel"),
+      timeIcon: $("#timeIcon"),
+      photoBar: $("#photoBar"),
+      photoBtn: $("#photoBtn"),
     };
 
     this.bind();
@@ -58,6 +62,11 @@ export class UI {
       const next = this.cb.onCycleQuality?.();
       if (next) this.setQualityLabel(next);
     });
+
+    $("#timeBtn").addEventListener("click", () => this.cb.onCycleTime?.());
+    $("#photoBtn").addEventListener("click", () => this.cb.onTogglePhoto?.());
+    $("#photoShoot").addEventListener("click", () => this.cb.onShootPhoto?.());
+    $("#photoExit").addEventListener("click", () => this.cb.onTogglePhoto?.(false));
 
     $("#statsBtn").addEventListener("click", () => {
       const on = el.stats.hidden;
@@ -128,6 +137,7 @@ export class UI {
   refreshLang() {
     this.el.langLabel.textContent = this.lang === "zh" ? "中文" : "EN";
     if (this.qualityName) this.setQualityLabel(this.qualityName);
+    if (this.timeName) this.setTimeLabel(this.timeName, this.timeIconValue);
   }
 
   start() {
@@ -154,6 +164,20 @@ export class UI {
     this.qualityName = name;
     const cap = name[0].toUpperCase() + name.slice(1);
     this.el.qualityLabel.textContent = t(`ui.quality${cap}`);
+  }
+
+  setTimeLabel(name, icon) {
+    const cap = name[0].toUpperCase() + name.slice(1);
+    this.timeName = name;
+    if (icon) this.timeIconValue = icon;
+    if (this.el.timeLabel) this.el.timeLabel.textContent = t(`ui.time${cap}`);
+    if (this.el.timeIcon && this.timeIconValue) this.el.timeIcon.textContent = this.timeIconValue;
+  }
+
+  setPhoto(on) {
+    document.body.classList.toggle("photo-mode", on);
+    if (this.el.photoBar) this.el.photoBar.hidden = !on;
+    this.el.photoBtn?.classList.toggle("on", on);
   }
 
   /* ---------- speech bubbles ---------- */
