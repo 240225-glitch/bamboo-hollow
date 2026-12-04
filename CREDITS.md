@@ -42,7 +42,7 @@
 - Source: https://mint.gg/free-3d-models/koi-fish
 - License: CC0 1.0 Universal — public domain, commercial use allowed, no attribution required (credited anyway)
 - Local file: `assets/models/fish-real/koi-mint.glb`
-- Modified: recentred and scaled in code to 0.34-0.44 m; cloned six times with subtle material tints; a vertex-shader body/tail wave adds swimming motion because the scan has no rig or animation. Textures untouched. Full details: `assets/models/fish-real/CREDITS.md`.
+- Modified: recentred and scaled in code to 0.52-0.68 m; cloned eight times with subtle material tints; a vertex-shader body/tail wave adds swimming motion because the scan has no rig or animation. Textures untouched. Full details: `assets/models/fish-real/CREDITS.md`.
 
 ### CC0 Timber Bamboo, Phyllostachys reticulata
 

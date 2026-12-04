@@ -396,12 +396,19 @@ export class NianFight {
     object.position.x -= (box2.min.x + box2.max.x) / 2;
     object.position.z -= (box2.min.z + box2.max.z) / 2;
     object.position.y -= box2.min.y;
+    // Lift the mask off the ground so the legs and body read below it,
+    // the way a lion-dance head is carried at chest height.
+    object.position.y += 0.42;
     this.modelBaseY = object.position.y;
     this.modelHeight = 1.95;
 
     this.group = new THREE.Group();
     this.group.add(object);
     this.model = object;
+
+    // The scan is only the lion head. Give it a draped body, legs, tail and
+    // contact shadow so it reads as a lion-dance beast, not a floating mask.
+    this._buildNianBody();
 
     // A red ground ring makes the beast readable at night.
     const ring = new THREE.Mesh(
@@ -426,6 +433,119 @@ export class NianFight {
       this.mixer = new THREE.AnimationMixer(object);
       this.mixer.clipAction(gltf.animations[0]).play();
     }
+  }
+
+  _buildNianBody() {
+    const root = new THREE.Group();
+    root.name = "nian-body";
+    const red = new THREE.MeshStandardMaterial({
+      color: 0x9c2f27, roughness: 0.88, metalness: 0.02,
+      emissive: 0x280705, emissiveIntensity: 0.35,
+    });
+    const redDark = new THREE.MeshStandardMaterial({
+      color: 0x6f1d19, roughness: 0.92, metalness: 0.01,
+      emissive: 0x1d0504, emissiveIntensity: 0.3,
+    });
+    const gold = new THREE.MeshStandardMaterial({
+      color: 0xc99b45, roughness: 0.7, metalness: 0.08,
+      emissive: 0x2e1c05, emissiveIntensity: 0.28,
+    });
+    const cream = new THREE.MeshStandardMaterial({
+      color: 0xe6d4ad, roughness: 0.9, metalness: 0,
+      emissive: 0x241d12, emissiveIntensity: 0.22,
+    });
+    const dark = new THREE.MeshStandardMaterial({ color: 0x2b2018, roughness: 0.95 });
+    const add = (geo, mat, x, y, z, sx = 1, sy = 1, sz = 1, rx = 0, rz = 0) => {
+      const m = new THREE.Mesh(geo, mat);
+      m.position.set(x, y, z);
+      m.scale.set(sx, sy, sz);
+      m.rotation.x = rx;
+      m.rotation.z = rz;
+      m.castShadow = false;
+      m.receiveShadow = true;
+      root.add(m);
+      return m;
+    };
+
+    // Soft contact shadow under the whole beast.
+    const c = document.createElement("canvas");
+    c.width = c.height = 128;
+    const g = c.getContext("2d");
+    const grad = g.createRadialGradient(64, 64, 8, 64, 64, 62);
+    grad.addColorStop(0, "rgba(0,0,0,0.62)");
+    grad.addColorStop(0.55, "rgba(0,0,0,0.3)");
+    grad.addColorStop(1, "rgba(0,0,0,0)");
+    g.fillStyle = grad;
+    g.fillRect(0, 0, 128, 128);
+    const shadowTex = new THREE.CanvasTexture(c);
+    const shadow = new THREE.Mesh(
+      new THREE.PlaneGeometry(4.6, 3.9),
+      new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false, opacity: 0.7 }),
+    );
+    shadow.rotation.x = -Math.PI / 2;
+    shadow.position.set(0, 0.018, -1.0);
+    root.add(shadow);
+
+    // Barrel body with a raised shoulder behind the head.
+    add(new THREE.SphereGeometry(0.72, 18, 14), red, 0, 0.86, -1.12, 1.08, 0.66, 1.55);
+    add(new THREE.SphereGeometry(0.56, 16, 12), redDark, 0, 0.78, -1.9, 1.0, 0.62, 0.9);
+    add(new THREE.SphereGeometry(0.52, 16, 12), gold, 0, 0.66, -1.1, 0.98, 0.42, 1.35);
+
+    // Gold spine ridge and flank trim.
+    for (let i = 0; i < 7; i++) {
+      const z = -0.25 - i * 0.3;
+      const y = 1.34 - Math.pow((i - 2) / 4, 2) * 0.18;
+      add(new THREE.ConeGeometry(0.09, 0.2, 4), gold, 0, y, z, 1, 1, 1, 0.35);
+    }
+    add(new THREE.TorusGeometry(0.74, 0.035, 6, 24), gold, 0, 0.82, -1.15, 1.05, 0.66, 1.2, Math.PI / 2);
+    add(new THREE.TorusGeometry(0.54, 0.03, 6, 20), gold, 0, 0.75, -1.95, 1.0, 0.62, 0.95, Math.PI / 2);
+
+    // Broad shoulders show past the head from the front.
+    add(new THREE.SphereGeometry(0.5, 14, 10), gold, 0, 0.62, -0.16, 1.18, 0.62, 0.9);
+    add(new THREE.SphereGeometry(0.72, 18, 12), red, 0, 1.0, -0.58, 1.3, 0.62, 0.72);
+    add(new THREE.SphereGeometry(0.6, 14, 10), gold, 0, 0.74, -0.62, 1.28, 0.28, 0.7);
+
+    // Front legs stand wide of the head so the beast has a readable body
+    // silhouette even when it faces the player head-on.
+    for (const [x, z, front] of [
+      [-0.82, 0.02, 1], [0.82, 0.02, 1],
+      [-0.86, -1.9, 0], [0.86, -1.9, 0],
+    ]) {
+      add(new THREE.CylinderGeometry(front ? 0.18 : 0.16, 0.14, 0.72, 8), red, x, 0.38, z);
+      add(new THREE.SphereGeometry(0.16, 10, 8), redDark, x, 0.14, z + 0.08, 1.1, 0.7, 1.2);
+      add(new THREE.BoxGeometry(0.24, 0.08, 0.3), gold, x, 0.045, z + 0.12);
+      for (const cx of [-0.07, 0, 0.07]) {
+        add(new THREE.ConeGeometry(0.025, 0.1, 4), cream, x + cx, 0.035, z + 0.27, 1, 1, 1, Math.PI / 2);
+      }
+    }
+
+    // Lion-dance performers' legs peeking below the cloth.
+    for (const [x, z] of [[-0.24, -0.85], [0.24, -0.82], [-0.26, -1.58], [0.26, -1.55]]) {
+      add(new THREE.CylinderGeometry(0.075, 0.065, 0.42, 6), cream, x, 0.23, z);
+      add(new THREE.BoxGeometry(0.16, 0.07, 0.24), dark, x, 0.035, z + 0.03);
+    }
+
+    // Curling tail with a gold tuft.
+    add(new THREE.CylinderGeometry(0.075, 0.11, 0.72, 7), redDark, 0, 1.05, -2.36, 1, 1, 1, -0.72);
+    add(new THREE.SphereGeometry(0.19, 10, 8), gold, 0, 1.36, -2.58, 1, 1.15, 1);
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * Math.PI * 2;
+      add(new THREE.ConeGeometry(0.07, 0.24, 4), red, Math.cos(a) * 0.13, 1.36 + Math.sin(a) * 0.13, -2.62, 1, 1, 1, a);
+    }
+
+    // Mane collar where the head meets the body.
+    for (let i = 0; i < 11; i++) {
+      const a = (i / 11) * Math.PI * 2;
+      add(
+        new THREE.ConeGeometry(0.11, 0.42, 5), i % 2 ? gold : redDark,
+        Math.cos(a) * 0.56, 1.28 + Math.sin(a) * 0.34, -0.34,
+        1, 1, 1, 0.5, a,
+      );
+    }
+
+    // Count body hits too, but the head still does double damage.
+    root.traverse((o) => { if (o.isMesh && o !== shadow) this.hitMeshes.push(o); });
+    this.group.add(root);
   }
 
   /* ------------------------------------------------------------ */

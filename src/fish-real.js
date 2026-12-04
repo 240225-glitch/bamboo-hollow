@@ -47,9 +47,10 @@ function damp(current, target, lambda, dt) {
 
 function makeKoiMaterial(sourceMaterial, tint, config) {
   const material = sourceMaterial.clone();
+  if (material.color) material.color.set(0xd2e0d6);
   material.metalness = 0;
   material.roughness = 1; // preserve the ORM texture's variation
-  material.envMapIntensity = 0.85;
+  material.envMapIntensity = 0.55;
   if (material.normalMap) material.normalScale.set(0.75, 0.75);
 
   material.onBeforeCompile = (shader) => {
@@ -126,14 +127,14 @@ export function createFishSchool({ scene, M: _materials, pond, count = 6 }) {
     const angle = Math.random() * Math.PI * 2;
     const offsetAngle = Math.random() * Math.PI * 2;
     const offsetMag = Math.random() * pond.r * 0.16;
-    const a = pond.r * (0.28 + Math.random() * 0.30);
-    const b = a * (0.62 + Math.random() * 0.30);
+    const a = pond.r * (0.4 + Math.random() * 0.32);
+    const b = a * (0.55 + Math.random() * 0.3);
     const dir = Math.random() < 0.5 ? -1 : 1;
     const gatherAngle = i * 2.399963;
     const gatherRadius = 0.3 + (i % 5) * 0.16;
     const tint = TINTS[i % TINTS.length];
 
-    const length = 0.42 + Math.random() * 0.12; // 0.42-0.54 m incl. tail
+    const length = 0.52 + Math.random() * 0.16; // 0.52-0.68 m incl. tail
     const speed = 0.10 + Math.random() * 0.075;
 
     fishes.push({
@@ -225,10 +226,10 @@ export function createFishSchool({ scene, M: _materials, pond, count = 6 }) {
       inner.scale.setScalar(scale);
       fish.root.add(inner);
 
-      // Put the patterned back a touch above the waterline so the koi reads
-      // from the game's high camera; the belly stays submerged.
-      // Sit the koi low enough that only the dorsal ridge breaks the surface.
-      fish.baseY = surfaceY + 0.020 - unitBodyTop * scale;
+      // Sit the patterned back just under the waterline so the koi body is
+      // tinted by the surface rather than reading as a sticker on top; the
+      // dorsal ridge still catches the light just below the water.
+      fish.baseY = surfaceY - 0.015 - unitBodyTop * scale;
       fish.cruise = fish.baseY;
       fish.root.position.y = fish.baseY;
 

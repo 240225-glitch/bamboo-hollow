@@ -19,15 +19,15 @@
 - 3 embedded 2048x2048 JPEG textures: base colour, ORM (occlusion/roughness/metallic), normal
 - Static: no rig, no skin, no animation clips
 - Imported bounds: 1.17 (X) x 1.16 (Y) x 1.91 (Z) model units
-- Model space: **+Z is the head**, +Y is up. The model is converted to ~0.34-0.44 m and recentred at load time.
+- Model space: **+Z is the head**, +Y is up. The model is converted to 0.52-0.68 m and recentred at load time.
 - Style: realistic textured koi (showa-style orange/white/black).
 
 ### Modifications in `src/fish-real.js`
 
-- Recentred from the mesh bounding box and scaled per fish (0.34-0.44 m total length).
-- Cloned six times; each clone gets a cloned PBR material with one of three subtle colour grades (near-neutral tints that keep the original diffuse pattern intact).
+- Recentred from the mesh bounding box and scaled per fish (0.52-0.68 m total length).
+- Cloned eight times; each clone gets a cloned PBR material with one of three subtle colour grades (near-neutral tints that keep the original diffuse pattern intact).
 - Metalness forced to 0 and roughness left to the ORM texture.
 - Added a vertex-shader travelling body wave (zero at the head, increasing at the tail) plus small vertical flex, because the source model is static. The geometry and textures are otherwise unmodified.
-- Fish are positioned at the pond surface with their patterned back just above the waterline, matching the existing pond's shallow visual water depth.
+- Fish are positioned below the waterline inside a 37 cm basin, with only the dorsal ridge catching light near the surface.
 
 The source model is CC0, so attribution is not required; it is included here anyway.

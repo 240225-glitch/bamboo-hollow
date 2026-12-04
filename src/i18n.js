@@ -106,6 +106,7 @@ const DICT = {
     "int.doorOpen": "打开木门",
     "int.doorClose": "关上木门",
     "int.lanternOn": "点亮灯笼",
+    "int.lanternSolved": "谜题石灯已点亮",
     "int.lanternOff": "熄灭灯笼",
     "int.sit": "坐下",
     "int.stand": "起身",
@@ -197,7 +198,6 @@ const DICT = {
     "codex.achievement.text": "你读完了三片竹简，也点亮了石灯。竹林的故事仍在继续。",
 
     "map.houseA": "竹隐居",
-    "map.houseB": "听风阁",
     "map.pond": "锦鲤池",
     "map.lantern": "石灯",
     "map.well": "古井",
@@ -312,6 +312,7 @@ const DICT = {
     "int.doorOpen": "Open the door",
     "int.doorClose": "Close the door",
     "int.lanternOn": "Light the lantern",
+    "int.lanternSolved": "The riddle lantern is lit",
     "int.lanternOff": "Put out the lantern",
     "int.sit": "Sit down",
     "int.stand": "Stand up",
@@ -403,7 +404,6 @@ const DICT = {
     "codex.achievement.text": "You read all three bamboo slips and lit the stone lantern. The grove keeps its stories.",
 
     "map.houseA": "Bamboo Retreat",
-    "map.houseB": "Wind Pavilion",
     "map.pond": "Koi Pond",
     "map.lantern": "Stone Lantern",
     "map.well": "Old Well",

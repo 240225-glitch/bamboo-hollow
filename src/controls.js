@@ -365,6 +365,21 @@ export class Player {
       }
     }
 
+    // Headroom: a ceiling is a vertical limit, not a horizontal wall.
+    let ceiling = Infinity;
+    for (const c of this.colliders) {
+      if (!c.ceiling || c.disabled) continue;
+      const [lx, lz] = Player.toLocal(this.position.x, this.position.z, c);
+      if (Math.abs(lx) <= c.w / 2 && Math.abs(lz) <= c.d / 2) {
+        const bottom = c.y - c.h / 2;
+        if (bottom > this.position.y + 1.0 && bottom < ceiling) ceiling = bottom;
+      }
+    }
+    if (this.position.y + HEAD > ceiling) {
+      this.position.y = ceiling - HEAD;
+      this.vy = Math.min(this.vy, 0);
+    }
+
     // camera
     const horizSpeed = Math.hypot(this.velocity.x, this.velocity.z);
     const targetBob = Math.min(1, horizSpeed / this.walkSpeed);

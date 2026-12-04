@@ -253,8 +253,8 @@ export class UI {
       const p = b.anchor.clone().project(camera);
       if (p.z > 1) { b.el.style.opacity = "0"; continue; }
       b.el.style.opacity = "";
-      const x = Math.max(140, Math.min(w - 140, (p.x * 0.5 + 0.5) * w));
-      const y = Math.max(120, Math.min(h - 60, (-p.y * 0.5 + 0.5) * h));
+      const x = Math.max(162, Math.min(w - 162, (p.x * 0.5 + 0.5) * w));
+      const y = Math.max(150, Math.min(h - 74, (-p.y * 0.5 + 0.5) * h));
       b.el.style.left = `${x}px`;
       b.el.style.top = `${y}px`;
     }

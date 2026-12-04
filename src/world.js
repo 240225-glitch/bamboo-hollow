@@ -385,7 +385,7 @@ export function createWorld(scene, renderer, M, {
 
   function insideBuilding(x, z) {
     if (Math.abs(x + 13) < 4.5 && Math.abs(z + 2.5) < 4.8) return true;
-    if (Math.abs(x) < 5.2 && z < -9.0) return true;
+    if (Math.abs(x) < 5.2 && z < -6.4) return true;
     if (Math.abs(x) < 1.5 && z < -3.6 && z > -7.5) return true;
     if (Math.abs(x) < 2.0 && Math.abs(z - 9.8) < 2.0) return true;
     return false;
@@ -446,10 +446,25 @@ export function createWorld(scene, renderer, M, {
   }
 
   /* ---------------- ground ---------------- */
-  const ground = new THREE.Mesh(
-    new THREE.CircleGeometry(140, 96),
-    M.ground,
-  );
+  // Cut the pond out of the terrain. The old continuous disc sat at y=0,
+  // inside the basin, and hid the entire water volume behind a grass floor.
+  const groundShape = new THREE.Shape();
+  groundShape.absarc(0, 0, 140, 0, Math.PI * 2, false);
+  const pondHole = new THREE.Path();
+  pondHole.absarc(pond.x, -pond.z, pond.r - 0.045, 0, Math.PI * 2, true);
+  groundShape.holes.push(pondHole);
+  const groundGeo = new THREE.ShapeGeometry(groundShape, 96);
+  {
+    // ShapeGeometry UVs are world units; normalise them so the existing
+    // 55x ground texture keeps the same scale as the old circle.
+    const uv = groundGeo.attributes.uv;
+    const pos = groundGeo.attributes.position;
+    for (let i = 0; i < uv.count; i++) {
+      uv.setXY(i, (pos.getX(i) + 140) / 280, (pos.getY(i) + 140) / 280);
+    }
+    uv.needsUpdate = true;
+  }
+  const ground = new THREE.Mesh(groundGeo, M.ground);
   ground.rotation.x = -Math.PI / 2;
   ground.receiveShadow = true;
   scene.add(ground);
@@ -612,8 +627,10 @@ export function createWorld(scene, renderer, M, {
   /* ---------------- pond ---------------- */
   obstacles.push({ x: pond.x, z: pond.z, r: pond.r + 0.5 });
 
+  // A ring, not a disc: the old disc sealed the basin at y=0.012 and made
+  // the "deep" pond read as a flat opaque green plate.
   const shore = new THREE.Mesh(
-    new THREE.CircleGeometry(pond.r + 0.72, 48),
+    new THREE.RingGeometry(pond.r - 0.02, pond.r + 0.72, 64),
     new THREE.MeshStandardMaterial({ color: 0x4d5a3a, roughness: 1 }),
   );
   shore.rotation.x = -Math.PI / 2;
@@ -647,27 +664,29 @@ export function createWorld(scene, renderer, M, {
   // A real basin, not a flat disc: the koi need depth so their bodies can
   // sit below the waterline instead of being cut off by the pond floor.
   const basin = new THREE.Mesh(
-    new THREE.CylinderGeometry(pond.r + 0.02, pond.r * 0.45, 0.37, 48, 1, true),
-    new THREE.MeshStandardMaterial({ color: 0x1b2a23, roughness: 1, side: THREE.DoubleSide }),
+    new THREE.CylinderGeometry(pond.r - 0.02, pond.r - 0.02, 0.37, 48, 1, true),
+    new THREE.MeshStandardMaterial({ color: 0x17241f, roughness: 1, side: THREE.DoubleSide }),
   );
   basin.position.set(pond.x, -0.135, pond.z);
   scene.add(basin);
   const pondBottom = new THREE.Mesh(
-    new THREE.CircleGeometry(pond.r * 0.45, 32),
-    new THREE.MeshStandardMaterial({ color: 0x142019, roughness: 1 }),
+    new THREE.CircleGeometry(pond.r - 0.02, 48),
+    new THREE.MeshStandardMaterial({ color: 0x101a15, roughness: 1 }),
   );
   pondBottom.rotation.x = -Math.PI / 2;
   pondBottom.position.set(pond.x, -0.315, pond.z);
   scene.add(pondBottom);
 
   const waterMat = M.water.clone();
-  waterMat.color.set(0x3a7a70);
-  waterMat.opacity = 0.14;
+  waterMat.color.set(0x24534c);
+  waterMat.opacity = 0.33;
   waterMat.transparent = true;
   waterMat.depthWrite = false;
-  waterMat.roughness = 0.09;
+  waterMat.roughness = 0.72;
   waterMat.metalness = 0;
-  waterMat.envMapIntensity = 1.1;
+  waterMat.clearcoat = 0.06;
+  waterMat.clearcoatRoughness = 0.5;
+  waterMat.envMapIntensity = 0.06;
   if (waterMat.normalScale) waterMat.normalScale.set(0.22, 0.22);
   const water = new THREE.Mesh(new THREE.CircleGeometry(pond.r, 64), waterMat);
   water.rotation.x = -Math.PI / 2;
@@ -956,6 +975,7 @@ export function createWorld(scene, renderer, M, {
       const cx = Math.cos(a) * r;
       const cz = Math.sin(a) * r;
       if (Math.hypot(cx - pond.x, cz - pond.z) < pond.r + 2.5) continue;
+      if (insideBuilding(cx, cz)) continue;
       if (r < 40) {
         const obstacle = { x: cx, z: cz, r: 0.5 };
         obstacles.push(obstacle);
@@ -1059,10 +1079,13 @@ export function createWorld(scene, renderer, M, {
     pBase = new Float32Array(count * 3);
     pPhase = new Float32Array(count);
     for (let i = 0; i < count; i++) {
-      const a = Math.random() * Math.PI * 2;
-      const r = 2 + Math.random() * 22;
-      const x = Math.cos(a) * r;
-      const z = Math.sin(a) * r;
+      let a, r, x, z, guard = 0;
+      do {
+        a = Math.random() * Math.PI * 2;
+        r = 2 + Math.random() * 22;
+        x = Math.cos(a) * r;
+        z = Math.sin(a) * r;
+      } while ((insideBuilding(x, z) || insidePond(x, z, 0.2)) && guard++ < 12);
       const y = 0.4 + Math.random() * 5.5;
       pos.set([x, y, z], i * 3);
       pBase.set([x, y, z], i * 3);
@@ -1126,9 +1149,9 @@ export function createWorld(scene, renderer, M, {
   obstacles.push({ x: 8.4, z: 1.8, r: 0.7 });
 
   const well = makeWell(M);
-  well.group.position.set(5.2, 0, 1.6);
+  well.group.position.set(-3.2, 0, 5.6);
   scene.add(well.group);
-  obstacles.push({ x: 7.4, z: 3.2, r: 1.15 });
+  obstacles.push({ x: -3.2, z: 5.6, r: 1.15 });
 
   const bench = makeBench(M);
   bench.position.set(5.4, 0, 9.6);
@@ -1154,10 +1177,10 @@ export function createWorld(scene, renderer, M, {
   obstacles.push({ x: -5.2, z: 9.2, r: 0.45 });
 
   const infoB = makeInfoPlaque(M, "木构 · TIMBER", "榫卯相扣 / joined without nails");
-  infoB.position.set(10.8, 0, 2.5);
-  infoB.rotation.y = -0.5;
+  infoB.position.set(9.0, 0, -1.6);
+  infoB.rotation.y = -0.72;
   scene.add(infoB);
-  obstacles.push({ x: 10.8, z: 2.5, r: 0.45 });
+  obstacles.push({ x: 9.0, z: -1.6, r: 0.45 });
 
   /* bamboo slips for the riddle */
   const slipData = [];
@@ -1239,6 +1262,7 @@ export function createWorld(scene, renderer, M, {
       whoKey: null,
       label: () => {
         if (i === 0 && quest?.isReady && !quest.solved) return t("int.puzzle");
+        if (i === 0 && quest?.solved) return t("int.lanternSolved");
         return t(on ? "int.lanternOff" : "int.lanternOn");
       },
       action: () => {
@@ -1246,6 +1270,7 @@ export function createWorld(scene, renderer, M, {
           quest.openQuiz();
           return null;
         }
+        if (i === 0 && quest?.solved) return null;
         on = !on;
         lan.light.intensity = on ? 4 : 0;
         lan.glowMat.emissiveIntensity = on ? 1.2 : 0.05;
@@ -1302,8 +1327,8 @@ export function createWorld(scene, renderer, M, {
   });
 
   addItem({
-    position: new THREE.Vector3(7.4, 0.3, 3.2),
-    anchor: new THREE.Vector3(7.4, 1.6, 3.2),
+    position: new THREE.Vector3(-3.2, 0.3, 5.6),
+    anchor: new THREE.Vector3(-3.2, 1.6, 5.6),
     radius: 2.2,
     label: () => t("int.drawWater"),
     action: () => {
@@ -1371,7 +1396,7 @@ export function createWorld(scene, renderer, M, {
     slips: slipData,
     landmarks: [
       { x: 3.4, z: -6.0, type: "lantern", label: { zh: "石灯 · 谜题", en: "Stone Lantern · Riddle" } },
-      { x: 5.2, z: 1.6, type: "well", label: { zh: "古井", en: "Old Well" } },
+      { x: -3.2, z: 5.6, type: "well", label: { zh: "古井", en: "Old Well" } },
       { x: 1.9, z: 10.8, type: "sign", label: { zh: "竹径", en: "Bamboo Path" } },
       { x: 3.8, z: 9.6, type: "firecracker", label: { zh: "鞭炮", en: "Firecrackers" } },
     ],
@@ -1435,6 +1460,9 @@ export function createWorld(scene, renderer, M, {
     }
 
     if (particles) {
+      // Interior rooms should not look like a starfield. Dust motes are an
+      // outdoor volume effect; hide the whole system once the player is inside.
+      particles.visible = !insideBuilding(player.position.x, player.position.z);
       const arr = particles.geometry.attributes.position.array;
       for (let i = 0; i < pPhase.length; i++) {
         const ph = pPhase[i];
@@ -1446,7 +1474,8 @@ export function createWorld(scene, renderer, M, {
     }
 
     fireflyOpacity += (fireflyTarget - fireflyOpacity) * Math.min(1, dt * 1.6);
-    fireflies.visible = fireflyOpacity > 0.01;
+    // Fireflies are an outdoor layer; do not let them bleed into rooms.
+    fireflies.visible = fireflyOpacity > 0.01 && !insideBuilding(player.position.x, player.position.z);
     if (fireflies.visible) {
       const arr = fireflyGeo.attributes.position.array;
       for (let i = 0; i < fireflyCount; i++) {

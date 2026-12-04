@@ -143,8 +143,7 @@ export class MapView {
 
       if (big && h.name) {
         const full = h.name[lang] || h.name.zh;
-        const short = lang === "zh" ? full : full.split(" ")[0];
-        placeLabel(short, px, py - h.d * s / 2 - 8, "rgba(255,240,210,.92)", "11px 'Segoe UI', 'Microsoft YaHei', sans-serif", "center");
+        placeLabel(full, px, py - h.d * s / 2 - 8, "rgba(255,240,210,.92)", "10px 'Segoe UI', 'Microsoft YaHei', sans-serif", "center");
       }
     }
 

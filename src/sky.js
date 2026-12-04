@@ -151,7 +151,7 @@ export function createSky(scene) {
     transparent: true,
     opacity: 0,
     depthWrite: false,
-    depthTest: false,
+    depthTest: true,
     blending: THREE.AdditiveBlending,
     fog: false,
   });
