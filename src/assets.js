@@ -292,6 +292,16 @@ export function createMaterials() {
   // courses read as grey ceramic in daylight instead of a silhouette.
   M.roof.color.setRGB(2.0, 2.0, 2.0);
 
+  // A matte ceiling material avoids hard specular stripes from the room lamp
+  // across the plank normal map.
+  M.ceiling = new THREE.MeshStandardMaterial({
+    map: M.woodDark.map,
+    color: 0x7a6449,
+    roughness: 1,
+    metalness: 0,
+    envMapIntensity: 0.15,
+  });
+
   // The lawn stays matte: the ground's roughness map produces a white
   // grazing-angle sheen at night, which reads as snow instead of grass.
   M.ground.roughnessMap = null;

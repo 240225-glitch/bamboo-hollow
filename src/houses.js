@@ -1375,7 +1375,7 @@ export function buildPavilion(M, ctx) {
 
   /* foundation + ground floor */
   B.box("stone", W + 0.9, 0.32, D + 0.9, 0, 0.16, 0, { tile: 1.3, collider: { walkable: true } });
-  B.box("woodFloor", W - 0.2, 0.06, D - 0.2, 0, y0 - 0.02, 0, { tile: 1.2 });
+  B.box("stoneDark", W - 0.2, 0.06, D - 0.2, 0, y0 - 0.02, 0, { tile: 1.2 });
 
   for (const sx of [-1, 1]) {
     for (const sz of [-1, 1]) {
@@ -1401,6 +1401,23 @@ export function buildPavilion(M, ctx) {
       B.box("woodDark", 0.07, 0.8, 0.07, rx, y0 + 0.52, z, { tile: 0.7 });
     }
     B.collider(0.12, 1.0, D - 1.2, rx, y0 + 0.5, 0);
+  }
+  // Exposed joists under the 2F floor and a timber lattice screen across the
+  // rear half, so the undercroft reads as a storeroom/veranda rather than an
+  // empty parking deck.
+  for (const z of [-2.35, -1.2, -0.05, 1.1, 2.25]) {
+    B.box("woodDark", W - 0.25, 0.14, 0.12, 0, y1 - 0.26, z, { tile: 0.9 });
+  }
+  {
+    const bz = backZ + 0.1;
+    const bw = W - 1.5;
+    B.box("woodDark", bw, 0.1, 0.1, 0, y0 + 0.22, bz, { tile: 0.9 });
+    B.box("woodDark", bw, 0.1, 0.1, 0, y0 + 2.55, bz, { tile: 0.9 });
+    for (let i = 0; i <= 10; i++) {
+      const x = -bw / 2 + (bw / 10) * i;
+      B.box("woodDark", 0.07, 2.45, 0.07, x, y0 + 1.4, bz, { tile: 0.8 });
+    }
+    B.collider(bw, 2.6, 0.12, 0, y0 + 1.35, bz);
   }
 
   /* upper floor */
@@ -1436,6 +1453,20 @@ export function buildPavilion(M, ctx) {
   }
   B.collider(0.12, 1.0, balD, -W / 2, y1 + 0.5, frontZ + balD / 2);
   B.collider(0.12, 1.0, balD, W / 2, y1 + 0.5, frontZ + balD / 2);
+  // Close the side gap above the balcony rails with shoji panels; this makes
+  // the 1.1 m bridge read as a covered gallery connecting both roof volumes.
+  for (const sx of [-1, 1]) {
+    const gx = sx * (W / 2);
+    B.box("paper", 0.02, 1.5, 1.0, gx, y1 + 1.35, frontZ + balD / 2, { tile: 0 });
+    for (const z of [frontZ + 0.14, frontZ + balD / 2, frontZ + balD - 0.14]) {
+      B.box("woodDark", 0.05, 1.64, 0.05, gx, y1 + 1.35, z, { tile: 0 });
+    }
+    for (const gy of [y1 + 0.72, y1 + 1.35, y1 + 1.98]) {
+      B.box("woodDark", 0.05, 0.045, 1.04, gx, gy, frontZ + balD / 2, { tile: 0 });
+    }
+    B.box("woodDark", 0.12, 0.1, balD, gx, y1 + 2.18, frontZ + balD / 2, { tile: 0.8 });
+    B.collider(0.12, 2.2, balD, gx, y1 + 1.1, frontZ + balD / 2);
+  }
   B.box("woodDark", W, 0.13, 0.08, 0, y1 - 0.16, frontZ + balD, { tile: 0.9 });
   B.box("gold", W + 0.04, 0.03, 0.1, 0, y1 - 0.09, frontZ + balD, { tile: 0 });
 
@@ -1475,19 +1506,29 @@ export function buildPavilion(M, ctx) {
   B.box("woodFloor", 1.08, 0.025, 0.68, 0, y1 + 0.35, 0.1, { tile: 0.7 });
 
   // Ceiling: close the roof cavity with a warm timber ceiling and beams.
-  B.box("wood", W + 0.04, 0.08, D + 0.04, 0, y2 - 0.16, 0, { tile: 1.4 });
+  B.box("ceiling", W - 0.12, 0.03, D - 0.12, 0, y2 - 0.22, 0, { tile: 1.2 });
+  // Frieze boards close the light slit between the flat ceiling and the wall
+  // tops; otherwise the low sun draws hard white stripes across the room.
+  for (const [fx, fz, fw, fd] of [
+    [0, backZ + 0.1, W - 0.12, 0.12],
+    [0, frontZ - 0.1, W - 0.12, 0.12],
+    [-W / 2 + 0.1, 0, 0.12, D - 0.12],
+    [W / 2 - 0.1, 0, 0.12, D - 0.12],
+  ]) {
+    B.box("woodDark", fw, 0.24, fd, fx, y2 - 0.08, fz, { tile: 0.8 });
+  }
   B.colliders.push({ x: 0, y: y2 - 0.17, z: 0, w: W - 0.1, h: 0.06, d: D - 0.1, ry: 0, solid: false, walkable: false, ceiling: true });
   for (const z of [-2.3, -0.75, 0.75, 2.3]) {
-    B.box("wood", W - 0.24, 0.14, 0.12, 0, y2 - 0.27, z, { tile: 0.8 });
+    B.box("ceiling", W - 0.24, 0.14, 0.12, 0, y2 - 0.27, z, { tile: 0.8 });
   }
   for (const sx of [-1, 1]) {
-    B.box("wood", 0.14, 0.14, D - 0.2, sx * (W / 2 - 0.14), y2 - 0.27, 0, { tile: 0.8 });
+    B.box("ceiling", 0.14, 0.14, D - 0.2, sx * (W / 2 - 0.14), y2 - 0.27, 0, { tile: 0.8 });
   }
   for (const [x, z, bw, bd] of [
     [0, -D / 2 + 0.08, W, 0.08], [0, D / 2 - 0.08, W, 0.08],
     [-W / 2 + 0.08, 0, 0.08, D], [W / 2 - 0.08, 0, 0.08, D],
   ]) {
-    B.box("woodDark", bw, 0.24, bd, x, y2 - 0.22, z, { tile: 0.8 });
+    B.box("ceiling", bw, 0.24, bd, x, y2 - 0.22, z, { tile: 0.8 });
   }
   // Wainscoting and battens so the upper room matches the mid-level room.
   B.box("woodDark", W - 0.3, 1.0, 0.06, 0, y1 + 0.5, backZ + 0.1, { tile: 1.2 });
@@ -1525,6 +1566,44 @@ export function buildPavilion(M, ctx) {
     }
     for (const dy of [-0.51, 0, 0.51]) {
       B.box("woodDark", 0.045, 0.045, 1.65, sx * (W / 2 - 0.1), y1 + 1.55 + dy, -1.55, { tile: 0 });
+    }
+  }
+
+  // Rear and side shoji lights on the 2F block, so the blank gable/back
+  // plaster does not read as an unfinished box.
+  for (const sx of [-1, 1]) {
+    B.box("paper", 1.35, 0.85, 0.02, sx * 2.3, y1 + 1.5, backZ + 0.06, { tile: 0 });
+    B.box("woodDark", 1.47, 0.055, 0.07, sx * 2.3, y1 + 1.97, backZ + 0.04, { tile: 0 });
+    B.box("woodDark", 1.47, 0.055, 0.07, sx * 2.3, y1 + 1.03, backZ + 0.04, { tile: 0 });
+    for (const dx of [-0.67, -0.22, 0.22, 0.67]) {
+      B.box("woodDark", 0.045, 0.92, 0.07, sx * 2.3 + dx, y1 + 1.5, backZ + 0.04, { tile: 0 });
+    }
+    for (const dy of [-0.3, 0, 0.3]) {
+      B.box("woodDark", 1.38, 0.04, 0.07, sx * 2.3, y1 + 1.5 + dy, backZ + 0.04, { tile: 0 });
+    }
+    B.box("paper", 1.35, 0.85, 0.02, sx * 2.3, y1 + 1.5, backZ - 0.09, { tile: 0 });
+    B.box("woodDark", 1.47, 0.055, 0.07, sx * 2.3, y1 + 1.97, backZ - 0.11, { tile: 0 });
+    B.box("woodDark", 1.47, 0.055, 0.07, sx * 2.3, y1 + 1.03, backZ - 0.11, { tile: 0 });
+    for (const dx of [-0.67, -0.22, 0.22, 0.67]) {
+      B.box("woodDark", 0.045, 0.92, 0.07, sx * 2.3 + dx, y1 + 1.5, backZ - 0.11, { tile: 0 });
+    }
+    for (const dy of [-0.3, 0, 0.3]) {
+      B.box("woodDark", 1.38, 0.04, 0.07, sx * 2.3, y1 + 1.5 + dy, backZ - 0.11, { tile: 0 });
+    }
+    B.box("paper", 0.02, 0.95, 1.45, sx * (W / 2 + 0.085), y1 + 1.5, -1.55, { tile: 0 });
+    for (const dz of [-0.72, -0.24, 0.24, 0.72]) {
+      B.box("woodDark", 0.05, 1.03, 0.045, sx * (W / 2 + 0.105), y1 + 1.5, -1.55 + dz, { tile: 0 });
+    }
+    for (const dy of [-0.48, 0, 0.48]) {
+      B.box("woodDark", 0.05, 0.045, 1.55, sx * (W / 2 + 0.105), y1 + 1.5 + dy, -1.55, { tile: 0 });
+    }
+  }
+  for (const x of [-3.45, -1.15, 1.15, 3.45]) {
+    B.box("woodDark", 0.07, 2.05, 0.06, x, y1 + 1.25, backZ - 0.07, { tile: 0.8 });
+  }
+  for (const sx of [-1, 1]) {
+    for (const z of [-2.5, -0.4, 1.7]) {
+      B.box("woodDark", 0.06, 2.05, 0.07, sx * (W / 2 + 0.09), y1 + 1.25, z, { tile: 0.8 });
     }
   }
 
@@ -1586,7 +1665,7 @@ export function buildPavilion(M, ctx) {
       group.add(cup);
     }
   }
-  B.box("lacquer", 0.5, 0.78, 1.45, W / 2 - 0.42, y1 + 0.39, 1.55, { tile: 0.8 });
+  B.box("woodDark", 0.5, 0.78, 1.45, W / 2 - 0.42, y1 + 0.39, 1.55, { tile: 0.8 });
   B.box("gold", 0.54, 0.03, 1.5, W / 2 - 0.42, y1 + 0.8, 1.55, { tile: 0 });
   for (const z of [1.1, 1.55, 2.0]) {
     const jar = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.075, 0.16, 9), M.ceramic);
@@ -1712,8 +1791,8 @@ export function buildPavilion(M, ctx) {
   // room walls
   B.box("plaster", T, roomH, 2.8, -3.0, fy + roomH / 2, 5.7, { tile: 2, collider: {} });
   B.box("plaster", T, roomH, 2.8, 3.0, fy + roomH / 2, 5.7, { tile: 2, collider: {} });
-  B.box("plasterInterior", 0.02, roomH - 0.1, 2.64, -2.92, fy + roomH / 2, 5.7, { tile: 2 });
-  B.box("plasterInterior", 0.02, roomH - 0.1, 2.64, 2.92, fy + roomH / 2, 5.7, { tile: 2 });
+  B.box("plasterInterior", 0.02, roomH - 0.1, 2.64, -2.9, fy + roomH / 2, 5.7, { tile: 2 });
+  B.box("plasterInterior", 0.02, roomH - 0.1, 2.64, 2.9, fy + roomH / 2, 5.7, { tile: 2 });
   // front (door to lower stair)
   B.box("plaster", 2.1, roomH, T, -1.95, fy + roomH / 2, roomFront, { tile: 2, collider: {} });
   B.box("plaster", 2.1, roomH, T, 1.95, fy + roomH / 2, roomFront, { tile: 2, collider: {} });
@@ -1761,6 +1840,15 @@ export function buildPavilion(M, ctx) {
     for (const dy of [-0.28, 0, 0.28]) {
       B.box("woodDark", 1.28, 0.04, 0.07, wx, fy + 1.82 + dy, roomFront + 0.1, { tile: 0 });
     }
+  }
+
+  // Lower mid-room facade battens frame the plaster bays below the windows.
+  for (const sx of [-1, 1]) {
+    for (const bx of [1.28, 2.92]) {
+      B.box("woodDark", 0.07, 1.95, 0.07, sx * bx, fy + 0.92, roomFront + 0.11, { tile: 0.8 });
+    }
+    B.box("woodDark", 1.75, 0.07, 0.07, sx * 2.1, fy + 0.3, roomFront + 0.11, { tile: 0.8 });
+    B.box("woodDark", 1.75, 0.07, 0.07, sx * 2.1, fy + 0.9, roomFront + 0.11, { tile: 0.8 });
   }
 
   // Front facade: timber framing, red lanterns and a stone foot to the stair.
@@ -1812,18 +1900,36 @@ export function buildPavilion(M, ctx) {
     const wz = 5.75;
     const wy = fy + 1.55;
     const paper = new THREE.Mesh(new THREE.PlaneGeometry(1.25, 1.05), M.paper);
-    paper.position.set(2.93, wy, wz);
+    paper.position.set(2.87, wy, wz);
     paper.rotation.y = -Math.PI / 2;
     group.add(paper);
-    B.box("woodDark", 0.06, 0.06, 1.34, 2.93, wy + 0.55, wz, { tile: 0 });
-    B.box("woodDark", 0.06, 0.06, 1.34, 2.93, wy - 0.55, wz, { tile: 0 });
-    B.box("woodDark", 0.06, 1.1, 0.06, 2.93, wy, wz + 0.65, { tile: 0 });
-    B.box("woodDark", 0.06, 1.1, 0.06, 2.93, wy, wz - 0.65, { tile: 0 });
-    for (const dz of [-0.22, 0.22]) {
-      B.box("woodDark", 0.045, 1.04, 0.045, 2.93, wy, wz + dz, { tile: 0 });
+    for (const px of [2.85, 3.1]) {
+      B.box("woodDark", 0.06, 0.06, 1.34, px, wy + 0.55, wz, { tile: 0 });
+      B.box("woodDark", 0.06, 0.06, 1.34, px, wy - 0.55, wz, { tile: 0 });
+      B.box("woodDark", 0.06, 1.1, 0.06, px, wy, wz + 0.65, { tile: 0 });
+      B.box("woodDark", 0.06, 1.1, 0.06, px, wy, wz - 0.65, { tile: 0 });
+      for (const dz of [-0.22, 0.22]) {
+        B.box("woodDark", 0.045, 1.04, 0.045, px, wy, wz + dz, { tile: 0 });
+      }
+      for (const dy of [-0.18, 0.18]) {
+        B.box("woodDark", 0.045, 0.045, 1.2, px, wy + dy, wz, { tile: 0 });
+      }
     }
-    for (const dy of [-0.18, 0.18]) {
-      B.box("woodDark", 0.045, 0.045, 1.2, 2.93, wy + dy, wz, { tile: 0 });
+    B.box("paper", 0.02, 1.02, 1.22, 3.08, wy, wz, { tile: 0 });
+  }
+
+  // Left-wall shoji matching the right side, visible from inside and out.
+  {
+    const wx = -2.87;
+    const wy = fy + 1.55;
+    const wz = 5.75;
+    B.box("paper", 0.02, 1.02, 1.22, wx, wy, wz, { tile: 0 });
+    B.box("paper", 0.02, 1.02, 1.22, -3.08, wy, wz, { tile: 0 });
+    for (const x of [wx - 0.02, -3.11]) {
+      B.box("woodDark", 0.05, 1.1, 0.05, x, wy, wz - 0.63, { tile: 0 });
+      B.box("woodDark", 0.05, 1.1, 0.05, x, wy, wz + 0.63, { tile: 0 });
+      for (const dz of [-0.25, 0.25]) B.box("woodDark", 0.045, 1.06, 0.045, x, wy, wz + dz, { tile: 0 });
+      for (const dy of [-0.3, 0, 0.3]) B.box("woodDark", 0.045, 0.04, 1.26, x, wy + dy, wz, { tile: 0 });
     }
   }
 
@@ -1898,6 +2004,7 @@ export function buildPavilion(M, ctx) {
   // instead of passing through the underside of the slab.
   B.box("wood", 4.45, 0.07, 2.7, 0.775, roomTop - 0.16, 5.7, { tile: 1.3 });
   B.box("wood", 1.55, 0.07, 1.85, -2.225, roomTop - 0.16, 6.125, { tile: 1.3 });
+  B.box("ceiling", 5.8, 0.03, 2.62, 0, roomTop - 0.21, 5.7, { tile: 1.1 });
   for (const [x, z, bw, bd] of [
     [-2.95, 4.725, 0.09, 0.95], [-1.45, 4.725, 0.09, 0.95],
     [-2.2, 5.2, 1.5, 0.09],
@@ -1927,7 +2034,7 @@ export function buildPavilion(M, ctx) {
     B.box("cloth", 0.54, 0.012, 0.54, cx, fy + 0.112, cz, { tile: 0.8 });
   }
   // cabinet against the right wall
-  B.box("lacquer", 0.48, 0.62, 1.45, 2.72, fy + 0.31, 5.35, { tile: 0.7 });
+  B.box("woodDark", 0.48, 0.62, 1.45, 2.72, fy + 0.31, 5.35, { tile: 0.7 });
   B.box("gold", 0.5, 0.03, 1.48, 2.72, fy + 0.62, 5.35, { tile: 0 });
   for (const z of [4.85, 5.35, 5.85]) {
     B.box("gold", 0.5, 0.02, 0.02, 2.72, fy + 0.45, z, { tile: 0 });
