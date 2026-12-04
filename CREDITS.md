@@ -36,14 +36,13 @@
 - Local file: `assets/models/nian_gun.glb` (from `rifle_03.glb`, the lever-action rifle)
 - Used as the easter-egg "岁火铳" view model. The in-game name is original; the model is a placeholder from the CC0 pack.
 
-### Animated Fish Pack — Koi / Goldfish / Betta
+### Koi Fish (realistic, static)
 
-- Author: Quaternius
-- Source: https://quaternius.com/packs/animatedfish.html
-- Mirror used for the GLB conversion: https://poly.pizza/bundle/Animated-Fish-Bundle-44zhHN1UbT
-- License: CC0 1.0 — public domain, no attribution required (credited anyway)
-- Local files: `assets/models/fish/koi.glb`, `assets/models/fish/goldfish.glb`, `assets/models/fish/betta.glb`
-- Modified: models are recentred and rescaled in code; each clone plays the embedded `Swimming_Normal` animation at a varied speed. Koi/goldfish/betta material colours are overridden with small per-variant palettes (red/white/gold koi, orange/calico goldfish, blue/violet betta). No textures or preview images from the pack are used.
+- Author: Mint (mint.gg)
+- Source: https://mint.gg/free-3d-models/koi-fish
+- License: CC0 1.0 Universal — public domain, commercial use allowed, no attribution required (credited anyway)
+- Local file: `assets/models/fish-real/koi-mint.glb`
+- Modified: recentred and scaled in code to 0.34-0.44 m; cloned six times with subtle material tints; a vertex-shader body/tail wave adds swimming motion because the scan has no rig or animation. Textures untouched. Full details: `assets/models/fish-real/CREDITS.md`.
 
 ### CC0 Timber Bamboo, Phyllostachys reticulata
 

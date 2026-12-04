@@ -3,7 +3,7 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { makeStoneLantern, makeWell, makeBench, makeSignpost } from "./houses.js";
 import { createFirecracker } from "./fireworks.js";
 import { createSky } from "./sky.js";
-import { createFishSchool } from "./fish.js";
+import { createFishSchool } from "./fish-real.js";
 import { t } from "./i18n.js";
 
 export const QUALITY = {
@@ -861,7 +861,7 @@ export function createWorld(scene, renderer, M, {
   }
 
   /* ---------------- koi / fish ---------------- */
-  const fishSchool = createFishSchool({ scene, M, pond, count: 8 });
+  const fishSchool = createFishSchool({ scene, M, pond, count: 6 });
   const koi = fishSchool.fish;
 
   /* ---------------- bamboo ---------------- */

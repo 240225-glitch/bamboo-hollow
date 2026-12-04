@@ -74,7 +74,9 @@ export class Interactions {
       const dz = it.position.z - pz;
       const d = Math.hypot(dx, dz);
       if (d > (it.radius || 2.2)) continue;
-      if (Math.abs(it.position.y - py) > 2.6) continue;
+      // Keep interactions on the same floor: without this, standing on the
+      // 2F balcony selects the ground-floor door because both anchors share x/z.
+      if (Math.abs(it.position.y - py) > 1.45) continue;
       const dot = d > 0.001 ? (dx / d) * fwd.x + (dz / d) * fwd.z : 1;
       if (dot < 0.25 && d > 0.9) continue;
       const score = dot * 2 - d * 0.06;

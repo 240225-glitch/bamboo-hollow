@@ -1014,6 +1014,10 @@ export function buildHouse(opts) {
     group.add(shade);
     B.box("gold", 0.23, 0.03, 0.23, 0.8, secondTop - 0.22, 0.3, { tile: 0 });
     B.box("gold", 0.23, 0.03, 0.23, 0.8, secondTop - 0.58, 0.3, { tile: 0 });
+    const diffuser = new THREE.Mesh(new THREE.CircleGeometry(0.16, 12), shadeMat);
+    diffuser.rotation.x = Math.PI / 2;
+    diffuser.position.set(0.8, secondTop - 0.56, 0.3);
+    group.add(diffuser);
     const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.2, 4), M.woodDark);
     cord.position.set(0.8, secondTop - 0.16, 0.3);
     group.add(cord);
@@ -1435,6 +1439,10 @@ export function buildPavilion(M, ctx) {
     group.add(upperLight);
     B.box("gold", 0.28, 0.035, 0.28, 0.6, y2 - 0.2, 0.2, { tile: 0 });
     B.box("gold", 0.28, 0.035, 0.28, 0.6, y2 - 0.64, 0.2, { tile: 0 });
+    const diffuser = new THREE.Mesh(new THREE.CircleGeometry(0.19, 12), upperLampMat);
+    diffuser.rotation.x = Math.PI / 2;
+    diffuser.position.set(0.6, y2 - 0.62, 0.2);
+    group.add(diffuser);
   }
 
   // Floor lamp in the front-left corner, away from the walking line.
@@ -1753,6 +1761,10 @@ export function buildPavilion(M, ctx) {
   group.add(lanternLight);
   B.box("gold", 0.3, 0.04, 0.3, 0.9, lanternY + 0.33, 6.2, { tile: 0 });
   B.box("gold", 0.3, 0.04, 0.3, 0.9, lanternY - 0.33, 6.2, { tile: 0 });
+  const lanternDiffuser = new THREE.Mesh(new THREE.CircleGeometry(0.2, 14), lanternMat);
+  lanternDiffuser.rotation.x = Math.PI / 2;
+  lanternDiffuser.position.set(0.9, lanternY - 0.22, 6.2);
+  group.add(lanternDiffuser);
   const lanternCord = new THREE.Mesh(
     new THREE.CylinderGeometry(0.008, 0.008, roomTop - 0.22 - (lanternY + 0.21), 4),
     M.woodDark,
