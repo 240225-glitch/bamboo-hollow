@@ -1458,11 +1458,12 @@ export function buildPavilion(M, ctx) {
   for (const sx of [-1, 1]) {
     const gx = sx * (W / 2);
     B.box("paper", 0.02, 1.5, 1.0, gx, y1 + 1.35, frontZ + balD / 2, { tile: 0 });
+    const barX = gx + sx * 0.035;
     for (const z of [frontZ + 0.14, frontZ + balD / 2, frontZ + balD - 0.14]) {
-      B.box("woodDark", 0.05, 1.64, 0.05, gx, y1 + 1.35, z, { tile: 0 });
+      B.box("woodDark", 0.05, 1.64, 0.05, barX, y1 + 1.35, z, { tile: 0 });
     }
     for (const gy of [y1 + 0.72, y1 + 1.35, y1 + 1.98]) {
-      B.box("woodDark", 0.05, 0.045, 1.04, gx, gy, frontZ + balD / 2, { tile: 0 });
+      B.box("woodDark", 0.05, 0.045, 1.04, barX, gy, frontZ + balD / 2, { tile: 0 });
     }
     B.box("woodDark", 0.12, 0.1, balD, gx, y1 + 2.18, frontZ + balD / 2, { tile: 0.8 });
     B.collider(0.12, 2.2, balD, gx, y1 + 1.1, frontZ + balD / 2);
