@@ -446,6 +446,11 @@ export function buildHouse(opts) {
   }
   B.box("woodDark", 0.09, 0.09, balD, -w / 2 + 0.05, wallTop + railH, balZ, { tile: 1 });
   B.box("woodDark", 0.09, 0.09, balD, w / 2 - 0.05, wallTop + railH, balZ, { tile: 1 });
+  // The balcony rail is visual-only unless it has collision; without this the
+  // player can walk straight off the 3 m edge.
+  B.collider(w, 1.0, 0.12, 0, wallTop + 0.5, frontZ + balD);
+  B.collider(0.12, 1.0, balD, -w / 2 + 0.05, wallTop + 0.5, balZ);
+  B.collider(0.12, 1.0, balD, w / 2 - 0.05, wallTop + 0.5, balZ);
 
   /* internal staircase (the upper floor has a matching opening) */
   for (let i = 0; i < innerStairSteps; i++) {
@@ -1259,7 +1264,7 @@ export function buildPavilion(M, ctx) {
 
   /* upper floor */
   B.box("woodFloor", W, 0.18, D, 0, y1 - 0.09, 0, { tile: 1.2, collider: { walkable: true } });
-  const balD = 1.3;
+  const balD = 1.1;
   B.box("woodFloor", W, 0.14, balD, 0, y1 - 0.07, frontZ + balD / 2, {
     tile: 1.1, collider: { walkable: true },
   });
@@ -1463,6 +1468,8 @@ export function buildPavilion(M, ctx) {
     }
   }
   B.box("woodDark", 2.2, 0.06, 0.24, 0, y1 + 0.03, frontZ + 0.08, { tile: 0.8 });
+  // The left leaf is a real panel, not a ghost you can walk through.
+  B.collider(0.92, 1.86, 0.18, -0.52, y1 + 1.0, frontZ);
 
   /* ---------------- grand stair ---------------- */
   const stepH = 0.2;
@@ -1520,11 +1527,15 @@ export function buildPavilion(M, ctx) {
   B.box("woodDark", 4.5, 0.08, 0.2, 0.85, 3.24, roomBack, { tile: 1.2 });
   B.box("gold", 4.5, 0.03, 0.22, 0.85, 3.29, roomBack, { tile: 0 });
   B.box("woodDark", 0.16, roomH, 0.2, -1.4, fy + roomH / 2, roomBack, { tile: 0.9, collider: {} });
-  B.box("woodDark", 4.5, 0.08, 0.08, 0.85, 3.2 + 0.95, roomBack, { tile: 1.2 });
-  for (const x of [-1.3, 0, 1.3, 2.9]) {
-    B.box("woodDark", 0.06, 0.95, 0.06, x, 3.2 + 0.475, roomBack, { tile: 1 });
+  for (const [cx, cw] of [[-3.55, 1.5], [1.35, 5.9]]) {
+    B.box("woodDark", cw, 0.08, 0.08, cx, 3.2 + 0.95, roomBack, { tile: 1.2 });
+    const n = Math.max(2, Math.round(cw / 1.2));
+    for (let i = 0; i <= n; i++) {
+      const x = cx - cw / 2 + (cw / n) * i;
+      B.box("woodDark", 0.06, 0.95, 0.06, x, 3.2 + 0.475, roomBack, { tile: 1 });
+    }
+    B.collider(cw, 1.0, 0.12, cx, 3.2 + 0.5, roomBack);
   }
-  B.collider(4.5, 1.0, 0.12, 0.85, 3.2 + 0.5, roomBack);
 
   // name plaque and noren at the entrance to the mid-level room
   {
