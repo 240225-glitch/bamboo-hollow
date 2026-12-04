@@ -1827,10 +1827,12 @@ export function buildPavilion(M, ctx) {
     }
   }
 
-  // Back-wall shoji window on the right of the stair opening.
+  // Back-wall shoji window on the right of the stair opening. The lower
+  // wall is only 1.6 m tall before the gallery rail, so keep the paper inside
+  // it instead of letting the top bar float above the wall.
   {
     const bx = 0.85;
-    const by = fy + 1.7;
+    const by = fy + 1.0;
     const bz = roomBack + 0.08;
     const paper = new THREE.Mesh(new THREE.PlaneGeometry(2.0, 1.0), M.paper);
     paper.position.set(bx, by, bz);
