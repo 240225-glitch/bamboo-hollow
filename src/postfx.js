@@ -3,6 +3,7 @@ import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
+import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 
 const GradeShader = {
   uniforms: {
@@ -58,9 +59,12 @@ export function createPostFX(renderer, scene, camera) {
   const composer = new EffectComposer(renderer);
   composer.addPass(new RenderPass(scene, camera));
 
-  // GTAO and full-scene bloom were the two biggest frame costs. The grove's
-  // PBR materials, additive particles and ACES tone mapping read well without
-  // them, so the only post pass left is the cheap colour grade.
+  // A restrained bloom on the high preset makes the paper lanterns, sunlit
+  // water and fireflies glow without turning the whole grove milky. Low/medium
+  // keep the cheap grade-only path.
+  const bloom = new UnrealBloomPass(new THREE.Vector2(size.x, size.y), 0.18, 0.45, 1.12);
+  bloom.enabled = false;
+  composer.addPass(bloom);
 
   const output = new OutputPass();
   composer.addPass(output);
@@ -73,6 +77,7 @@ export function createPostFX(renderer, scene, camera) {
 
   function setQuality(name) {
     state.quality = name;
+    bloom.enabled = name === "high";
     grade.material.uniforms.uGrain.value = name === "low" ? 0.008 : 0.016;
     grade.material.uniforms.uVignette.value = name === "low" ? 0.24 : 0.32;
   }
@@ -90,5 +95,5 @@ export function createPostFX(renderer, scene, camera) {
     composer.render();
   }
 
-  return { composer, gtao: null, bloom: null, grade, setQuality, setPixelRatio, setSize, render, state };
+  return { composer, gtao: null, bloom, grade, setQuality, setPixelRatio, setSize, render, state };
 }

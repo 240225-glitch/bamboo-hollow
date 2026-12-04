@@ -7,9 +7,9 @@ import { createFishSchool } from "./fish-real.js";
 import { t } from "./i18n.js";
 
 export const QUALITY = {
-  low:    { dpr: 1.0, renderScale: 0.8, clumps: 160, particles: 70,  shadow: 768,  span: 20 },
-  medium: { dpr: 1.0, renderScale: 0.9, clumps: 280, particles: 150, shadow: 768, span: 26 },
-  high:   { dpr: 1.0, renderScale: 1.0, clumps: 320, particles: 220, shadow: 1024, span: 32 },
+  low:    { dpr: 1.0, renderScale: 0.8, clumps: 160, particles: 70,  shadow: 768,  span: 20, reflection: 0 },
+  medium: { dpr: 1.0, renderScale: 0.9, clumps: 280, particles: 150, shadow: 768, span: 26, reflection: 0.4 },
+  high:   { dpr: 1.0, renderScale: 1.0, clumps: 320, particles: 220, shadow: 1024, span: 32, reflection: 0.55 },
 };
 
 /*
@@ -368,9 +368,12 @@ function makeSlip(M, glowTex) {
 /* ------------------------------------------------------------------ */
 
 export function createWorld(scene, renderer, M, {
-  player, interactions, audio, quest, onCollectShoot, onExplosion, onEntry, onFlash,
+  camera, player, interactions, audio, quest, onCollectShoot, onExplosion, onEntry, onFlash,
 }) {
   scene.fog = new THREE.FogExp2(0xd8d3b6, 0.016);
+
+  const viewCamera = camera || player?.camera;
+  if (viewCamera?.layers) viewCamera.layers.enable(1);
 
   const obstacles = [];
   const lanterns = [];
@@ -482,6 +485,7 @@ export function createWorld(scene, renderer, M, {
   const ground = new THREE.Mesh(groundGeo, M.ground);
   ground.rotation.x = -Math.PI / 2;
   ground.receiveShadow = true;
+  ground.layers.set(1); // main camera sees it; planar reflection camera excludes it
   scene.add(ground);
 
   /* ---------------- stone path ---------------- */
@@ -651,6 +655,7 @@ export function createWorld(scene, renderer, M, {
   shore.rotation.x = -Math.PI / 2;
   shore.position.set(pond.x, 0.012, pond.z);
   shore.receiveShadow = true;
+  shore.layers.set(1);
   scene.add(shore);
 
   // A ring of half-sunk stones breaks the hard circular edge.
@@ -683,6 +688,7 @@ export function createWorld(scene, renderer, M, {
     new THREE.MeshStandardMaterial({ color: 0x17241f, roughness: 1, side: THREE.DoubleSide }),
   );
   basin.position.set(pond.x, -0.135, pond.z);
+  basin.layers.set(1);
   scene.add(basin);
   const pondBottom = new THREE.Mesh(
     new THREE.CircleGeometry(pond.r - 0.02, 48),
@@ -690,6 +696,7 @@ export function createWorld(scene, renderer, M, {
   );
   pondBottom.rotation.x = -Math.PI / 2;
   pondBottom.position.set(pond.x, -0.315, pond.z);
+  pondBottom.layers.set(1);
   scene.add(pondBottom);
 
   const waterMat = M.water.clone();
@@ -706,7 +713,109 @@ export function createWorld(scene, renderer, M, {
   const water = new THREE.Mesh(new THREE.CircleGeometry(pond.r, 64), waterMat);
   water.rotation.x = -Math.PI / 2;
   water.position.set(pond.x, 0.055, pond.z);
+  water.layers.set(1); // main camera sees it; reflection camera must not recurse
   scene.add(water);
+
+  /* ---------------- planar water reflection ---------------- */
+  // A half-resolution mirror pass. Underwater objects (fish, basin, bottom,
+  // caustics, ground) live on layer 1 and are excluded from the mirrored
+  // camera; the transparent overlay above the water samples the result with
+  // Fresnel weighting so the fish remain visible at steep view angles.
+  const reflectionRT = new THREE.WebGLRenderTarget(1, 1, {
+    minFilter: THREE.LinearFilter,
+    magFilter: THREE.LinearFilter,
+    depthBuffer: true,
+    stencilBuffer: false,
+    generateMipmaps: false,
+  });
+  reflectionRT.texture.colorSpace = THREE.SRGBColorSpace;
+  const reflectionCam = new THREE.PerspectiveCamera(viewCamera?.fov ?? 62, 1, viewCamera?.near ?? 0.08, viewCamera?.far ?? 180);
+  reflectionCam.layers.set(0);
+  const reflectionMat = new THREE.ShaderMaterial({
+    uniforms: {
+      tReflection: { value: reflectionRT.texture },
+      uResolution: { value: new THREE.Vector2(1, 1) },
+      uCamera: { value: new THREE.Vector3() },
+      uTime: { value: 0 },
+      uStrength: { value: 0.78 },
+      uFlip: { value: 0 },
+    },
+    transparent: true,
+    depthWrite: false,
+    depthTest: true,
+    side: THREE.DoubleSide,
+    vertexShader: /* glsl */`
+      varying vec3 vWorld;
+      void main() {
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vWorld = wp.xyz;
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: /* glsl */`
+      uniform sampler2D tReflection;
+      uniform vec2 uResolution;
+      uniform vec3 uCamera;
+      uniform float uTime, uStrength, uFlip;
+      varying vec3 vWorld;
+      void main() {
+        vec2 uv = gl_FragCoord.xy / uResolution;
+        if (uFlip > 0.5) uv.y = 1.0 - uv.y;
+        float ripple = sin(vWorld.x * 7.3 + uTime * 1.15) * cos(vWorld.z * 6.1 - uTime * 0.85);
+        uv += vec2(ripple, -ripple) * 0.0034;
+        vec3 refl = texture2D(tReflection, clamp(uv, 0.002, 0.998)).rgb;
+        vec3 V = normalize(uCamera - vWorld);
+        float fres = pow(1.0 - clamp(V.y, 0.0, 1.0), 2.6);
+        float alpha = mix(0.06, 0.46, fres) * uStrength;
+        refl = mix(refl, vec3(0.10, 0.19, 0.17), 0.22);
+        gl_FragColor = vec4(refl, alpha);
+      }
+    `,
+  });
+  const reflectionMesh = new THREE.Mesh(new THREE.CircleGeometry(pond.r, 64), reflectionMat);
+  reflectionMesh.rotation.x = -Math.PI / 2;
+  reflectionMesh.position.set(pond.x, 0.058, pond.z);
+  reflectionMesh.renderOrder = 10;
+  reflectionMesh.layers.set(1);
+  scene.add(reflectionMesh);
+  let reflectionScale = 0.55;
+  let reflectionFrame = 0;
+  let reflectionDirty = true;
+  const reflectionSize = new THREE.Vector2();
+  const reflectionDir = new THREE.Vector3();
+  const reflectionTarget = new THREE.Vector3();
+
+  function renderReflection(time) {
+    if (reflectionScale <= 0 || !viewCamera) return;
+    reflectionFrame++;
+    if (!reflectionDirty && reflectionFrame % 2 !== 0) return;
+    reflectionDirty = false;
+    renderer.getDrawingBufferSize(reflectionSize);
+    const rw = Math.max(256, Math.floor(reflectionSize.x * reflectionScale));
+    const rh = Math.max(144, Math.floor(reflectionSize.y * reflectionScale));
+    if (reflectionRT.width !== rw || reflectionRT.height !== rh) reflectionRT.setSize(rw, rh);
+    reflectionCam.aspect = reflectionSize.x / Math.max(1, reflectionSize.y);
+    reflectionCam.fov = viewCamera.fov;
+    reflectionCam.near = viewCamera.near;
+    reflectionCam.far = viewCamera.far;
+    reflectionCam.updateProjectionMatrix();
+    const waterY = 0.058;
+    const p = viewCamera.position;
+    viewCamera.getWorldDirection(reflectionDir);
+    reflectionTarget.set(p.x + reflectionDir.x * 12, 2 * waterY - (p.y + reflectionDir.y * 12), p.z + reflectionDir.z * 12);
+    reflectionCam.position.set(p.x, 2 * waterY - p.y, p.z);
+    reflectionCam.up.set(0, -1, 0);
+    reflectionCam.lookAt(reflectionTarget);
+    reflectionCam.updateMatrixWorld(true);
+    const oldTarget = renderer.getRenderTarget();
+    renderer.setRenderTarget(reflectionRT);
+    renderer.clear();
+    renderer.render(scene, reflectionCam);
+    renderer.setRenderTarget(oldTarget);
+    reflectionMat.uniforms.uResolution.value.copy(reflectionSize);
+    reflectionMat.uniforms.uCamera.value.copy(p);
+    reflectionMat.uniforms.uTime.value = time;
+  }
 
   const causticTex = makeCausticTexture();
   causticTex.repeat.set(2.2, 2.2);
@@ -719,6 +828,7 @@ export function createWorld(scene, renderer, M, {
   );
   caustic.rotation.x = -Math.PI / 2;
   caustic.position.set(pond.x, -0.305, pond.z);
+  caustic.layers.set(1);
   scene.add(caustic);
 
   // Reeds around the bank. Keep them low and thin, and leave the south bank
@@ -906,6 +1016,10 @@ export function createWorld(scene, renderer, M, {
 
   /* ---------------- koi / fish ---------------- */
   const fishSchool = createFishSchool({ scene, M, pond, count: 8 });
+  fishSchool.group.traverse((o) => o.layers.set(1));
+  // The GLTF clones are created asynchronously, so layer them again once
+  // the school is ready; otherwise the planar reflection sees ghost koi.
+  fishSchool.ready.then(() => fishSchool.group.traverse((o) => o.layers.set(1)));
   const koi = fishSchool.fish;
 
   /* ---------------- bamboo ---------------- */
@@ -1237,6 +1351,9 @@ export function createWorld(scene, renderer, M, {
   /* ---------------- quality ---------------- */
   function setQuality(name) {
     const preset = QUALITY[name] || QUALITY.medium;
+    reflectionScale = preset.reflection ?? 0.55;
+    reflectionMesh.visible = reflectionScale > 0;
+    reflectionDirty = true;
     buildBamboo(preset);
     buildParticles(preset.particles);
     sun.shadow.mapSize.set(preset.shadow, preset.shadow);
@@ -1452,6 +1569,7 @@ export function createWorld(scene, renderer, M, {
 
     skyPos.set(player.position.x, player.position.y + 1.64, player.position.z);
     sky.update(time, skyPos);
+    renderReflection(time);
 
     // Exterior IBL is deliberately bright, but indoors it reflects a clear
     // sky through the whole room and washes pale plaster and wood to white.
