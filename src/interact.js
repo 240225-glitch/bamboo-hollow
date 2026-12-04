@@ -61,6 +61,43 @@ export class Interactions {
     if (this.current === item) this.current = null;
   }
 
+  segmentBlocked(a, b, ignore) {
+    const cols = this.player.colliders || [];
+    const hx = 0.04;
+    for (const c of cols) {
+      if (!c.solid || c.disabled) continue;
+      if (ignore && c === ignore) continue;
+      const cos = Math.cos(c.ry || 0);
+      const sin = Math.sin(c.ry || 0);
+      const toLocal = (x, z) => {
+        const dx = x - c.x;
+        const dz = z - c.z;
+        return [dx * cos - dz * sin, dx * sin + dz * cos];
+      };
+      const [ax, az] = toLocal(a.x, a.z);
+      const [bx, bz] = toLocal(b.x, b.z);
+      const hw = c.w / 2 + hx;
+      const hh = c.h / 2 + hx;
+      const hd = c.d / 2 + hx;
+      let tmin = 0;
+      let tmax = 1;
+      const slab = (p, d, h) => {
+        if (Math.abs(d) < 1e-6) return p >= -h && p <= h;
+        let t1 = (-h - p) / d;
+        let t2 = (h - p) / d;
+        if (t1 > t2) { const tmp = t1; t1 = t2; t2 = tmp; }
+        tmin = Math.max(tmin, t1);
+        tmax = Math.min(tmax, t2);
+        return tmin <= tmax;
+      };
+      if (!slab(ax, bx - ax, hw)) continue;
+      if (!slab(a.y - c.y, b.y - a.y, hh)) continue;
+      if (!slab(az, bz - az, hd)) continue;
+      if (tmin <= tmax) return true;
+    }
+    return false;
+  }
+
   findTarget() {
     const px = this.player.position.x;
     const pz = this.player.position.z;
@@ -79,9 +116,17 @@ export class Interactions {
       // must not leak through it. This also keeps the 2F balcony from selecting
       // the ground-floor door with the same x/z anchor.
       const dyItem = it.position.y - py;
-      if (dyItem > 2.2 || dyItem < -0.6) continue;
+      if (dyItem > 2.6 || dyItem < -0.6) continue;
       const dot = d > 0.001 ? (dx / d) * fwd.x + (dz / d) * fwd.z : 1;
       if (dot < 0.25 && d > 0.9) continue;
+      // Do not interact through walls/floors. Stop just short of the anchor
+      // so a target mounted on a wall is not treated as inside it.
+      const end = {
+        x: this.camera.position.x + (it.position.x - this.camera.position.x) * 0.97,
+        y: this.camera.position.y + (it.position.y - this.camera.position.y) * 0.97,
+        z: this.camera.position.z + (it.position.z - this.camera.position.z) * 0.97,
+      };
+      if (this.segmentBlocked(this.camera.position, end, it.ignoreCollider)) continue;
       const score = dot * 2 - d * 0.06;
       if (score > bestScore) { bestScore = score; best = it; }
     }

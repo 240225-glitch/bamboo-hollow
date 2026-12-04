@@ -498,18 +498,20 @@ export function buildHouse(opts) {
   }
   // Low guard on the front and open left edge of the stairwell; the back end
   // stays open so the player can step off the stairs.
+  const guardEnd = openBack + 0.45;
   B.box("woodDark", openW, 0.06, 0.06, innerStairX, wallTop + 0.62, openFront, { tile: 0 });
-  B.box("woodDark", 0.06, 0.06, openFront - openBack, innerStairX - openW / 2,
-    wallTop + 0.62, (openFront + openBack) / 2, { tile: 0 });
+  B.box("woodDark", 0.06, 0.06, openFront - guardEnd, innerStairX - openW / 2,
+    wallTop + 0.62, (openFront + guardEnd) / 2, { tile: 0 });
   for (const sx of [-1, 1]) {
     B.box("woodDark", 0.06, 0.58, 0.06, innerStairX + sx * (openW / 2 - 0.03), wallTop + 0.31, openFront, { tile: 0 });
   }
-  B.box("woodDark", 0.06, 0.58, 0.06, innerStairX - openW / 2, wallTop + 0.31, openBack + 0.1, { tile: 0 });
+  B.box("woodDark", 0.06, 0.58, 0.06, innerStairX - openW / 2, wallTop + 0.31, guardEnd, { tile: 0 });
   // The low guard is a real barrier: without these the player can walk
-  // straight through it and drop onto the stairs.
+  // straight through it and drop onto the stairs. Stop it at the top step so
+  // the player can step off into the room instead of hitting a hidden rail.
   B.collider(openW, 0.9, 0.12, innerStairX, wallTop + 0.45, openFront);
-  B.collider(0.12, 0.9, openFront - openBack, innerStairX - openW / 2,
-    wallTop + 0.45, (openFront + openBack) / 2);
+  B.collider(0.12, 0.9, openFront - guardEnd, innerStairX - openW / 2,
+    wallTop + 0.45, (openFront + guardEnd) / 2);
   // Storage cabinet tucked under the stairs: closes the dark void and gives
   // the lower room a useful piece of furniture.
   {
@@ -945,6 +947,7 @@ export function buildHouse(opts) {
   markDynamic(lid);
   chest.add(lid);
   group.add(chest);
+  B.collider(1.0, 0.55, 0.62, chest.position.x, chest.position.y + 0.275, chest.position.z);
 
   // upper room: ceiling, futon, side table and a soft lamp
   B.box("woodFloor", w + 0.04, 0.06, d + 0.04, 0, secondTop - 0.14, 0, { tile: 1.3 });
@@ -1124,6 +1127,7 @@ export function buildHouse(opts) {
 
   const doorItem = {
     id: "door",
+    ignoreCollider: doorSets[0]?.col,
     local: local(0, 1.3, frontZ + 0.4),
     radius: 2.3,
     label: () => t(state.doorOpen ? "int.doorClose" : "int.doorOpen"),
@@ -1137,6 +1141,7 @@ export function buildHouse(opts) {
 
   items.push({
     id: "door2",
+    ignoreCollider: doorSets[1]?.col,
     local: local(0, wallTop + 1.2, frontZ + 0.4),
     radius: 2.2,
     label: () => t(state.door2Open ? "int.doorClose" : "int.doorOpen"),
