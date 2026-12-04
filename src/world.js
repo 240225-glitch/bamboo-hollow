@@ -3,6 +3,7 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { makeStoneLantern, makeWell, makeBench, makeSignpost } from "./houses.js";
 import { createFirecracker } from "./fireworks.js";
 import { createSky } from "./sky.js";
+import { createFishSchool } from "./fish.js";
 import { t } from "./i18n.js";
 
 export const QUALITY = {
@@ -246,6 +247,38 @@ function makeCausticTexture() {
   }));
 }
 
+function makeDragonflyTexture() {
+  return toTex(makeCanvas(64, (ctx, s) => {
+    ctx.clearRect(0, 0, s, s);
+    const cx = s / 2, cy = s / 2;
+    // wings
+    ctx.fillStyle = "rgba(196,232,225,.42)";
+    ctx.strokeStyle = "rgba(230,248,240,.75)";
+    ctx.lineWidth = 1.2;
+    for (const [dx, dy, rx, ry] of [[-17, -10, 16, 7], [17, -10, 16, 7], [-15, 8, 13, 6], [15, 8, 13, 6]]) {
+      ctx.beginPath();
+      ctx.ellipse(cx + dx, cy + dy, rx, ry, dx < 0 ? -0.25 : 0.25, 0, Math.PI * 2);
+      ctx.fill(); ctx.stroke();
+    }
+    // body
+    ctx.strokeStyle = "#36575a";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(cx - 4, cy + 22);
+    ctx.lineTo(cx + 4, cy - 24);
+    ctx.stroke();
+    ctx.fillStyle = "#6fa6a0";
+    ctx.beginPath();
+    ctx.arc(cx + 4, cy - 25, 3.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#dff5e7";
+    ctx.beginPath();
+    ctx.arc(cx + 2, cy - 26, 1.2, 0, Math.PI * 2);
+    ctx.arc(cx + 6, cy - 26, 1.2, 0, Math.PI * 2);
+    ctx.fill();
+  }));
+}
+
 function scaleBoxUV(geo, w, h, d, tile) {
   const uv = geo.attributes.uv;
   if (!uv) return;
@@ -346,9 +379,12 @@ export function createWorld(scene, renderer, M, {
 
   // Keep instanced ground cover and rocks out of the buildings and their
   // porches; otherwise a rock can end up inside a room.
+  function insidePond(x, z, pad = 0.7) {
+    return Math.hypot(x - pond.x, z - pond.z) < pond.r + pad;
+  }
+
   function insideBuilding(x, z) {
     if (Math.abs(x + 13) < 4.5 && Math.abs(z + 2.5) < 4.8) return true;
-    if (Math.abs(x - 13) < 4.4 && Math.abs(z + 3.5) < 4.4) return true;
     if (Math.abs(x) < 5.2 && z < -9.0) return true;
     if (Math.abs(x) < 1.5 && z < -3.6 && z > -7.5) return true;
     if (Math.abs(x) < 2.0 && Math.abs(z - 9.8) < 2.0) return true;
@@ -422,7 +458,6 @@ export function createWorld(scene, renderer, M, {
   const pathPts = [
     [[0, 15], [0.3, 10], [-0.3, 5], [0, -1.4], [0, -4.0]],
     [[0, -1.4], [-3, -2], [-6, -2.2], [-8.6, -2.4], [-10.0, -2.5]],
-    [[0, -1.4], [3.2, -2.4], [6.4, -3.1], [8.6, -3.4], [10.0, -3.5]],
     [[0, 2], [3.6, 4.2], [5.4, 5.8]],
   ];
   {
@@ -479,7 +514,7 @@ export function createWorld(scene, renderer, M, {
     const r = 4 + Math.pow(Math.random(), 0.7) * 42;
     const x = Math.cos(a) * r;
     const z = Math.sin(a) * r;
-    if (insideBuilding(x, z)) continue;
+    if (insideBuilding(x, z) || insidePond(x, z)) continue;
     dummy.position.set(x, 0, z);
     dummy.rotation.set(0, Math.random() * Math.PI, 0);
     const s = 0.6 + Math.random() * 0.9;
@@ -508,7 +543,7 @@ export function createWorld(scene, renderer, M, {
     const r = 6 + Math.pow(Math.random(), 0.65) * 40;
     const x = Math.cos(a) * r;
     const z = Math.sin(a) * r;
-    if (insideBuilding(x, z)) continue;
+    if (insideBuilding(x, z) || insidePond(x, z)) continue;
     dummy.position.set(x, 0, z);
     dummy.rotation.set(0, Math.random() * Math.PI, 0);
     const s = 0.55 + Math.random() * 0.8;
@@ -533,7 +568,7 @@ export function createWorld(scene, renderer, M, {
     const r = 2 + Math.pow(Math.random(), 0.6) * 44;
     const x = Math.cos(a) * r;
     const z = Math.sin(a) * r;
-    if (insideBuilding(x, z)) continue;
+    if (insideBuilding(x, z) || insidePond(x, z)) continue;
     dummy.position.set(x, 0.012, z);
     dummy.rotation.set(-Math.PI / 2, 0, Math.random() * Math.PI * 2);
     dummy.scale.setScalar(0.7 + Math.random() * 0.9);
@@ -556,12 +591,14 @@ export function createWorld(scene, renderer, M, {
   let placedRocks = 0;
   while (placedRocks < rockCount) {
     const a = Math.random() * Math.PI * 2;
-    const pondSide = placedRocks < 18;
-    const r = pondSide ? 3.9 + Math.random() * 1.6 : 7 + Math.random() * 38;
+    const pondSide = placedRocks < 20;
+    const r = pondSide ? 3.85 + Math.random() * 1.25 : 7 + Math.random() * 38;
     const x = pondSide ? pond.x + Math.cos(a) * r : Math.cos(a) * r;
     const z = pondSide ? pond.z + Math.sin(a) * r : Math.sin(a) * r;
     if (insideBuilding(x, z)) continue;
-    const s = pondSide ? 0.18 + Math.random() * 0.4 : 0.2 + Math.random() * 0.55;
+    if (!pondSide && insidePond(x, z, 0.4)) continue;
+    const nearPond = Math.hypot(x - pond.x, z - pond.z) < pond.r + 2.8;
+    const s = pondSide ? 0.1 + Math.random() * 0.22 : (nearPond ? 0.18 + Math.random() * 0.22 : 0.2 + Math.random() * 0.55);
     dummy.position.set(x, s * 0.3, z);
     dummy.rotation.set(Math.random() * 3, Math.random() * 3, Math.random() * 3);
     dummy.scale.set(s * (1.2 + Math.random() * 0.6), s * (0.55 + Math.random() * 0.4), s * (1.1 + Math.random() * 0.5));
@@ -576,15 +613,53 @@ export function createWorld(scene, renderer, M, {
   obstacles.push({ x: pond.x, z: pond.z, r: pond.r + 0.5 });
 
   const shore = new THREE.Mesh(
-    new THREE.CircleGeometry(pond.r + 0.55, 48),
-    new THREE.MeshStandardMaterial({ color: 0x4a4630, roughness: 1 }),
+    new THREE.CircleGeometry(pond.r + 0.72, 48),
+    new THREE.MeshStandardMaterial({ color: 0x4d5a3a, roughness: 1 }),
   );
   shore.rotation.x = -Math.PI / 2;
   shore.position.set(pond.x, 0.012, pond.z);
   shore.receiveShadow = true;
   scene.add(shore);
 
-  const water = new THREE.Mesh(new THREE.CircleGeometry(pond.r, 64), M.water);
+  // A ring of half-sunk stones breaks the hard circular edge.
+  {
+    const rim = new THREE.InstancedMesh(
+      new THREE.DodecahedronGeometry(0.3, 0),
+      new THREE.MeshStandardMaterial({ color: 0x6b6556, roughness: 0.95 }),
+      34,
+    );
+    const d = new THREE.Object3D();
+    for (let i = 0; i < 34; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const r = pond.r + 0.12 + Math.random() * 0.55;
+      d.position.set(pond.x + Math.cos(a) * r, 0.015, pond.z + Math.sin(a) * r);
+      d.rotation.set(Math.random() * 0.4, Math.random() * Math.PI, Math.random() * 0.4);
+      d.scale.set(0.7 + Math.random() * 0.8, 0.25 + Math.random() * 0.25, 0.7 + Math.random() * 0.8);
+      d.updateMatrix();
+      rim.setMatrixAt(i, d.matrix);
+    }
+    rim.instanceMatrix.needsUpdate = true;
+    rim.receiveShadow = true;
+    rim.castShadow = false;
+    scene.add(rim);
+  }
+
+  // Darker bottom gives the shallow pond some depth.
+  const pondBottom = new THREE.Mesh(
+    new THREE.CircleGeometry(pond.r - 0.05, 48),
+    new THREE.MeshStandardMaterial({ color: 0x18261f, roughness: 1 }),
+  );
+  pondBottom.rotation.x = -Math.PI / 2;
+  pondBottom.position.set(pond.x, 0.02, pond.z);
+  scene.add(pondBottom);
+
+  const waterMat = M.water.clone();
+  waterMat.color.set(0x17413a);
+  waterMat.opacity = 0.88;
+  waterMat.roughness = 0.07;
+  waterMat.metalness = 0;
+  waterMat.envMapIntensity = 1.15;
+  const water = new THREE.Mesh(new THREE.CircleGeometry(pond.r, 64), waterMat);
   water.rotation.x = -Math.PI / 2;
   water.position.set(pond.x, 0.055, pond.z);
   scene.add(water);
@@ -594,7 +669,7 @@ export function createWorld(scene, renderer, M, {
   const caustic = new THREE.Mesh(
     new THREE.PlaneGeometry(pond.r * 2, pond.r * 2),
     new THREE.MeshBasicMaterial({
-      map: causticTex, transparent: true, opacity: 0.22,
+      map: causticTex, transparent: true, opacity: 0.16,
       blending: THREE.AdditiveBlending, depthWrite: false,
     }),
   );
@@ -603,11 +678,11 @@ export function createWorld(scene, renderer, M, {
   scene.add(caustic);
 
   // Reeds around the bank. Keep them low and thin, and leave the south bank
-  // (where the bench and stepping stones are) clear so the pond reads open.
+  // (where the bench is) clear so the pond reads open.
   const reedMat = new THREE.MeshStandardMaterial({ color: 0x6f8a45, roughness: 0.9 });
   const reedGeo = new THREE.CylinderGeometry(0.008, 0.014, 1, 4);
   reedGeo.translate(0, 0.5, 0);
-  const reedCount = 28;
+  const reedCount = 26;
   const reeds = new THREE.InstancedMesh(reedGeo, reedMat, reedCount);
   const reedHeadGeo = new THREE.CylinderGeometry(0.018, 0.026, 0.13, 6);
   reedHeadGeo.translate(0, 0.065, 0);
@@ -637,79 +712,157 @@ export function createWorld(scene, renderer, M, {
   reeds.castShadow = false;
   scene.add(reeds, reedHeads);
 
-  // lily pads + flowers
-  for (let i = 0; i < 14; i++) {
-    const a = Math.random() * Math.PI * 2;
-    const r = 0.7 + Math.random() * 2.1;
-    const pad = new THREE.Mesh(
-      new THREE.CircleGeometry(0.16 + Math.random() * 0.12, 12, 0.25, Math.PI * 2 - 0.5),
-      new THREE.MeshStandardMaterial({ color: 0x3f5a2a, roughness: 0.8, side: THREE.DoubleSide }),
+  // A few iris flowers on the far bank add colour without another draw call per bloom.
+  {
+    const irisCount = 9;
+    const stemGeo = new THREE.CylinderGeometry(0.008, 0.012, 0.5, 4);
+    stemGeo.translate(0, 0.25, 0);
+    const stems = new THREE.InstancedMesh(stemGeo, reedMat, irisCount);
+    const bloomGeo = new THREE.ConeGeometry(0.07, 0.16, 5);
+    bloomGeo.translate(0, 0.08, 0);
+    const blooms = new THREE.InstancedMesh(bloomGeo, new THREE.MeshStandardMaterial({
+      color: 0x7d6bb5, roughness: 0.7, emissive: 0x160d2e, emissiveIntensity: 0.25,
+    }), irisCount);
+    for (let i = 0; i < irisCount; i++) {
+      let a = Math.PI * 0.5 + Math.random() * Math.PI * 0.9;
+      const r = pond.r + 0.3 + Math.random() * 0.35;
+      const x = pond.x + Math.cos(a) * r;
+      const z = pond.z + Math.sin(a) * r;
+      dummy.position.set(x, 0, z);
+      dummy.rotation.set(0, Math.random() * 3, 0);
+      dummy.scale.set(1, 0.9 + Math.random() * 0.4, 1);
+      dummy.updateMatrix();
+      stems.setMatrixAt(i, dummy.matrix);
+      dummy.position.y = 0.46;
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      blooms.setMatrixAt(i, dummy.matrix);
+    }
+    stems.instanceMatrix.needsUpdate = true;
+    blooms.instanceMatrix.needsUpdate = true;
+    scene.add(stems, blooms);
+  }
+
+  // Lily pads: one InstancedMesh instead of 14 separate meshes.
+  const lotusSpots = [];
+  {
+    const padGeo = new THREE.CircleGeometry(0.19, 14, 0.3, Math.PI * 2 - 0.6);
+    const padMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.82, side: THREE.DoubleSide });
+    const padCount = 18;
+    const pads = new THREE.InstancedMesh(padGeo, padMat, padCount);
+    const d = new THREE.Object3D();
+    const c = new THREE.Color();
+    for (let i = 0; i < padCount; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const r = 0.65 + Math.random() * 2.2;
+      const x = pond.x + Math.cos(a) * r;
+      const z = pond.z + Math.sin(a) * r;
+      d.position.set(x, 0.064, z);
+      d.rotation.set(-Math.PI / 2, 0, Math.random() * Math.PI * 2);
+      d.scale.setScalar(0.75 + Math.random() * 0.7);
+      d.updateMatrix();
+      pads.setMatrixAt(i, d.matrix);
+      c.setHSL(0.22 + Math.random() * 0.04, 0.32, 0.26 + Math.random() * 0.08);
+      pads.setColorAt(i, c);
+      if (i < 4) lotusSpots.push([x, z, Math.random() * Math.PI * 2]);
+    }
+    pads.instanceMatrix.needsUpdate = true;
+    pads.instanceColor.needsUpdate = true;
+    scene.add(pads);
+  }
+
+  // Lotus blooms: 8 instanced petals per flower plus an instanced centre.
+  {
+    const petals = new THREE.InstancedMesh(
+      new THREE.ConeGeometry(0.05, 0.15, 5),
+      new THREE.MeshStandardMaterial({ color: 0xf0c6d0, roughness: 0.65, emissive: 0x3a1015, emissiveIntensity: 0.15 }),
+      lotusSpots.length * 8,
     );
-    pad.rotation.x = -Math.PI / 2;
-    pad.rotation.z = Math.random() * Math.PI * 2;
-    pad.position.set(pond.x + Math.cos(a) * r, 0.062, pond.z + Math.sin(a) * r);
-    scene.add(pad);
-    if (i < 4) {
-      const flower = new THREE.Mesh(
-        new THREE.ConeGeometry(0.07, 0.1, 8),
-        new THREE.MeshStandardMaterial({ color: 0xe6a6b4, roughness: 0.7, emissive: 0x3a1015, emissiveIntensity: 0.2 }),
-      );
-      flower.position.set(pad.position.x, 0.1, pad.position.z);
-      scene.add(flower);
+    const centers = new THREE.InstancedMesh(
+      new THREE.SphereGeometry(0.035, 8, 6),
+      new THREE.MeshStandardMaterial({ color: 0xe8b44e, roughness: 0.45, emissive: 0x4a2a05, emissiveIntensity: 0.3 }),
+      lotusSpots.length,
+    );
+    const d = new THREE.Object3D();
+    let k = 0;
+    lotusSpots.forEach(([x, z, base], li) => {
+      for (let p = 0; p < 8; p++) {
+        const a = base + (p / 8) * Math.PI * 2;
+        d.position.set(x + Math.cos(a) * 0.055, 0.075, z + Math.sin(a) * 0.055);
+        d.rotation.set(Math.sin(a) * 0.55, 0, -Math.cos(a) * 0.55);
+        d.scale.setScalar(0.85 + Math.random() * 0.3);
+        d.updateMatrix();
+        petals.setMatrixAt(k++, d.matrix);
+      }
+      d.position.set(x, 0.085, z);
+      d.rotation.set(0, 0, 0);
+      d.scale.setScalar(1);
+      d.updateMatrix();
+      centers.setMatrixAt(li, d.matrix);
+    });
+    petals.instanceMatrix.needsUpdate = true;
+    centers.instanceMatrix.needsUpdate = true;
+    scene.add(petals, centers);
+  }
+
+  // Two floating paper lanterns give the pond a warm focal point at night.
+  const floatingLanterns = [];
+  {
+    const shadeMat = new THREE.MeshStandardMaterial({
+      color: 0xf3e4c2, emissive: new THREE.Color(0xffb46a), emissiveIntensity: 0.9,
+      roughness: 0.9, side: THREE.DoubleSide,
+    });
+    const glowTex = makeGlowTexture();
+    for (const [ox, oz, phase] of [[-1.5, 1.5, 0.4], [1.7, -1.1, 2.6]]) {
+      const g = new THREE.Group();
+      const base = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.06, 0.34), M.woodDark);
+      base.position.y = 0.02;
+      g.add(base);
+      const shade = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.24, 8, 1, true), shadeMat);
+      shade.position.y = 0.17;
+      g.add(shade);
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.03, 0.22), M.woodDark);
+      cap.position.y = 0.3;
+      g.add(cap);
+      const light = new THREE.PointLight(0xffb066, 0.8, 4.2, 2);
+      light.position.y = 0.2;
+      g.add(light);
+      const halo = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: glowTex, color: 0xffb46a, transparent: true, opacity: 0.28,
+        depthWrite: false, blending: THREE.AdditiveBlending,
+      }));
+      halo.scale.setScalar(1.1);
+      halo.position.y = 0.02;
+      g.add(halo);
+      g.position.set(pond.x + ox, 0.065, pond.z + oz);
+      scene.add(g);
+      floatingLanterns.push({ group: g, light, halo, phase });
     }
   }
 
-  /* ---------------- koi ---------------- */
-  const koi = [];
-  const koiGroup = new THREE.Group();
-  scene.add(koiGroup);
-  const koiColors = [0xd96a2f, 0xf0e6d2, 0xd96a2f, 0xe8b23a, 0xf0e6d2, 0xc74a25, 0x2c2c28];
-  for (let i = 0; i < 7; i++) {
-    const g = new THREE.Group();
-    const bodyMat = new THREE.MeshStandardMaterial({
-      color: koiColors[i], roughness: 0.45, metalness: 0.05,
-    });
-    const body = new THREE.Mesh(new THREE.SphereGeometry(0.1, 12, 8), bodyMat);
-    body.scale.set(1, 0.55, 2.1);
-    const tail = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.18, 4), bodyMat);
-    tail.rotation.x = Math.PI / 2;
-    tail.position.z = -0.24;
-    const fin = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.1, 3), bodyMat);
-    fin.position.set(0.06, 0.02, 0.02);
-    fin.rotation.z = -0.9;
-    // One merged fish mesh instead of three draw calls per koi.
-    const parts = [];
-    for (const part of [body, tail, fin]) {
-      part.updateMatrix();
-      const pg = part.geometry.clone();
-      pg.applyMatrix4(part.matrix);
-      parts.push(pg);
-      part.geometry.dispose();
+  // Dragonflies hover over the water during the day.
+  const pondBugs = [];
+  {
+    const tex = makeDragonflyTexture();
+    for (let i = 0; i < 3; i++) {
+      const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: tex, transparent: true, depthWrite: false, opacity: 0.9,
+      }));
+      sprite.scale.setScalar(0.42);
+      sprite.position.set(pond.x, 0.8, pond.z);
+      scene.add(sprite);
+      pondBugs.push({
+        sprite,
+        phase: Math.random() * Math.PI * 2,
+        r: 1.1 + Math.random() * 1.6,
+        speed: 0.28 + Math.random() * 0.22,
+      });
     }
-    const fishGeo = mergeGeometries(parts, false);
-    parts.forEach((pg) => pg.dispose());
-    const fish = new THREE.Mesh(fishGeo, bodyMat);
-    fish.castShadow = true;
-    g.add(fish);
-    g.position.set(pond.x, 0.035, pond.z);
-    const shadow = new THREE.Mesh(
-      new THREE.CircleGeometry(0.16, 12),
-      new THREE.MeshBasicMaterial({ color: 0x04100c, transparent: true, opacity: 0.22, depthWrite: false }),
-    );
-    shadow.rotation.x = -Math.PI / 2;
-    shadow.scale.set(1.8, 1, 1);
-    shadow.position.y = -0.015;
-    g.add(shadow);
-    koiGroup.add(g);
-    koi.push({
-      group: g,
-      angle: Math.random() * Math.PI * 2,
-      radius: 0.8 + Math.random() * 2.0,
-      speed: 0.18 + Math.random() * 0.12,
-      phase: Math.random() * 10,
-      target: null,
-    });
   }
+
+  /* ---------------- koi / fish ---------------- */
+  const fishSchool = createFishSchool({ scene, M, pond, count: 8 });
+  const koi = fishSchool.fish;
 
   /* ---------------- bamboo ---------------- */
   const leafTime = { value: 0 };
@@ -1251,30 +1404,7 @@ export function createWorld(scene, renderer, M, {
     causticTex.offset.x = (causticTex.offset.x + dt * 0.012) % 1;
     causticTex.offset.y = (causticTex.offset.y + dt * 0.007) % 1;
 
-    const feeding = performance.now() / 1000 < koiFeedUntil;
-    for (const k of koi) {
-      if (feeding) {
-        const tx = pond.x + 0.3 - k.group.position.x;
-        const tz = pond.z - 2.2 - k.group.position.z;
-        const d = Math.hypot(tx, tz);
-        if (d > 0.1) {
-          k.group.position.x += (tx / d) * dt * 0.5;
-          k.group.position.z += (tz / d) * dt * 0.5;
-          k.group.lookAt(k.group.position.x + tx, 0.09, k.group.position.z + tz);
-        }
-      } else {
-        k.angle += dt * k.speed;
-        const r = k.radius;
-        const x = pond.x + Math.cos(k.angle) * r;
-        const z = pond.z + Math.sin(k.angle) * r;
-        k.group.position.set(x, 0.08 + Math.sin(time * 2 + k.phase) * 0.01, z);
-        k.group.lookAt(
-          pond.x + Math.cos(k.angle + 0.15) * r,
-          0.08,
-          pond.z + Math.sin(k.angle + 0.15) * r,
-        );
-      }
-    }
+    fishSchool.update(dt, time, performance.now() / 1000 < koiFeedUntil);
 
     for (let i = ripples.length - 1; i >= 0; i--) {
       const r = ripples[i];
@@ -1332,6 +1462,26 @@ export function createWorld(scene, renderer, M, {
       if (!g.visible) return;
       g.position.y = Math.sin(time * 1.4 + i) * 0.008;
     });
+
+    for (const fl of floatingLanterns) {
+      fl.group.position.y = 0.065 + Math.sin(time * 1.3 + fl.phase) * 0.012;
+      fl.group.rotation.y += dt * 0.06;
+      fl.light.intensity = 0.8 * lanternScale;
+      fl.halo.material.opacity = 0.1 + 0.2 * Math.min(1, lanternScale);
+    }
+
+    const showBugs = timeName !== "night";
+    for (const b of pondBugs) {
+      b.sprite.visible = showBugs;
+      if (!showBugs) continue;
+      const a = time * b.speed + b.phase;
+      b.sprite.position.set(
+        pond.x + Math.cos(a) * b.r,
+        0.68 + Math.sin(time * 2.3 + b.phase) * 0.12,
+        pond.z + Math.sin(a) * b.r * 0.72,
+      );
+      b.sprite.material.rotation = Math.sin(time * 3 + b.phase) * 0.18;
+    }
 
     firecracker.update(dt);
   }

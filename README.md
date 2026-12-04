@@ -7,8 +7,9 @@ A walkable bamboo grove: first-person movement, panda & macaque interactions, bi
 **本轮完善 / Recent pass**
 
 - 凌云阁中庭重新设计：下层楼梯从地面进入中庭，上层楼梯改为沿左墙的单跑楼梯，直达二层回廊；中庭铺满木地板，不再是一个贯穿的楼梯井。二层补上完整木顶棚、梁架，并布置榻榻米、矮桌、壁龛和纸窗；回廊新开内廊栏杆，可以俯瞰中庭。
-- 两栋两层木屋向外移开，取消向中庭伸出的外部楼梯，改为室内楼梯 + 二层楼板开口；两栋都已实际从一层走到二层，并补上楼梯护栏碰撞、楼梯井吊灯和上层卧具/窗/纸灯。
-- 三处室内都补充了木墙裙、墙柱、地毯、坐垫、柜子、挂轴、纸灯、盆栽、书架、被褥和楼梯下储物柜；竹影秘境的室内不再是大片白墙。
+- 保留一栋两层木屋「竹隐居」（右侧较小的听风阁已移除），把室内楼梯加长为 15 级、降低每级高差，并补上楼梯护栏碰撞、楼梯井吊灯和上层卧具/窗/纸灯；上下楼都实际走通。
+- 室内补充木墙裙、墙柱、地毯、坐垫、柜子、挂轴、纸灯、盆栽、书架、被褥和楼梯下储物柜；竹隐居与凌云阁的室内不再是大片白墙。
+- 池塘重做石岸、睡莲、鸢尾和蜻蜓，加入锦鲤 GLB 模型与更自然的游动/聚拢动画；水面、倒影和岸边层次更清楚。
 - 内置熊猫、猕猴；主景竹扫描模型可按需导入；支持导入自己的 GLB，模型和进度会自动保存。
 - **彩蛋：打年兽**。切到「夜晚」，到石径中央的红鼓前按 `E` 击鼓，年兽会踏出竹林；用岁火铳（左键 / `E` / 触屏按钮）击退它；枪模已放大前推，补上手套、袖口、缠皮革和红绳，并带抬枪与后坐动画。年兽模型减到约 3.2 万面，靠近红鼓时预载。
 - 新增晨光 / 白昼 / 黄昏 / 夜晚四档光景、拍照模式（隐藏 HUD，保存 PNG）、触屏奔跑按钮和小地图实际竹林分布。
@@ -45,6 +46,7 @@ A walkable bamboo grove: first-person movement, panda & macaque interactions, bi
 | 竹子 Bamboo（可选导入） | CC0 Timber Bamboo, Phyllostachys reticulata | ffish.asia / floraZia · CC0 | `assets/models/bamboo.glb` |
 | 年兽 Nian（彩蛋） | Day#28: Nian the beast | JuanG3D · CC BY | `assets/models/nian.glb` |
 | 岁火铳 | Classic Weapons Pack | Stein Games · CC0 | `assets/models/nian_gun.glb` |
+| 锦鲤 / 金鱼 / 斗鱼 | Animated Fish Pack | Quaternius · CC0 | `assets/models/fish/*.glb` |
 
 原始链接：
 
@@ -157,7 +159,7 @@ bamboo-grove/
 ## 空间动线 / Layout
 
 - **凌云阁**：地面大台阶 → 中层居室（匾额「凌云阁」、暖帘、木地板、茶席、柜架、纸窗）→ 沿左墙的单跑楼梯 → 二层回廊。中层是可以停留的正房，不再被上层楼梯贯穿成楼梯井。
-- **竹隐居 / 听风阁**：两栋木屋向外移开，与凌云阁保持独立；各自有室内楼梯连接一层和二层，楼梯口有木框开口和护栏，二层阳台从室内进入。两层都有木墙裙、地毯、柜子、纸灯、盆栽、卧具和楼梯下储物柜。
+- **竹隐居**：两层木屋与凌云阁保持独立；室内楼梯连接一层和二层，楼梯口有木框开口和护栏，二层阳台从室内进入。两层都有木墙裙、地毯、柜子、纸灯、盆栽、卧具和楼梯下储物柜。
 - **竹林**：中央小径连接石灯、古井、石凳、锦鲤池和鞭炮架；石径中央的年兽鼓是彩蛋入口。
 
 ## 说明 / Notes
@@ -180,6 +182,7 @@ bamboo-grove/
 - **CC0 Timber Bamboo, Phyllostachys reticulata** — ffish.asia / floraZia — CC0（已减面至约 8.3 万三角面）
 - **Day#28: Nian the beast** — JuanG3D — CC BY — Sketchfab（已减面至约 3.2 万三角面）
 - **Classic Weapons Pack** — Stein Games — CC0（岁火铳使用 rifle_03 模型）
+- **Animated Fish Pack** — Quaternius — CC0（锦鲤 / 金鱼 / 斗鱼，带游动动画）
 - **ambientCG** 贴图 — CC0
 - 代码与程序化场景：本项目原创
 

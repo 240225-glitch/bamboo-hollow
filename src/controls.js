@@ -21,6 +21,8 @@ export class Player {
     this.grounded = true;
     this.bob = 0;
     this.bobAmount = 0;
+    // Smoothed eye height used only for the camera; feet stay authoritative.
+    this.eyeY = start.y + EYE;
 
     this.colliders = [];
     this.obstacles = [];
@@ -191,12 +193,14 @@ export class Player {
     this.vy = 0;
     this.yaw = yaw;
     this.pitch = -0.05;
+    this.eyeY = pos.y + EYE;
   }
 
   stand() {
     if (!this.seated) return;
     this.seated = null;
     this.position.y = this.floorAt(this.position.x, this.position.z, this.position.y + 0.5);
+    this.eyeY = this.position.y + EYE;
   }
 
   reset() {
@@ -204,6 +208,7 @@ export class Player {
     this.position.copy(this.start);
     this.velocity.set(0, 0, 0);
     this.vy = 0;
+    this.eyeY = this.position.y + EYE;
     this.yaw = 0;
     this.pitch = -0.03;
   }
@@ -369,11 +374,21 @@ export class Player {
     const bobY = Math.sin(this.bob * 2) * 0.028 * this.bobAmount;
     const bobX = Math.cos(this.bob) * 0.018 * this.bobAmount;
 
+    // Smooth only the camera's vertical follow so stair steps don't snap the view.
+    // Feet/collision stay authoritative (this.position.y is untouched here).
+    const targetEyeY = this.position.y + EYE + bobY;
+    if (Math.abs(targetEyeY - this.eyeY) > 1.35) {
+      // Teleport, spawn or long fall: don't ease across the gap.
+      this.eyeY = targetEyeY;
+    } else {
+      this.eyeY = THREE.MathUtils.damp(this.eyeY, targetEyeY, 14, dt);
+    }
+
     this.camera.rotation.order = "YXZ";
     this.camera.rotation.set(this.pitch, this.yaw, 0);
     this.camera.position.set(
       this.position.x + bobX,
-      this.position.y + EYE + bobY,
+      this.eyeY,
       this.position.z,
     );
   }
