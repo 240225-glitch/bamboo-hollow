@@ -130,10 +130,10 @@ export function createFishSchool({ scene, M: _materials, pond, count = 6 }) {
     const b = a * (0.62 + Math.random() * 0.30);
     const dir = Math.random() < 0.5 ? -1 : 1;
     const gatherAngle = i * 2.399963;
-    const gatherRadius = 0.12 + (i % 4) * 0.10;
+    const gatherRadius = 0.3 + (i % 5) * 0.16;
     const tint = TINTS[i % TINTS.length];
 
-    const length = 0.34 + Math.random() * 0.10; // 0.34-0.44 m incl. tail
+    const length = 0.42 + Math.random() * 0.12; // 0.42-0.54 m incl. tail
     const speed = 0.10 + Math.random() * 0.075;
 
     fishes.push({
@@ -164,8 +164,8 @@ export function createFishSchool({ scene, M: _materials, pond, count = 6 }) {
       baseY: surfaceY - 0.035,
       cruise: surfaceY - 0.035,
       feed: 0,
-      feedX: feedPoint.x + Math.cos(gatherAngle) * gatherRadius * 1.8,
-      feedZ: feedPoint.z + Math.sin(gatherAngle) * gatherRadius * 0.6,
+      feedX: feedPoint.x + Math.cos(gatherAngle) * gatherRadius * 1.5,
+      feedZ: feedPoint.z + Math.sin(gatherAngle) * gatherRadius * 0.9,
       scale: 1,
     });
   }
@@ -227,7 +227,8 @@ export function createFishSchool({ scene, M: _materials, pond, count = 6 }) {
 
       // Put the patterned back a touch above the waterline so the koi reads
       // from the game's high camera; the belly stays submerged.
-      fish.baseY = surfaceY + 0.030 - unitBodyTop * scale;
+      // Sit the koi low enough that only the dorsal ridge breaks the surface.
+      fish.baseY = surfaceY + 0.020 - unitBodyTop * scale;
       fish.cruise = fish.baseY;
       fish.root.position.y = fish.baseY;
 
@@ -253,7 +254,7 @@ export function createFishSchool({ scene, M: _materials, pond, count = 6 }) {
     const wantsFood = feeding ? 1 : 0;
 
     for (const fish of fishes) {
-      fish.feed += (wantsFood - fish.feed) * Math.min(1, step * 2.0);
+      fish.feed += (wantsFood - fish.feed) * Math.min(1, step * 0.9);
       const feed = fish.feed * fish.feed * (3 - 2 * fish.feed);
 
       // Slow, breathing orbit instead of a fixed rail.
@@ -268,8 +269,22 @@ export function createFishSchool({ scene, M: _materials, pond, count = 6 }) {
       const gatherX = fish.feedX + Math.sin(t * 1.05 + fish.phase) * 0.032;
       const gatherZ = fish.feedZ + Math.cos(t * 0.86 + fish.phase) * 0.020;
 
-      const x = orbitX + (gatherX - orbitX) * feed;
-      const z = orbitZ + (gatherZ - orbitZ) * feed;
+      let x = orbitX + (gatherX - orbitX) * feed;
+      let z = orbitZ + (gatherZ - orbitZ) * feed;
+      // Keep feeding fish from stacking on top of each other.
+      for (const other of fishes) {
+        if (other === fish) continue;
+        const ox = other.root.position.x;
+        const oz = other.root.position.z;
+        const ddx = x - ox;
+        const ddz = z - oz;
+        const dd = Math.hypot(ddx, ddz);
+        if (dd > 0.001 && dd < 0.36) {
+          const push = (0.36 - dd) / 0.36 * 0.16;
+          x += (ddx / dd) * push;
+          z += (ddz / dd) * push;
+        }
+      }
       const bob = Math.sin(t * 1.18 + fish.phase) * fish.bobAmp
         + Math.sin(t * 0.47 + fish.phase * 2.1) * fish.bobAmp * 0.55
         + Math.sin(t * 2.7 + fish.phase) * 0.003 * feed;
@@ -293,7 +308,7 @@ export function createFishSchool({ scene, M: _materials, pond, count = 6 }) {
       const roll = THREE.MathUtils.clamp(-fish.turnRate * 7.5, -0.30, 0.30)
         + Math.sin(t * 0.61 + fish.phase) * 0.035;
       const pitch = Math.sin(t * 0.83 + fish.pitchPhase) * 0.012
-        - feed * 0.055;
+        - feed * 0.28;
 
       fish.root.rotation.set(pitch, fish.heading, roll);
 

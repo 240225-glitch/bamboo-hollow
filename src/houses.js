@@ -1462,19 +1462,31 @@ export function buildPavilion(M, ctx) {
     group.add(floorLamp.group);
   }
 
-  // Half-open shoji leaf and a threshold at the balcony door.
-  B.box("paper", 0.92, 1.86, 0.02, -0.52, y1 + 1.0, frontZ, { tile: 0 });
-  for (const fz of [frontZ - 0.1, frontZ + 0.1]) {
-    for (const x of [-0.99, -0.52, -0.05]) {
-      B.box("woodDark", 0.045, 1.94, 0.045, x, y1 + 1.0, fz, { tile: 0 });
+  // Sliding shoji leaf on the left half of the balcony door.
+  const pavilionDoorLeaf = new THREE.Group();
+  pavilionDoorLeaf.position.set(-0.52, y1 + 1.0, frontZ);
+  const leafPaper = new THREE.Mesh(new THREE.BoxGeometry(0.92, 1.86, 0.02), M.paper);
+  pavilionDoorLeaf.add(leafPaper);
+  for (const fz of [-0.1, 0.1]) {
+    for (const x of [-0.47, 0, 0.47]) {
+      const frame = new THREE.Mesh(new THREE.BoxGeometry(0.045, 1.94, 0.045), M.woodDark);
+      frame.position.set(x, 0, fz);
+      pavilionDoorLeaf.add(frame);
     }
-    for (const y of [y1 + 0.05, y1 + 1.0, y1 + 1.95]) {
-      B.box("woodDark", 0.98, 0.045, 0.045, -0.52, y, fz, { tile: 0 });
+    for (const y of [-0.95, 0, 0.95]) {
+      const frame = new THREE.Mesh(new THREE.BoxGeometry(0.98, 0.045, 0.045), M.woodDark);
+      frame.position.set(0, y, fz);
+      pavilionDoorLeaf.add(frame);
     }
   }
+  markDynamic(pavilionDoorLeaf);
+  group.add(pavilionDoorLeaf);
+  const pavilionDoorCol = {
+    x: -0.52, y: y1 + 1.0, z: frontZ, w: 0.92, h: 1.86, d: 0.18,
+    ry: 0, solid: true, walkable: false, disabled: false,
+  };
+  B.colliders.push(pavilionDoorCol);
   B.box("woodDark", 2.2, 0.06, 0.24, 0, y1 + 0.03, frontZ + 0.08, { tile: 0.8 });
-  // The left leaf is a real panel, not a ghost you can walk through.
-  B.collider(0.92, 1.86, 0.18, -0.52, y1 + 1.0, frontZ);
 
   /* ---------------- grand stair ---------------- */
   const stepH = 0.2;
@@ -1804,7 +1816,7 @@ export function buildPavilion(M, ctx) {
   /* ---------------- interactions ---------------- */
   const local = (x, y, z) => new THREE.Vector3(x, y, z);
   const items = [];
-  const state = { lit: true, music: false };
+  const state = { lit: true, music: false, door2Open: false };
 
   items.push({
     id: "pavilion-sit",
@@ -1855,10 +1867,26 @@ export function buildPavilion(M, ctx) {
     },
   });
 
+  items.push({
+    id: "pavilion-door2",
+    ignoreCollider: pavilionDoorCol,
+    local: local(-0.52, y1 + 1.0, frontZ + 0.6),
+    radius: 2.0,
+    label: () => t(state.door2Open ? "int.doorClose" : "int.doorOpen"),
+    action: () => {
+      state.door2Open = !state.door2Open;
+      ctx.audio?.door?.();
+      return state.door2Open ? "line.door.open" : "line.door.close";
+    },
+  });
+
   function update(dt) {
     // subtle lantern breathing
     const k = 0.94 + Math.sin(performance.now() * 0.004) * 0.06;
     if (state.lit) lanternLight.intensity = 2.2 * k;
+    const slide = 1 - Math.pow(0.001, dt);
+    pavilionDoorLeaf.position.x += ((state.door2Open ? -1.55 : -0.52) - pavilionDoorLeaf.position.x) * slide;
+    pavilionDoorCol.disabled = state.door2Open;
   }
 
   return {

@@ -644,21 +644,31 @@ export function createWorld(scene, renderer, M, {
     scene.add(rim);
   }
 
-  // Darker bottom gives the shallow pond some depth.
+  // A real basin, not a flat disc: the koi need depth so their bodies can
+  // sit below the waterline instead of being cut off by the pond floor.
+  const basin = new THREE.Mesh(
+    new THREE.CylinderGeometry(pond.r + 0.02, pond.r * 0.45, 0.37, 48, 1, true),
+    new THREE.MeshStandardMaterial({ color: 0x1b2a23, roughness: 1, side: THREE.DoubleSide }),
+  );
+  basin.position.set(pond.x, -0.135, pond.z);
+  scene.add(basin);
   const pondBottom = new THREE.Mesh(
-    new THREE.CircleGeometry(pond.r - 0.05, 48),
-    new THREE.MeshStandardMaterial({ color: 0x18261f, roughness: 1 }),
+    new THREE.CircleGeometry(pond.r * 0.45, 32),
+    new THREE.MeshStandardMaterial({ color: 0x142019, roughness: 1 }),
   );
   pondBottom.rotation.x = -Math.PI / 2;
-  pondBottom.position.set(pond.x, 0.02, pond.z);
+  pondBottom.position.set(pond.x, -0.315, pond.z);
   scene.add(pondBottom);
 
   const waterMat = M.water.clone();
-  waterMat.color.set(0x17413a);
-  waterMat.opacity = 0.88;
-  waterMat.roughness = 0.07;
+  waterMat.color.set(0x3a7a70);
+  waterMat.opacity = 0.14;
+  waterMat.transparent = true;
+  waterMat.depthWrite = false;
+  waterMat.roughness = 0.09;
   waterMat.metalness = 0;
-  waterMat.envMapIntensity = 1.15;
+  waterMat.envMapIntensity = 1.1;
+  if (waterMat.normalScale) waterMat.normalScale.set(0.22, 0.22);
   const water = new THREE.Mesh(new THREE.CircleGeometry(pond.r, 64), waterMat);
   water.rotation.x = -Math.PI / 2;
   water.position.set(pond.x, 0.055, pond.z);
@@ -667,14 +677,14 @@ export function createWorld(scene, renderer, M, {
   const causticTex = makeCausticTexture();
   causticTex.repeat.set(2.2, 2.2);
   const caustic = new THREE.Mesh(
-    new THREE.PlaneGeometry(pond.r * 2, pond.r * 2),
+    new THREE.PlaneGeometry(pond.r * 1.7, pond.r * 1.7),
     new THREE.MeshBasicMaterial({
-      map: causticTex, transparent: true, opacity: 0.16,
+      map: causticTex, transparent: true, opacity: 0.22,
       blending: THREE.AdditiveBlending, depthWrite: false,
     }),
   );
   caustic.rotation.x = -Math.PI / 2;
-  caustic.position.set(pond.x, 0.062, pond.z);
+  caustic.position.set(pond.x, -0.305, pond.z);
   scene.add(caustic);
 
   // Reeds around the bank. Keep them low and thin, and leave the south bank
@@ -848,7 +858,7 @@ export function createWorld(scene, renderer, M, {
       const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
         map: tex, transparent: true, depthWrite: false, opacity: 0.9,
       }));
-      sprite.scale.setScalar(0.42);
+      sprite.scale.setScalar(0.14);
       sprite.position.set(pond.x, 0.8, pond.z);
       scene.add(sprite);
       pondBugs.push({
@@ -861,7 +871,7 @@ export function createWorld(scene, renderer, M, {
   }
 
   /* ---------------- koi / fish ---------------- */
-  const fishSchool = createFishSchool({ scene, M, pond, count: 6 });
+  const fishSchool = createFishSchool({ scene, M, pond, count: 8 });
   const koi = fishSchool.fish;
 
   /* ---------------- bamboo ---------------- */
@@ -1116,7 +1126,7 @@ export function createWorld(scene, renderer, M, {
   obstacles.push({ x: 8.4, z: 1.8, r: 0.7 });
 
   const well = makeWell(M);
-  well.group.position.set(7.4, 0, 3.2);
+  well.group.position.set(5.2, 0, 1.6);
   scene.add(well.group);
   obstacles.push({ x: 7.4, z: 3.2, r: 1.15 });
 
@@ -1246,13 +1256,17 @@ export function createWorld(scene, renderer, M, {
   });
 
   addItem({
-    position: new THREE.Vector3(7.2, 0.3, 4.6),
-    anchor: new THREE.Vector3(7.2, 0.8, 4.6),
-    radius: 2.8,
+    position: new THREE.Vector3(7.4, 0.3, 10.4),
+    anchor: new THREE.Vector3(7.4, 0.8, 10.4),
+    radius: 2.6,
     label: () => t("int.feedKoi"),
     action: () => {
-      koiFeedUntil = performance.now() / 1000 + 7;
-      for (let i = 0; i < 4; i++) spawnRipple(pond.x + (Math.random() - 0.5) * 2.5, pond.z + (Math.random() - 0.5) * 2.5);
+      koiFeedUntil = performance.now() / 1000 + 10;
+      const fx = pond.x;
+      const fz = pond.z + pond.r * 0.72;
+      for (let i = 0; i < 6; i++) {
+        spawnRipple(fx + (Math.random() - 0.5) * 1.4, fz + (Math.random() - 0.5) * 0.9);
+      }
       onEntry?.("koi");
       return "line.koi";
     },
@@ -1357,7 +1371,7 @@ export function createWorld(scene, renderer, M, {
     slips: slipData,
     landmarks: [
       { x: 3.4, z: -6.0, type: "lantern", label: { zh: "石灯 · 谜题", en: "Stone Lantern · Riddle" } },
-      { x: 7.4, z: 3.2, type: "well", label: { zh: "古井", en: "Old Well" } },
+      { x: 5.2, z: 1.6, type: "well", label: { zh: "古井", en: "Old Well" } },
       { x: 1.9, z: 10.8, type: "sign", label: { zh: "竹径", en: "Bamboo Path" } },
       { x: 3.8, z: 9.6, type: "firecracker", label: { zh: "鞭炮", en: "Firecrackers" } },
     ],
