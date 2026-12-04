@@ -391,6 +391,15 @@ export function createWorld(scene, renderer, M, {
     return false;
   }
 
+  // Stricter test for lighting/ambience: balconies and the open gallery are
+  // outdoors even though they sit inside the generous vegetation footprint.
+  function insideRoom(x, z) {
+    if (Math.abs(x + 13) < 3.15 && Math.abs(z + 2.5) < 3.55) return true;
+    if (Math.abs(x) < 4.15 && z < -10.85 && z > -17.1) return true;
+    if (Math.abs(x) < 2.9 && z > -9.6 && z < -7.0) return true;
+    return false;
+  }
+
   /* ---------------- lights ---------------- */
   const hemi = new THREE.HemisphereLight(0xc8ddd2, 0x3c4527, 0.85);
   scene.add(hemi);
@@ -414,6 +423,9 @@ export function createWorld(scene, renderer, M, {
   let lanternScale = 1;
   let timeName = "dusk";
   let fireflyTarget = 0;
+  let baseEnv = 1;
+  let baseHemi = 1;
+  let baseFill = 0.38;
 
   /* ---------------- time of day ---------------- */
   function applyTime(name) {
@@ -436,6 +448,9 @@ export function createWorld(scene, renderer, M, {
       scene.fog.density = preset.fogDensity;
     }
     scene.environmentIntensity = preset.env;
+    baseEnv = preset.env;
+    baseHemi = preset.hemiIntensity;
+    baseFill = preset.fillIntensity;
     if (M.ground) M.ground.envMapIntensity = preset.env * 0.35;
     lanternScale = preset.lantern;
     fireflyTarget = preset.fireflies || 0;
@@ -1438,6 +1453,18 @@ export function createWorld(scene, renderer, M, {
     skyPos.set(player.position.x, player.position.y + 1.64, player.position.z);
     sky.update(time, skyPos);
 
+    // Exterior IBL is deliberately bright, but indoors it reflects a clear
+    // sky through the whole room and washes pale plaster and wood to white.
+    // Rebalance toward warm hemisphere/fill light while the player is inside.
+    const inside = insideRoom(player.position.x, player.position.z);
+    const targetEnv = inside ? Math.max(0.2, baseEnv * 0.3) : baseEnv;
+    const targetHemi = inside ? baseHemi * 1.5 + 0.35 : baseHemi;
+    const targetFill = inside ? baseFill * 1.3 + 0.15 : baseFill;
+    const lightK = Math.min(1, dt * 3.5);
+    scene.environmentIntensity += (targetEnv - scene.environmentIntensity) * lightK;
+    hemi.intensity += (targetHemi - hemi.intensity) * lightK;
+    fill.intensity += (targetFill - fill.intensity) * lightK;
+
     M.waterNormal.offset.x = (M.waterNormal.offset.x + dt * 0.008) % 1;
     M.waterNormal.offset.y = (M.waterNormal.offset.y + dt * 0.005) % 1;
     causticTex.offset.x = (causticTex.offset.x + dt * 0.012) % 1;
@@ -1462,7 +1489,7 @@ export function createWorld(scene, renderer, M, {
     if (particles) {
       // Interior rooms should not look like a starfield. Dust motes are an
       // outdoor volume effect; hide the whole system once the player is inside.
-      particles.visible = !insideBuilding(player.position.x, player.position.z);
+      particles.visible = !insideRoom(player.position.x, player.position.z);
       const arr = particles.geometry.attributes.position.array;
       for (let i = 0; i < pPhase.length; i++) {
         const ph = pPhase[i];
@@ -1475,7 +1502,7 @@ export function createWorld(scene, renderer, M, {
 
     fireflyOpacity += (fireflyTarget - fireflyOpacity) * Math.min(1, dt * 1.6);
     // Fireflies are an outdoor layer; do not let them bleed into rooms.
-    fireflies.visible = fireflyOpacity > 0.01 && !insideBuilding(player.position.x, player.position.z);
+    fireflies.visible = fireflyOpacity > 0.01 && !insideRoom(player.position.x, player.position.z);
     if (fireflies.visible) {
       const arr = fireflyGeo.attributes.position.array;
       for (let i = 0; i < fireflyCount; i++) {

@@ -288,6 +288,10 @@ export function createMaterials() {
   M.plasterInterior.color.set(0xb9ad96);
   M.plasterInterior.roughness = 1;
 
+  // The roof scan's colour map is nearly black; lift the multiply so the tile
+  // courses read as grey ceramic in daylight instead of a silhouette.
+  M.roof.color.setRGB(2.0, 2.0, 2.0);
+
   // The lawn stays matte: the ground's roughness map produces a white
   // grazing-angle sheen at night, which reads as snow instead of grass.
   M.ground.roughnessMap = null;
