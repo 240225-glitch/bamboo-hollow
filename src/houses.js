@@ -854,7 +854,7 @@ export function buildHouse(opts) {
   }
   // Continue the tatami toward the entrance; leave a timber genkan strip at
   // the door so the room reads as a lived-in washitsu.
-  for (let ix = 0; ix < 4; ix++) {
+  for (let ix = 0; ix < 3; ix++) {
     for (const z of [0.22, 1.14, 2.06]) {
       const x = -w / 2 + 0.9 + ix * (matL + 0.02);
       B.box("tatami", matL, 0.04, matW, x, y0 + 0.02, z, { tile: 0.9 });
@@ -1045,7 +1045,7 @@ export function buildHouse(opts) {
   group.add(lanternDiffuser);
 
   // second floor room
-  for (let ix = 0; ix < 3; ix++) {
+  for (let ix = 0; ix < 2; ix++) {
     for (const z of [-1.82, -0.9, 0.02, 0.94, 1.86]) {
       const x = -w / 2 + 1.8 + ix * (matL + 0.02);
       B.box("tatami", matL, 0.04, matW, x, wallTop + 0.02, z, { tile: 0.9 });
