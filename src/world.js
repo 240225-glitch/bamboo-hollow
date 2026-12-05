@@ -8,8 +8,8 @@ import { t } from "./i18n.js";
 
 export const QUALITY = {
   low:    { dpr: 1.0, renderScale: 0.8, clumps: 160, particles: 70,  shadow: 768,  span: 20, reflection: 0 },
-  medium: { dpr: 1.0, renderScale: 0.9, clumps: 280, particles: 150, shadow: 768, span: 26, reflection: 0.4 },
-  high:   { dpr: 1.0, renderScale: 1.0, clumps: 320, particles: 220, shadow: 2048, span: 32, reflection: 0.55 },
+  medium: { dpr: 1.0, renderScale: 0.9, clumps: 280, particles: 150, shadow: 768, span: 26, reflection: 0.42 },
+  high:   { dpr: 1.0, renderScale: 1.0, clumps: 320, particles: 220, shadow: 2048, span: 32, reflection: 0.62 },
 };
 
 /*
@@ -277,27 +277,6 @@ function makeDragonflyTexture() {  return toTex(makeCanvas(64, (ctx, s) => {
     ctx.arc(cx + 2, cy - 26, 1.2, 0, Math.PI * 2);
     ctx.arc(cx + 6, cy - 26, 1.2, 0, Math.PI * 2);
     ctx.fill();
-  }));
-}
-
-/* A soft set of concentric rings for pond ripples: the hard-edged
- * RingGeometry version read as a wire hoop rather than disturbed water. */
-function makeRippleTexture() {
-  return toTex(makeCanvas(128, (ctx, s) => {
-    ctx.clearRect(0, 0, s, s);
-    const cx = s / 2, cy = s / 2;
-    const rings = [
-      [0.42, 7, "rgba(226,244,234,.10)"],
-      [0.33, 2.4, "rgba(232,248,238,.55)"],
-      [0.22, 1.4, "rgba(226,244,234,.22)"],
-    ];
-    for (const [r, width, color] of rings) {
-      ctx.strokeStyle = color;
-      ctx.lineWidth = width;
-      ctx.beginPath();
-      ctx.arc(cx, cy, s * r, 0, Math.PI * 2);
-      ctx.stroke();
-    }
   }));
 }
 
@@ -735,14 +714,14 @@ export function createWorld(scene, renderer, M, {
   const water = new THREE.Mesh(new THREE.CircleGeometry(pond.r, 64), waterMat);
   water.rotation.x = -Math.PI / 2;
   water.position.set(pond.x, 0.055, pond.z);
-  water.layers.set(1); // main camera sees it; reflection camera must not recurse
+  water.layers.set(1);
   scene.add(water);
 
   /* ---------------- planar water reflection ---------------- */
   // A half-resolution mirror pass. Underwater objects (fish, basin, bottom,
   // caustics, ground) live on layer 1 and are excluded from the mirrored
-  // camera; the transparent overlay above the water samples the result with
-  // Fresnel weighting so the fish remain visible at steep view angles.
+  // camera. The water shader samples this target with a Fresnel weight and a
+  // ripple-normal distortion, so the fish stay visible through the surface.
   const reflectionRT = new THREE.WebGLRenderTarget(1, 1, {
     minFilter: THREE.LinearFilter,
     magFilter: THREE.LinearFilter,
@@ -753,18 +732,136 @@ export function createWorld(scene, renderer, M, {
   reflectionRT.texture.colorSpace = THREE.SRGBColorSpace;
   const reflectionCam = new THREE.PerspectiveCamera(viewCamera?.fov ?? 62, 1, viewCamera?.near ?? 0.08, viewCamera?.far ?? 180);
   reflectionCam.layers.set(0);
+
+  /* ---------------- GPU ripple height field ---------------- */
+  // Adapted from the MIT-licensed three.js `webgl_gpgpu_water` example:
+  // https://github.com/mrdoob/three.js/blob/dev/examples/webgl_gpgpu_water.html
+  // A half-float height/velocity field is ping-ponged through a damped wave
+  // equation, then its gradient perturbs the water normal. Ripples therefore
+  // expand, cross and fade as real surface waves instead of animated rings.
+  // The reflection/Fresnel/distortion model follows three.js `Water` and
+  // `Reflector` (MIT): examples/jsm/objects/Water.js and Reflector.js.
+  const RIPPLE_SIZE = 256;
+  function makeRippleTarget() {
+    const rt = new THREE.WebGLRenderTarget(RIPPLE_SIZE, RIPPLE_SIZE, {
+      type: THREE.HalfFloatType,
+      format: THREE.RGBAFormat,
+      minFilter: THREE.LinearFilter,
+      magFilter: THREE.LinearFilter,
+      depthBuffer: false,
+      stencilBuffer: false,
+      generateMipmaps: false,
+    });
+    rt.texture.colorSpace = THREE.NoColorSpace;
+    return rt;
+  }
+  const rippleRT = [makeRippleTarget(), makeRippleTarget()];
+  const rippleScene = new THREE.Scene();
+  const rippleCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  const rippleUniforms = {
+    tPrev: { value: rippleRT[0].texture },
+    uTexel: { value: new THREE.Vector2(1 / RIPPLE_SIZE, 1 / RIPPLE_SIZE) },
+    uDrip: { value: new THREE.Vector2(0.5, 0.5) },
+    uDripStrength: { value: 0 },
+  };
+  const rippleSimMat = new THREE.ShaderMaterial({
+    uniforms: rippleUniforms,
+    depthTest: false,
+    depthWrite: false,
+    vertexShader: /* glsl */`
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        gl_Position = vec4(position.xy, 0.0, 1.0);
+      }
+    `,
+    fragmentShader: /* glsl */`
+      uniform sampler2D tPrev;
+      uniform vec2 uTexel, uDrip;
+      uniform float uDripStrength;
+      varying vec2 vUv;
+      void main() {
+        vec4 info = texture2D(tPrev, vUv);
+        float h = info.r;
+        float v = info.g;
+        float hL = texture2D(tPrev, vUv - vec2(uTexel.x, 0.0)).r;
+        float hR = texture2D(tPrev, vUv + vec2(uTexel.x, 0.0)).r;
+        float hD = texture2D(tPrev, vUv - vec2(0.0, uTexel.y)).r;
+        float hU = texture2D(tPrev, vUv + vec2(0.0, uTexel.y)).r;
+        float lap = (hL + hR + hD + hU) * 0.25 - h;
+        v += lap * 1.35;
+        v *= 0.985;
+        float nh = h + v;
+        // The bank absorbs the wave instead of reflecting it off the square
+        // simulation border, which would print a visible box in the pond.
+        vec2 edge = smoothstep(vec2(0.0), vec2(0.055), vUv) *
+          smoothstep(vec2(0.0), vec2(0.055), 1.0 - vUv);
+        nh *= mix(0.965, 1.0, edge.x * edge.y);
+        if (uDripStrength > 0.0) {
+          vec2 d = vUv - uDrip;
+          nh -= uDripStrength * exp(-dot(d, d) * 12000.0);
+        }
+        gl_FragColor = vec4(clamp(nh, -1.2, 1.2), clamp(v, -1.2, 1.2), 0.0, 1.0);
+      }
+    `,
+  });
+  const rippleQuad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), rippleSimMat);
+  rippleQuad.frustumCulled = false;
+  rippleScene.add(rippleQuad);
+  let rippleRead = 0;
+  const rippleQueue = [];
+  const RIPPLE_WORLD = pond.r * 2.0;
+  function queueRipple(x, z, strength = 1.25) {
+    const u = (x - (pond.x - pond.r)) / RIPPLE_WORLD;
+    const v = (z - (pond.z - pond.r)) / RIPPLE_WORLD;
+    if (u < 0.02 || u > 0.98 || v < 0.02 || v > 0.98) return;
+    rippleQueue.push({ u, v, strength });
+    if (rippleQueue.length > 16) rippleQueue.shift();
+  }
+  function spawnRipple(x, z) {
+    queueRipple(x, z, 1.25 + Math.random() * 0.35);
+  }
+  function stepRipples() {
+    const drip = rippleQueue.shift();
+    rippleUniforms.tPrev.value = rippleRT[rippleRead].texture;
+    if (drip) {
+      rippleUniforms.uDrip.value.set(drip.u, drip.v);
+      rippleUniforms.uDripStrength.value = drip.strength;
+    } else {
+      rippleUniforms.uDripStrength.value = 0;
+    }
+    const next = 1 - rippleRead;
+    const oldTarget = renderer.getRenderTarget();
+    renderer.setRenderTarget(rippleRT[next]);
+    renderer.render(rippleScene, rippleCamera);
+    renderer.setRenderTarget(oldTarget);
+    rippleRead = next;
+    waterUniforms.tRipple.value = rippleRT[rippleRead].texture;
+  }
+
+  /* ---------------- water surface overlay ---------------- */
+  // The reflection layer sits just above the physical water. It samples the
+  // planar mirror with a Fresnel weight, perturbs the lookup with the ripple
+  // height-field gradient and adds sun glints and thin wave crests.
+  const waterUniforms = {
+    tReflection: { value: reflectionRT.texture },
+    tRipple: { value: rippleRT[0].texture },
+    tNormal: { value: M.waterNormal },
+    uResolution: { value: new THREE.Vector2(1, 1) },
+    uCamera: { value: new THREE.Vector3() },
+    uCenter: { value: new THREE.Vector2(pond.x, pond.z) },
+    uTime: { value: 0 },
+    uRadius: { value: pond.r },
+    uStrength: { value: 0.82 },
+    uSunDir: { value: new THREE.Vector3(0.4, 0.8, 0.2) },
+    uSunTint: { value: new THREE.Color(0xfff2dc) },
+    uSunPower: { value: 0.7 },
+    uRippleScale: { value: 30.0 },
+  };
   const reflectionMat = new THREE.ShaderMaterial({
-    uniforms: {
-      tReflection: { value: reflectionRT.texture },
-      uResolution: { value: new THREE.Vector2(1, 1) },
-      uCamera: { value: new THREE.Vector3() },
-      uTime: { value: 0 },
-      uStrength: { value: 0.78 },
-      uFlip: { value: 0 },
-    },
+    uniforms: waterUniforms,
     transparent: true,
     depthWrite: false,
-    depthTest: true,
     side: THREE.DoubleSide,
     vertexShader: /* glsl */`
       varying vec3 vWorld;
@@ -775,26 +872,43 @@ export function createWorld(scene, renderer, M, {
       }
     `,
     fragmentShader: /* glsl */`
-      uniform sampler2D tReflection;
-      uniform vec2 uResolution;
-      uniform vec3 uCamera;
-      uniform float uTime, uStrength, uFlip;
+      uniform sampler2D tReflection, tRipple, tNormal;
+      uniform vec2 uResolution, uCenter;
+      uniform vec3 uCamera, uSunDir, uSunTint;
+      uniform float uTime, uRadius, uStrength, uSunPower, uRippleScale;
       varying vec3 vWorld;
       void main() {
-        vec2 uv = gl_FragCoord.xy / uResolution;
-        if (uFlip > 0.5) uv.y = 1.0 - uv.y;
-        float ripple = sin(vWorld.x * 7.3 + uTime * 1.15) * cos(vWorld.z * 6.1 - uTime * 0.85);
-        uv += vec2(ripple, -ripple) * 0.0034;
-        vec3 refl = texture2D(tReflection, clamp(uv, 0.002, 0.998)).rgb;
+        vec2 ruv = (vWorld.xz - uCenter) / (2.0 * uRadius) + 0.5;
+        float texel = 1.0 / 256.0;
+        float hL = texture2D(tRipple, ruv - vec2(texel, 0.0)).r;
+        float hR = texture2D(tRipple, ruv + vec2(texel, 0.0)).r;
+        float hD = texture2D(tRipple, ruv - vec2(0.0, texel)).r;
+        float hU = texture2D(tRipple, ruv + vec2(0.0, texel)).r;
+        float h = texture2D(tRipple, ruv).r;
+        float lap = (hL + hR + hD + hU) - 4.0 * h;
+        vec2 slope = vec2(hR - hL, hU - hD) * uRippleScale;
+        vec2 micro = texture2D(tNormal, ruv * 3.2 + vec2(uTime * 0.017, -uTime * 0.011)).rg * 2.0 - 1.0;
+        vec3 N = normalize(vec3(-slope.x + micro.x * 0.16, 1.0, -slope.y + micro.y * 0.16));
         vec3 V = normalize(uCamera - vWorld);
-        float fres = pow(1.0 - clamp(V.y, 0.0, 1.0), 2.6);
-        float alpha = mix(0.06, 0.46, fres) * uStrength;
-        refl = mix(refl, vec3(0.10, 0.19, 0.17), 0.22);
-        gl_FragColor = vec4(refl, alpha);
+        float fres = pow(1.0 - clamp(V.y, 0.0, 1.0), 2.4);
+        vec2 uv = gl_FragCoord.xy / uResolution;
+        uv += N.xz * (0.0075 + fres * 0.0140);
+        vec3 refl = texture2D(tReflection, clamp(uv, 0.002, 0.998)).rgb;
+        vec3 H = normalize(V + normalize(uSunDir));
+        float spec = pow(max(dot(N, H), 0.0), 36.0) * 1.3;
+        float ring = smoothstep(0.004, 0.055, abs(h));
+        float foam = smoothstep(0.015, 0.120, abs(lap));
+        float waveEdge = smoothstep(0.025, 0.110, length(vec2(hR - hL, hU - hD)));
+        vec3 col = mix(refl, vec3(0.085, 0.165, 0.145), 0.20);
+        col += uSunTint * spec * uSunPower;
+        col += vec3(0.44, 0.58, 0.51) * (ring * 0.035 + foam * 0.025 + waveEdge * 0.09);
+        float alpha = mix(0.30, 0.72, fres) * uStrength;
+        alpha += ring * 0.012 + foam * 0.010 + waveEdge * 0.030;
+        gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.72));
       }
     `,
   });
-  const reflectionMesh = new THREE.Mesh(new THREE.CircleGeometry(pond.r, 64), reflectionMat);
+  const reflectionMesh = new THREE.Mesh(new THREE.CircleGeometry(pond.r, 96), reflectionMat);
   reflectionMesh.rotation.x = -Math.PI / 2;
   reflectionMesh.position.set(pond.x, 0.058, pond.z);
   reflectionMesh.renderOrder = 10;
@@ -834,9 +948,9 @@ export function createWorld(scene, renderer, M, {
     renderer.clear();
     renderer.render(scene, reflectionCam);
     renderer.setRenderTarget(oldTarget);
-    reflectionMat.uniforms.uResolution.value.copy(reflectionSize);
-    reflectionMat.uniforms.uCamera.value.copy(p);
-    reflectionMat.uniforms.uTime.value = time;
+    waterUniforms.uResolution.value.copy(reflectionSize);
+    waterUniforms.uCamera.value.copy(p);
+    waterUniforms.uTime.value = time;
   }
 
   const causticTex = makeCausticTexture();
@@ -844,7 +958,7 @@ export function createWorld(scene, renderer, M, {
   const caustic = new THREE.Mesh(
     new THREE.PlaneGeometry(pond.r * 1.7, pond.r * 1.7),
     new THREE.MeshBasicMaterial({
-      map: causticTex, transparent: true, opacity: 0.22,
+      map: causticTex, transparent: true, opacity: 0.08,
       blending: THREE.AdditiveBlending, depthWrite: false,
     }),
   );
@@ -1004,11 +1118,11 @@ export function createWorld(scene, renderer, M, {
       light.position.y = 0.2;
       g.add(light);
       const halo = new THREE.Sprite(new THREE.SpriteMaterial({
-        map: glowTex, color: 0xffb46a, transparent: true, opacity: 0.28,
+        map: glowTex, color: 0xffb46a, transparent: true, opacity: 0.16,
         depthWrite: false, blending: THREE.AdditiveBlending,
       }));
-      halo.scale.setScalar(1.1);
-      halo.position.y = 0.02;
+      halo.scale.setScalar(0.8);
+      halo.position.y = 0.16;
       g.add(halo);
       g.position.set(pond.x + ox, 0.065, pond.z + oz);
       scene.add(g);
@@ -1388,26 +1502,6 @@ export function createWorld(scene, renderer, M, {
     sun.shadow.camera.updateProjectionMatrix();
   }
 
-  /* ---------------- ripples ---------------- */
-  const ripples = [];
-  const rippleTexture = makeRippleTexture();
-  function spawnRipple(x, z) {
-    const mat = new THREE.MeshBasicMaterial({
-      map: rippleTexture,
-      color: timeName === "night" ? 0x92aec2 : timeName === "dusk" ? 0xd8c2a6 : 0xdfeee5,
-      transparent: true,
-      opacity: 0.55,
-      side: THREE.DoubleSide,
-      depthWrite: false,
-    });
-    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat);
-    mesh.rotation.x = -Math.PI / 2;
-    mesh.position.set(x, 0.071, z);
-    mesh.scale.setScalar(0.58 + Math.random() * 0.2);
-    scene.add(mesh);
-    ripples.push({ mesh, life: 0, spin: Math.random() * Math.PI * 2 });
-  }
-
   let koiFeedUntil = 0;
   let ambientRippleTimer = 1.2;
   let wellT = 0;
@@ -1615,6 +1709,11 @@ export function createWorld(scene, renderer, M, {
 
     M.waterNormal.offset.x = (M.waterNormal.offset.x + dt * 0.008) % 1;
     M.waterNormal.offset.y = (M.waterNormal.offset.y + dt * 0.005) % 1;
+    waterUniforms.uTime.value = time;
+    waterUniforms.uSunDir.value.copy(sun.position).normalize();
+    waterUniforms.uSunTint.value.copy(sun.color);
+    waterUniforms.uSunPower.value = Math.min(1.4, sun.intensity * 0.32);
+    stepRipples();
     causticTex.offset.x = (causticTex.offset.x + dt * 0.012) % 1;
     causticTex.offset.y = (causticTex.offset.y + dt * 0.007) % 1;
 
@@ -1633,21 +1732,6 @@ export function createWorld(scene, renderer, M, {
       const rr2 = rr + (Math.random() - 0.5) * 0.4;
       spawnRipple(pond.x + Math.cos(ra2) * rr2, pond.z + Math.sin(ra2) * rr2);
       ambientRippleTimer = 0.9 + Math.random() * 2.0;
-    }
-
-    for (let i = ripples.length - 1; i >= 0; i--) {
-      const r = ripples[i];
-      r.life += dt;
-      const k = r.life / 2.2;
-      r.mesh.scale.setScalar(0.58 + k * 3.1);
-      r.mesh.rotation.z = r.spin + k * 0.35;
-      r.mesh.material.opacity = Math.max(0, 0.55 * (1 - k) * (1 - k));
-      if (k >= 1) {
-        scene.remove(r.mesh);
-        r.mesh.geometry.dispose();
-        r.mesh.material.dispose();
-        ripples.splice(i, 1);
-      }
     }
 
     if (particles) {
@@ -1737,6 +1821,7 @@ export function createWorld(scene, renderer, M, {
     obstacles,
     pond,
     water,
+    reflectionMesh,
     lanterns,
     koi,
     ground,
