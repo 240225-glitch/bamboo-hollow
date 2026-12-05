@@ -182,7 +182,7 @@ function makeFernTexture() {
       ctx.rotate(angle);
       const len = 120 + Math.random() * 90;
       const w = 14;
-      for (let i = 0; i < 14; i++) {
+      for (let i = 0; i < 5; i++) {
         const y = -8 - (i / 14) * len;
         const lw = (1 - i / 14) * w + 2;
         const g = ctx.createLinearGradient(0, y, 0, y - 16);
@@ -233,7 +233,7 @@ function makeCausticTexture() {
     ctx.clearRect(0, 0, s, s);
     ctx.strokeStyle = "rgba(220,245,230,.4)";
     ctx.lineCap = "round";
-    for (let i = 0; i < 34; i++) {
+    for (let i = 0; i < 46; i++) {
       ctx.lineWidth = 1 + Math.random() * 2.4;
       const x = Math.random() * s;
       const y = Math.random() * s;
@@ -381,10 +381,38 @@ export function createWorld(scene, renderer, M, {
   const pond = { x: 8.6, z: 6.8, r: 3.2 };
   const sky = createSky(scene);
 
+  // The pond is not a perfect circle: a low-frequency radius wobble keeps the
+  // shoreline organic, and the bank profile below carries the ground down
+  // into the water instead of ending in a flat green ring.
+  function pondEdge(a) {
+    return pond.r * (0.985 +
+      0.026 * Math.sin(a * 3 + 0.4) +
+      0.017 * Math.sin(a * 5 + 2.0) +
+      0.010 * Math.sin(a * 9 + 4.2));
+  }
+  const bankProfile = [
+    [-0.35, -0.33], [0.00, -0.06], [0.18, 0.058],
+    [0.42, 0.088], [0.80, 0.048], [1.18, -0.012],
+  ];
+  function bankYAt(off) {
+    for (let i = 1; i < bankProfile.length; i++) {
+      const [o1, y1] = bankProfile[i];
+      if (off <= o1) {
+        const [o0, y0] = bankProfile[i - 1];
+        const t = (off - o0) / (o1 - o0);
+        return y0 + (y1 - y0) * t;
+      }
+    }
+    return bankProfile[bankProfile.length - 1][1];
+  }
+  function pondRadiusAt(x, z) {
+    return pondEdge(Math.atan2(z - pond.z, x - pond.x));
+  }
+
   // Keep instanced ground cover and rocks out of the buildings and their
   // porches; otherwise a rock can end up inside a room.
   function insidePond(x, z, pad = 0.7) {
-    return Math.hypot(x - pond.x, z - pond.z) < pond.r + pad;
+    return Math.hypot(x - pond.x, z - pond.z) < pondRadiusAt(x, z) + 0.95 + pad;
   }
 
   function insideBuilding(x, z) {
@@ -470,7 +498,16 @@ export function createWorld(scene, renderer, M, {
   const groundShape = new THREE.Shape();
   groundShape.absarc(0, 0, 140, 0, Math.PI * 2, false);
   const pondHole = new THREE.Path();
-  pondHole.absarc(pond.x, -pond.z, pond.r - 0.045, 0, Math.PI * 2, true);
+  const holeSegments = 160;
+  for (let i = 0; i <= holeSegments; i++) {
+    const a = (i / holeSegments) * Math.PI * 2;
+    const r = pondEdge(a) + 1.08;
+    const px = pond.x + Math.cos(a) * r;
+    const py = -(pond.z + Math.sin(a) * r);
+    if (i === 0) pondHole.moveTo(px, py);
+    else pondHole.lineTo(px, py);
+  }
+  pondHole.closePath();
   groundShape.holes.push(pondHole);
   const groundGeo = new THREE.ShapeGeometry(groundShape, 96);
   {
@@ -645,81 +682,237 @@ export function createWorld(scene, renderer, M, {
   scene.add(rocks);
 
   /* ---------------- pond ---------------- */
-  obstacles.push({ x: pond.x, z: pond.z, r: pond.r + 0.5 });
+  obstacles.push({ x: pond.x, z: pond.z, r: pond.r + 1.15 });
 
-  // A ring, not a disc: the old disc sealed the basin at y=0.012 and made
-  // the "deep" pond read as a flat opaque green plate.
-  const shore = new THREE.Mesh(
-    new THREE.RingGeometry(pond.r - 0.02, pond.r + 0.72, 64),
-    new THREE.MeshStandardMaterial({ color: 0x4d5a3a, roughness: 1 }),
-  );
-  shore.rotation.x = -Math.PI / 2;
-  shore.position.set(pond.x, 0.012, pond.z);
-  shore.receiveShadow = true;
-  shore.layers.set(1);
-  scene.add(shore);
+  const POND_SEG = 160;
+  function makePondFanGeometry(off, y = 0) {
+    const pos = [pond.x, y, pond.z];
+    const uv = [0.5, 0.5];
+    const idx = [];
+    for (let i = 0; i < POND_SEG; i++) {
+      const a = (i / POND_SEG) * Math.PI * 2;
+      const r = pondEdge(a) + off;
+      pos.push(pond.x + Math.cos(a) * r, y, pond.z + Math.sin(a) * r);
+      uv.push(Math.cos(a) * 0.5 + 0.5, Math.sin(a) * 0.5 + 0.5);
+    }
+    for (let i = 0; i < POND_SEG; i++) {
+      idx.push(0, 1 + ((i + 1) % POND_SEG), 1 + i);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    geo.setIndex(idx);
+    geo.computeVertexNormals();
+    return geo;
+  }
 
-  // A ring of half-sunk stones breaks the hard circular edge.
+  // A sloping, irregular bank: the ground turns down into the water instead
+  // of stopping at a flat green ring, with a damp soil band and a pebble lip.
   {
-    const rim = new THREE.InstancedMesh(
-      new THREE.DodecahedronGeometry(0.3, 0),
-      new THREE.MeshStandardMaterial({ color: 0x6b6556, roughness: 0.95 }),
-      34,
-    );
+    const rings = bankProfile;
+    const pos = [];
+    const uv = [];
+    const color = [];
+    const idx = [];
+    const palette = [0x68634b, 0x7d7658, 0xa08d68, 0xb3a17a, 0xa4a274, 0x8d9863];
+    const c = new THREE.Color();
+    for (let ri = 0; ri < rings.length; ri++) {
+      const [off, y] = rings[ri];
+      for (let i = 0; i < POND_SEG; i++) {
+        const a = (i / POND_SEG) * Math.PI * 2;
+        const wob = 0.010 * Math.sin(a * 7 + ri * 1.9) + 0.006 * Math.sin(a * 13 + ri);
+        const r = pondEdge(a) + off + wob;
+        pos.push(pond.x + Math.cos(a) * r, y + wob * 0.4, pond.z + Math.sin(a) * r);
+        uv.push((i / POND_SEG) * 7, ri * 0.38);
+        c.setHex(palette[ri]);
+        const v = 0.92 + Math.random() * 0.13;
+        color.push(c.r * v, c.g * v, c.b * v);
+      }
+    }
+    for (let ri = 0; ri < rings.length - 1; ri++) {
+      for (let i = 0; i < POND_SEG; i++) {
+        const next = (i + 1) % POND_SEG;
+        const a = ri * POND_SEG + i;
+        const b = ri * POND_SEG + next;
+        const cIdx = (ri + 1) * POND_SEG + i;
+        const d = (ri + 1) * POND_SEG + next;
+        idx.push(a, b, cIdx, b, d, cIdx);
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(color, 3));
+    geo.setIndex(idx);
+    geo.computeVertexNormals();
+    const bankTex = M.ground.map.clone();
+    bankTex.repeat.set(1, 1);
+    bankTex.needsUpdate = true;
+    const bankMat = new THREE.MeshStandardMaterial({
+      map: bankTex,
+      vertexColors: true,
+      color: 0xffffff,
+      roughness: 1,
+      metalness: 0,
+      envMapIntensity: 0.25,
+    });
+    const bank = new THREE.Mesh(geo, bankMat);
+    bank.receiveShadow = true;
+    bank.castShadow = false;
+    scene.add(bank);
+  }
+
+  // Boulders, pebbles and grass clumps sit on the slope and hide the polygon
+  // seam. Several stones are deliberately half-submerged at the waterline.
+  {
+    const rimMat = M.stone.clone();
+    const rim = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(0.3, 0), rimMat, 46);
     const d = new THREE.Object3D();
-    for (let i = 0; i < 34; i++) {
+    const c = new THREE.Color();
+    for (let i = 0; i < 46; i++) {
       const a = Math.random() * Math.PI * 2;
-      const r = pond.r + 0.12 + Math.random() * 0.55;
-      d.position.set(pond.x + Math.cos(a) * r, 0.015, pond.z + Math.sin(a) * r);
-      d.rotation.set(Math.random() * 0.4, Math.random() * Math.PI, Math.random() * 0.4);
-      d.scale.set(0.7 + Math.random() * 0.8, 0.25 + Math.random() * 0.25, 0.7 + Math.random() * 0.8);
+      const off = -0.02 + Math.random() * 0.46;
+      const r = pondEdge(a) + off;
+      d.position.set(pond.x + Math.cos(a) * r, bankYAt(off) + 0.005, pond.z + Math.sin(a) * r);
+      d.rotation.set(Math.random() * 0.35, Math.random() * Math.PI, Math.random() * 0.35);
+      d.scale.set(0.32 + Math.random() * 0.62, 0.16 + Math.random() * 0.24, 0.32 + Math.random() * 0.62);
       d.updateMatrix();
       rim.setMatrixAt(i, d.matrix);
+      c.setHSL(0.09 + Math.random() * 0.03, 0.06 + Math.random() * 0.08, 0.28 + Math.random() * 0.12);
+      rim.setColorAt(i, c);
     }
     rim.instanceMatrix.needsUpdate = true;
+    rim.instanceColor.needsUpdate = true;
     rim.receiveShadow = true;
     rim.castShadow = false;
     scene.add(rim);
+
+    const boulders = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), M.stoneDark, 5);
+    for (let i = 0; i < 5; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const off = 0.55 + Math.random() * 0.45;
+      const r = pondEdge(a) + off;
+      const sc = 0.18 + Math.random() * 0.22;
+      d.position.set(pond.x + Math.cos(a) * r, bankYAt(off) + sc * 0.15, pond.z + Math.sin(a) * r);
+      d.rotation.set(Math.random() * 0.6, Math.random() * Math.PI * 2, Math.random() * 0.6);
+      d.scale.set(sc * (1.1 + Math.random() * 0.5), sc * (0.55 + Math.random() * 0.35), sc * (1.0 + Math.random() * 0.4));
+      d.updateMatrix();
+      boulders.setMatrixAt(i, d.matrix);
+    }
+    boulders.instanceMatrix.needsUpdate = true;
+    boulders.receiveShadow = true;
+    boulders.castShadow = true;
+    scene.add(boulders);
+
+    // A gravel fringe breaks the dark wet band at the waterline.
+    const pebbleMat = M.stone.clone();
+    const pebbles = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(0.1, 0), pebbleMat, 220);
+    for (let i = 0; i < 220; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const off = 0.01 + Math.random() * 0.92;
+      const r = pondEdge(a) + off;
+      d.position.set(pond.x + Math.cos(a) * r, bankYAt(off) + 0.012, pond.z + Math.sin(a) * r);
+      d.rotation.set(Math.random() * Math.PI, Math.random() * Math.PI, Math.random() * Math.PI);
+      const sc = 0.35 + Math.random() * 0.75;
+      d.scale.set(sc, sc * (0.45 + Math.random() * 0.3), sc);
+      d.updateMatrix();
+      pebbles.setMatrixAt(i, d.matrix);
+      c.setHSL(0.09, 0.05 + Math.random() * 0.06, 0.26 + Math.random() * 0.16);
+      pebbles.setColorAt(i, c);
+    }
+    pebbles.instanceMatrix.needsUpdate = true;
+    pebbles.instanceColor.needsUpdate = true;
+    pebbles.receiveShadow = true;
+    pebbles.castShadow = false;
+    scene.add(pebbles);
+
+    // A denser band of wet pebbles right at the waterline hides the seam
+    // between the moving surface and the soil slope.
+    const shorePebbles = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(0.1, 0), pebbleMat, 120);
+    for (let i = 0; i < 120; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const off = 0.005 + Math.random() * 0.20;
+      const r = pondEdge(a) + off;
+      d.position.set(pond.x + Math.cos(a) * r, bankYAt(off) + 0.008, pond.z + Math.sin(a) * r);
+      d.rotation.set(Math.random() * Math.PI, Math.random() * Math.PI, Math.random() * Math.PI);
+      const sc = 0.28 + Math.random() * 0.55;
+      d.scale.set(sc, sc * (0.4 + Math.random() * 0.25), sc);
+      d.updateMatrix();
+      shorePebbles.setMatrixAt(i, d.matrix);
+      c.setHSL(0.09, 0.04 + Math.random() * 0.06, 0.24 + Math.random() * 0.14);
+      shorePebbles.setColorAt(i, c);
+    }
+    shorePebbles.instanceMatrix.needsUpdate = true;
+    shorePebbles.instanceColor.needsUpdate = true;
+    shorePebbles.receiveShadow = true;
+    shorePebbles.castShadow = false;
+    scene.add(shorePebbles);
+
+    // Low moss cushions tie the outer bank back into the meadow.
+    const mossGeo = new THREE.SphereGeometry(1, 6, 4, 0, Math.PI * 2, 0, Math.PI * 0.5);
+    const mossMat = new THREE.MeshStandardMaterial({ color: 0x4b6a37, roughness: 1 });
+    const moss = new THREE.InstancedMesh(mossGeo, mossMat, 130);
+    for (let i = 0; i < 130; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const off = 0.38 + Math.random() * 0.62;
+      const r = pondEdge(a) + off;
+      d.position.set(pond.x + Math.cos(a) * r, bankYAt(off) - 0.004, pond.z + Math.sin(a) * r);
+      d.rotation.set(0, Math.random() * Math.PI * 2, 0);
+      const sc = 0.028 + Math.random() * 0.045;
+      d.scale.set(sc * (1.2 + Math.random() * 0.6), sc * 0.32, sc * (0.8 + Math.random() * 0.5));
+      d.updateMatrix();
+      moss.setMatrixAt(i, d.matrix);
+    }
+    moss.instanceMatrix.needsUpdate = true;
+    moss.receiveShadow = true;
+    moss.castShadow = false;
+    scene.add(moss);
+
+    const tufts = new THREE.InstancedMesh(grassGeo, grassMat, 160);
+    for (let i = 0; i < 160; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const off = 0.50 + Math.random() * 0.64;
+      const r = pondEdge(a) + off;
+      d.position.set(pond.x + Math.cos(a) * r, bankYAt(off) - 0.01, pond.z + Math.sin(a) * r);
+      d.rotation.set(0, Math.random() * Math.PI, 0);
+      const sc = 0.28 + Math.random() * 0.34;
+      d.scale.set(sc, sc * (0.7 + Math.random() * 0.5), sc);
+      d.updateMatrix();
+      tufts.setMatrixAt(i, d.matrix);
+    }
+    tufts.instanceMatrix.needsUpdate = true;
+    tufts.castShadow = false;
+    scene.add(tufts);
   }
 
-  // A real basin, not a flat disc: the koi need depth so their bodies can
-  // sit below the waterline instead of being cut off by the pond floor.
-  const basin = new THREE.Mesh(
-    new THREE.CylinderGeometry(pond.r - 0.02, pond.r - 0.02, 0.37, 48, 1, true),
-    new THREE.MeshStandardMaterial({ color: 0x17241f, roughness: 1, side: THREE.DoubleSide }),
-  );
-  basin.position.set(pond.x, -0.135, pond.z);
-  basin.layers.set(1);
-  scene.add(basin);
+  // Pond floor, irregular like the bank above it. The bank itself closes the
+  // side wall down to the floor, so no cylinder can poke through the shore.
   const pondBottom = new THREE.Mesh(
-    new THREE.CircleGeometry(pond.r - 0.02, 48),
-    new THREE.MeshStandardMaterial({ color: 0x101a15, roughness: 1 }),
+    makePondFanGeometry(-0.36, -0.322),
+    new THREE.MeshStandardMaterial({ color: 0x101a15, roughness: 1, side: THREE.DoubleSide }),
   );
-  pondBottom.rotation.x = -Math.PI / 2;
-  pondBottom.position.set(pond.x, -0.315, pond.z);
   pondBottom.layers.set(1);
   scene.add(pondBottom);
 
-  const waterMat = M.water.clone();
-  waterMat.color.set(0x24534c);
-  waterMat.opacity = 0.33;
-  waterMat.transparent = true;
-  waterMat.depthWrite = false;
-  waterMat.roughness = 0.72;
-  waterMat.metalness = 0;
-  waterMat.clearcoat = 0.06;
-  waterMat.clearcoatRoughness = 0.5;
-  waterMat.envMapIntensity = 0.06;
-  if (waterMat.normalScale) waterMat.normalScale.set(0.32, 0.32);
-  const water = new THREE.Mesh(new THREE.CircleGeometry(pond.r, 64), waterMat);
-  water.rotation.x = -Math.PI / 2;
-  water.position.set(pond.x, 0.055, pond.z);
+  // Shallow water tint. All surface reflection, refraction distortion, sun
+  // glints and ripple shading come from the Water-derived shader below.
+  const water = new THREE.Mesh(
+    makePondFanGeometry(0.26, 0),
+    new THREE.MeshBasicMaterial({
+      color: 0x123f39,
+      transparent: true,
+      opacity: 0.46,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    }),
+  );
+  water.position.y = 0.055;
   water.layers.set(1);
   scene.add(water);
 
   /* ---------------- planar water reflection ---------------- */
-  // A half-resolution mirror pass. Underwater objects (fish, basin, bottom,
-  // caustics, ground) live on layer 1 and are excluded from the mirrored
+  // A half-resolution mirror pass. Underwater objects (fish, bottom, caustics,
+  // ground) live on layer 1 and are excluded from the mirrored
   // camera. The water shader samples this target with a Fresnel weight and a
   // ripple-normal distortion, so the fish stay visible through the surface.
   const reflectionRT = new THREE.WebGLRenderTarget(1, 1, {
@@ -840,9 +1033,11 @@ export function createWorld(scene, renderer, M, {
   }
 
   /* ---------------- water surface overlay ---------------- */
-  // The reflection layer sits just above the physical water. It samples the
-  // planar mirror with a Fresnel weight, perturbs the lookup with the ripple
-  // height-field gradient and adds sun glints and thin wave crests.
+  // The reflection layer follows the three.js `Water` shader model: sample a
+  // planar mirror, distort it with a water normal, mix by the Fresnel
+  // reflectance, add the sun glint, and tint the scatter with water colour.
+  // The normal combines the scrolling water normal map with the live ripple
+  // height-field gradient. MIT, examples/jsm/objects/Water.js.
   const waterUniforms = {
     tReflection: { value: reflectionRT.texture },
     tRipple: { value: rippleRT[0].texture },
@@ -852,10 +1047,11 @@ export function createWorld(scene, renderer, M, {
     uCenter: { value: new THREE.Vector2(pond.x, pond.z) },
     uTime: { value: 0 },
     uRadius: { value: pond.r },
-    uStrength: { value: 0.82 },
+    uStrength: { value: 1.0 },
     uSunDir: { value: new THREE.Vector3(0.4, 0.8, 0.2) },
-    uSunTint: { value: new THREE.Color(0xfff2dc) },
+    uSunColor: { value: new THREE.Color(0xfff2dc) },
     uSunPower: { value: 0.7 },
+    uWaterColor: { value: new THREE.Color(0x1f4b43) },
     uRippleScale: { value: 30.0 },
   };
   const reflectionMat = new THREE.ShaderMaterial({
@@ -874,7 +1070,7 @@ export function createWorld(scene, renderer, M, {
     fragmentShader: /* glsl */`
       uniform sampler2D tReflection, tRipple, tNormal;
       uniform vec2 uResolution, uCenter;
-      uniform vec3 uCamera, uSunDir, uSunTint;
+      uniform vec3 uCamera, uSunDir, uSunColor, uWaterColor;
       uniform float uTime, uRadius, uStrength, uSunPower, uRippleScale;
       varying vec3 vWorld;
       void main() {
@@ -890,27 +1086,35 @@ export function createWorld(scene, renderer, M, {
         vec2 micro = texture2D(tNormal, ruv * 3.2 + vec2(uTime * 0.017, -uTime * 0.011)).rg * 2.0 - 1.0;
         vec3 N = normalize(vec3(-slope.x + micro.x * 0.16, 1.0, -slope.y + micro.y * 0.16));
         vec3 V = normalize(uCamera - vWorld);
-        float fres = pow(1.0 - clamp(V.y, 0.0, 1.0), 2.4);
+        float theta = clamp(dot(V, N), 0.0, 1.0);
+        // Three.js Water: rf0=0.3 Fresnel reflectance.
+        float reflectance = 0.30 + 0.70 * pow(1.0 - theta, 5.0);
         vec2 uv = gl_FragCoord.xy / uResolution;
-        uv += N.xz * (0.0075 + fres * 0.0140);
+        uv += N.xz * (0.0065 + 0.0130 * (1.0 - theta));
         vec3 refl = texture2D(tReflection, clamp(uv, 0.002, 0.998)).rgb;
         vec3 H = normalize(V + normalize(uSunDir));
-        float spec = pow(max(dot(N, H), 0.0), 36.0) * 1.3;
+        float spec = pow(max(dot(N, H), 0.0), 260.0) * 2.2;
         float ring = smoothstep(0.004, 0.055, abs(h));
         float foam = smoothstep(0.015, 0.120, abs(lap));
         float waveEdge = smoothstep(0.025, 0.110, length(vec2(hR - hL, hU - hD)));
-        vec3 col = mix(refl, vec3(0.085, 0.165, 0.145), 0.20);
-        col += uSunTint * spec * uSunPower;
-        col += vec3(0.44, 0.58, 0.51) * (ring * 0.035 + foam * 0.025 + waveEdge * 0.09);
-        float alpha = mix(0.30, 0.72, fres) * uStrength;
-        alpha += ring * 0.012 + foam * 0.010 + waveEdge * 0.030;
-        gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.72));
+        vec3 scatter = uWaterColor * (0.58 + 0.42 * theta);
+        vec3 surface = vec3(0.06) + refl * 0.80 + uWaterColor * 0.34 + uSunColor * spec * uSunPower;
+        vec3 col = mix(scatter, surface, reflectance * uStrength);
+        float crestFade = 0.30 + 0.70 * clamp(uSunPower, 0.0, 1.0);
+        float crest = (ring * 0.018 + foam * 0.012 + waveEdge * 0.036) * crestFade;
+        col += vec3(0.44, 0.58, 0.51) * crest;
+        float alpha = mix(0.38, 0.80, reflectance * uStrength);
+        alpha += (ring * 0.008 + foam * 0.006 + waveEdge * 0.014) * crestFade;
+        // Let the surface dissolve into the pebble bank instead of ending on a
+        // bright transparent rim.
+        float edgeFade = 1.0 - smoothstep(uRadius - 0.06, uRadius + 0.22,
+          length(vWorld.xz - uCenter)) * 0.92;
+        gl_FragColor = vec4(col, clamp(alpha * edgeFade, 0.0, 0.84));
       }
     `,
   });
-  const reflectionMesh = new THREE.Mesh(new THREE.CircleGeometry(pond.r, 96), reflectionMat);
-  reflectionMesh.rotation.x = -Math.PI / 2;
-  reflectionMesh.position.set(pond.x, 0.058, pond.z);
+  const reflectionMesh = new THREE.Mesh(makePondFanGeometry(0.28, 0), reflectionMat);
+  reflectionMesh.position.y = 0.058;
   reflectionMesh.renderOrder = 10;
   reflectionMesh.layers.set(1);
   scene.add(reflectionMesh);
@@ -958,7 +1162,7 @@ export function createWorld(scene, renderer, M, {
   const caustic = new THREE.Mesh(
     new THREE.PlaneGeometry(pond.r * 1.7, pond.r * 1.7),
     new THREE.MeshBasicMaterial({
-      map: causticTex, transparent: true, opacity: 0.08,
+      map: causticTex, transparent: true, opacity: 0.045,
       blending: THREE.AdditiveBlending, depthWrite: false,
     }),
   );
@@ -983,16 +1187,18 @@ export function createWorld(scene, renderer, M, {
     let a = Math.random() * Math.PI * 2;
     let guard = 0;
     while (Math.sin(a) > 0.35 && guard++ < 12) a = Math.random() * Math.PI * 2;
-    const r = pond.r + 0.25 + Math.random() * 0.65;
+    const off = 0.22 + Math.random() * 0.68;
+    const r = pondEdge(a) + off;
     const x = pond.x + Math.cos(a) * r;
     const z = pond.z + Math.sin(a) * r;
+    const baseY = bankYAt(off);
     const h = 0.45 + Math.random() * 0.55;
-    dummy.position.set(x, 0, z);
+    dummy.position.set(x, baseY, z);
     dummy.rotation.set((Math.random() - 0.5) * 0.18, Math.random() * 3, (Math.random() - 0.5) * 0.18);
     dummy.scale.set(1, h, 1);
     dummy.updateMatrix();
     reeds.setMatrixAt(i, dummy.matrix);
-    dummy.position.y = h - 0.04;
+    dummy.position.y = baseY + h - 0.04;
     dummy.scale.set(1, 1, 1);
     dummy.updateMatrix();
     reedHeads.setMatrixAt(i, dummy.matrix);
@@ -1015,15 +1221,17 @@ export function createWorld(scene, renderer, M, {
     }), irisCount);
     for (let i = 0; i < irisCount; i++) {
       let a = Math.PI * 0.5 + Math.random() * Math.PI * 0.9;
-      const r = pond.r + 0.3 + Math.random() * 0.35;
+      const off = 0.28 + Math.random() * 0.38;
+      const r = pondEdge(a) + off;
       const x = pond.x + Math.cos(a) * r;
       const z = pond.z + Math.sin(a) * r;
-      dummy.position.set(x, 0, z);
+      const baseY = bankYAt(off);
+      dummy.position.set(x, baseY, z);
       dummy.rotation.set(0, Math.random() * 3, 0);
       dummy.scale.set(1, 0.9 + Math.random() * 0.4, 1);
       dummy.updateMatrix();
       stems.setMatrixAt(i, dummy.matrix);
-      dummy.position.y = 0.46;
+      dummy.position.y = baseY + 0.46;
       dummy.scale.set(1, 1, 1);
       dummy.updateMatrix();
       blooms.setMatrixAt(i, dummy.matrix);
@@ -1044,7 +1252,7 @@ export function createWorld(scene, renderer, M, {
     const c = new THREE.Color();
     for (let i = 0; i < padCount; i++) {
       const a = Math.random() * Math.PI * 2;
-      const r = 0.65 + Math.random() * 2.2;
+      const r = 0.55 + Math.random() * 1.95;
       const x = pond.x + Math.cos(a) * r;
       const z = pond.z + Math.sin(a) * r;
       d.position.set(x, 0.064, z);
@@ -1118,10 +1326,10 @@ export function createWorld(scene, renderer, M, {
       light.position.y = 0.2;
       g.add(light);
       const halo = new THREE.Sprite(new THREE.SpriteMaterial({
-        map: glowTex, color: 0xffb46a, transparent: true, opacity: 0.16,
+        map: glowTex, color: 0xffb46a, transparent: true, opacity: 0.035,
         depthWrite: false, blending: THREE.AdditiveBlending,
       }));
-      halo.scale.setScalar(0.8);
+      halo.scale.setScalar(0.6);
       halo.position.y = 0.16;
       g.add(halo);
       g.position.set(pond.x + ox, 0.065, pond.z + oz);
@@ -1709,9 +1917,13 @@ export function createWorld(scene, renderer, M, {
 
     M.waterNormal.offset.x = (M.waterNormal.offset.x + dt * 0.008) % 1;
     M.waterNormal.offset.y = (M.waterNormal.offset.y + dt * 0.005) % 1;
+    caustic.material.opacity = timeName === "night" ? 0.015 : 0.045;
     waterUniforms.uTime.value = time;
+    waterUniforms.uWaterColor.value.setHex(
+      timeName === "night" ? 0x0e3029 : timeName === "dusk" ? 0x173d35 : 0x1f4b43,
+    );
     waterUniforms.uSunDir.value.copy(sun.position).normalize();
-    waterUniforms.uSunTint.value.copy(sun.color);
+    waterUniforms.uSunColor.value.copy(sun.color);
     waterUniforms.uSunPower.value = Math.min(1.4, sun.intensity * 0.32);
     stepRipples();
     causticTex.offset.x = (causticTex.offset.x + dt * 0.012) % 1;

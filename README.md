@@ -265,7 +265,7 @@ python3 scripts/combat-smoke.py         # 另一个终端（需要 Playwright + 
 
 ## 水面 / Water
 
-水池采用镜面反射 + GPU 波纹高度场：反射纹理按 Fresnel 混合，并用实时高度场的梯度扰动；涟漪由阻尼波动方程在 256×256 半浮点纹理里传播，雨点式落点会自然扩散、交叠和衰减。实现参考 three.js 官方 `webgl_gpgpu_water` 与 `Water` / `Reflector` 示例（均为 MIT）。锦鲤仍在半透明水体下方可见。
+水池采用 three.js 官方 `Water` / `Reflector` 的菲涅耳反射与太阳高光模型，加上 `webgl_gpgpu_water` 的 GPU 波纹高度场：256×256 半浮点纹理里用阻尼波动方程传播涟漪，实时梯度扰动反射和镜面高光。池岸改成不规则半径的斜坡土岸，配湿石、卵石、苔藓和草丛，不再是平地挖一个圆洞；锦鲤仍在半透明水体下方可见。
 
 ## 说明 / Notes
 

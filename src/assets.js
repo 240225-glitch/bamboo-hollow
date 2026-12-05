@@ -114,9 +114,14 @@ function makeWaterNormal() {
   const img = ctx.createImageData(s, s);
   const data = img.data;
   const waves = [
-    { ax: 3.0, ay: 1.2, amp: 1.0, phase: 0.4, sp: 1.7 },
-    { ax: -1.4, ay: 2.6, amp: 0.7, phase: 1.9, sp: 1.1 },
-    { ax: 4.5, ay: -0.8, amp: 0.4, phase: 3.1, sp: 2.3 },
+    { ax: 2.0, ay: 1.0, amp: 1.0, phase: 0.4, sp: 1.7 },
+    { ax: -1.4, ay: 2.6, amp: 0.70, phase: 1.9, sp: 1.1 },
+    { ax: 4.0, ay: -1.2, amp: 0.45, phase: 3.1, sp: 2.3 },
+    { ax: 6.2, ay: 1.7, amp: 0.28, phase: 5.2, sp: 1.5 },
+    { ax: -3.1, ay: 4.4, amp: 0.32, phase: 2.4, sp: 1.9 },
+    { ax: 7.4, ay: -2.3, amp: 0.18, phase: 4.7, sp: 2.7 },
+    { ax: 1.8, ay: 6.1, amp: 0.22, phase: 0.9, sp: 1.3 },
+    { ax: -5.2, ay: -3.6, amp: 0.16, phase: 3.8, sp: 2.1 },
   ];
   for (let y = 0; y < s; y++) {
     for (let x = 0; x < s; x++) {
@@ -125,8 +130,8 @@ function makeWaterNormal() {
         const u = (x / s) * Math.PI * 2;
         const v = (y / s) * Math.PI * 2;
         const a = Math.cos(u * w.ax + v * w.ay + w.phase) * w.amp;
-        nx += a * w.ax * 0.06;
-        ny += a * w.ay * 0.06;
+        nx += a * w.ax * 0.042;
+        ny += a * w.ay * 0.042;
       }
       const nz = 1;
       const len = Math.hypot(nx, ny, nz);
