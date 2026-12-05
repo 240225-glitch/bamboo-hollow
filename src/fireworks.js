@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
 function makeGlowTexture() {
   const c = document.createElement("canvas");
@@ -58,6 +59,40 @@ function makeFuTexture() {
   return t;
 }
 
+
+function mergeGroupMeshes(root) {
+  root.updateMatrixWorld(true);
+  const invRoot = root.matrixWorld.clone().invert();
+  const buckets = new Map();
+  root.traverse((o) => {
+    if (!o.isMesh) return;
+    const mat = Array.isArray(o.material) ? o.material[0] : o.material;
+    if (!mat) return;
+    const geo = o.geometry.clone();
+    geo.applyMatrix4(o.matrixWorld);
+    geo.applyMatrix4(invRoot);
+    const sig = `${mat.uuid}|${Object.keys(geo.attributes).sort().join(",")}|${geo.index ? 1 : 0}`;
+    if (!buckets.has(sig)) buckets.set(sig, { mat, geos: [] });
+    buckets.get(sig).geos.push(geo);
+  });
+  const out = new THREE.Group();
+  out.position.copy(root.position);
+  out.rotation.copy(root.rotation);
+  out.scale.copy(root.scale);
+  for (const { mat, geos } of buckets.values()) {
+    const merged = geos.length > 1 ? mergeGeometries(geos, false) : geos[0];
+    if (!merged) {
+      for (const g of geos) out.add(new THREE.Mesh(g, mat));
+      continue;
+    }
+    if (merged !== geos[0]) geos.forEach((g) => g.dispose());
+    const mesh = new THREE.Mesh(merged, mat);
+    mesh.castShadow = true;
+    out.add(mesh);
+  }
+  return out;
+}
+
 export function createFirecracker(scene, M, audio, onExplosion, onFlash) {
   const group = new THREE.Group();
   group.position.set(3.8, 0, 9.6);
@@ -108,9 +143,12 @@ export function createFirecracker(scene, M, audio, onExplosion, onFlash) {
 
   const light = new THREE.PointLight(0xffa54d, 0, 18, 2);
   light.position.set(0, 2.2, 0.2);
+  light.visible = false;
   group.add(light);
 
-  scene.add(group);
+  const mergedGroup = mergeGroupMeshes(group);
+  mergedGroup.add(light);
+  scene.add(mergedGroup);
 
   const glowTex = makeGlowTexture();
   const smokeTex = makeSmokeTexture();
@@ -267,6 +305,7 @@ export function createFirecracker(scene, M, audio, onExplosion, onFlash) {
     cooldown = Math.max(0, cooldown - dt);
     lightPulse = Math.max(0, lightPulse - dt * 2.6);
     light.intensity = lightPulse * 55 * (0.75 + Math.random() * 0.45);
+    light.visible = light.intensity > 0.01;
 
     for (let i = bursts.length - 1; i >= 0; i--) {
       const b = bursts[i];

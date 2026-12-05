@@ -237,6 +237,8 @@ export class Animal {
 
     const holder = new THREE.Group();
     holder.add(object);
+    // The Sketchfab macaque faces -Z; our Animal class treats +Z as forward.
+    if (this.type === "monkey") holder.rotation.y = Math.PI;
     this.visual.add(holder);
     this.modelRoot = holder;
     this.modelName = name;
@@ -261,6 +263,17 @@ export class Animal {
       const g = o.geometry;
       if (g?.index) tris += g.index.count / 3;
       else if (g?.attributes?.position) tris += g.attributes.position.count / 3;
+
+      // Imported fur textures are usually pure white-ish. Tame the highlight
+      // response a little so sunlit animals keep their texture detail.
+      const mats = Array.isArray(o.material) ? o.material : [o.material];
+      for (const mat of mats) {
+        if (!mat || !mat.isMeshStandardMaterial) continue;
+        mat.color?.multiplyScalar(0.6);
+        mat.metalness = 0;
+        mat.roughness = Math.max(0.84, mat.roughness ?? 0.8);
+        mat.envMapIntensity = Math.min(mat.envMapIntensity ?? 1, 0.45);
+      }
     });
     this.triangles = Math.round(tris);
 

@@ -36,6 +36,15 @@ export class UI {
       fileInput: $("#fileInput"),
       inventory: $("#inventory"),
       invCount: $("#invCount"),
+      timeLabel: $("#timeLabel"),
+      timeIcon: $("#timeIcon"),
+      bossBar: $("#bossBar"),
+      bossState: $("#bossState"),
+      bossFill: $("#bossFill"),
+      fightHearts: $("#fightHearts"),
+      touchInteract: $("#touchInteract"),
+      photoBar: $("#photoBar"),
+      photoBtn: $("#photoBtn"),
     };
 
     this.bind();
@@ -58,6 +67,11 @@ export class UI {
       const next = this.cb.onCycleQuality?.();
       if (next) this.setQualityLabel(next);
     });
+
+    $("#timeBtn").addEventListener("click", () => this.cb.onCycleTime?.());
+    $("#photoBtn").addEventListener("click", () => this.cb.onTogglePhoto?.());
+    $("#photoShoot").addEventListener("click", () => this.cb.onShootPhoto?.());
+    $("#photoExit").addEventListener("click", () => this.cb.onTogglePhoto?.(false));
 
     $("#statsBtn").addEventListener("click", () => {
       const on = el.stats.hidden;
@@ -128,6 +142,7 @@ export class UI {
   refreshLang() {
     this.el.langLabel.textContent = this.lang === "zh" ? "中文" : "EN";
     if (this.qualityName) this.setQualityLabel(this.qualityName);
+    if (this.timeName) this.setTimeLabel(this.timeName, this.timeIconValue);
   }
 
   start() {
@@ -154,6 +169,42 @@ export class UI {
     this.qualityName = name;
     const cap = name[0].toUpperCase() + name.slice(1);
     this.el.qualityLabel.textContent = t(`ui.quality${cap}`);
+  }
+
+  setTimeLabel(name, icon) {
+    const cap = name[0].toUpperCase() + name.slice(1);
+    this.timeName = name;
+    if (icon) this.timeIconValue = icon;
+    if (this.el.timeLabel) this.el.timeLabel.textContent = t(`ui.time${cap}`);
+    if (this.el.timeIcon && this.timeIconValue) this.el.timeIcon.textContent = this.timeIconValue;
+  }
+
+  setPhoto(on) {
+    document.body.classList.toggle("photo-mode", on);
+    if (this.el.photoBar) this.el.photoBar.hidden = !on;
+    this.el.photoBtn?.classList.toggle("on", on);
+  }
+
+  /* ---------- nian fight ---------- */
+  showNian(show) {
+    document.body.classList.toggle("nian-fight", show);
+    if (this.el.bossBar) this.el.bossBar.hidden = !show;
+    this.el.crosshair?.classList.toggle("fight", show);
+    if (this.el.touchInteract) this.el.touchInteract.textContent = show ? t("nian.fire") : t("ui.interactShort");
+    if (!show) this.el.fightHearts.textContent = "";
+  }
+
+  setBossHp(ratio, state) {
+    const r = Math.max(0, Math.min(1, ratio));
+    if (this.el.bossFill) this.el.bossFill.style.width = `${(r * 100).toFixed(1)}%`;
+    if (this.el.bossState && state) this.el.bossState.textContent = state;
+  }
+
+  setNianHearts(n, max) {
+    if (!this.el.fightHearts) return;
+    const hearts = [];
+    for (let i = 0; i < max; i++) hearts.push(i < n ? "♥" : "♡");
+    this.el.fightHearts.textContent = hearts.join(" ");
   }
 
   /* ---------- speech bubbles ---------- */
@@ -202,8 +253,8 @@ export class UI {
       const p = b.anchor.clone().project(camera);
       if (p.z > 1) { b.el.style.opacity = "0"; continue; }
       b.el.style.opacity = "";
-      const x = Math.max(140, Math.min(w - 140, (p.x * 0.5 + 0.5) * w));
-      const y = Math.max(120, Math.min(h - 60, (-p.y * 0.5 + 0.5) * h));
+      const x = Math.max(162, Math.min(w - 162, (p.x * 0.5 + 0.5) * w));
+      const y = Math.max(150, Math.min(h - 74, (-p.y * 0.5 + 0.5) * h));
       b.el.style.left = `${x}px`;
       b.el.style.top = `${y}px`;
     }
