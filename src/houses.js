@@ -2064,6 +2064,18 @@ export function buildPavilion(M, ctx) {
   B.box("woodDark", 1.35, 0.36, 0.8, 1.55, fy + 0.18, 6.25, { tile: 0.8 });
   B.box("gold", 1.4, 0.03, 0.85, 1.55, fy + 0.37, 6.25, { tile: 0 });
   B.box("woodFloor", 1.32, 0.025, 0.77, 1.55, fy + 0.39, 6.25, { tile: 0.7 });
+  {
+    const pot = new THREE.Mesh(new THREE.SphereGeometry(0.09, 14, 10), M.ceramic);
+    pot.scale.set(1, 0.72, 1);
+    pot.position.set(1.55, fy + 0.51, 6.25);
+    pot.castShadow = true;
+    group.add(pot);
+    for (const [cx, cz] of [[1.35, 6.12], [1.75, 6.12]]) {
+      const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.029, 0.05, 10), M.ceramic);
+      cup.position.set(cx, fy + 0.45, cz);
+      group.add(cup);
+    }
+  }
   for (const [cx, cz] of [[0.9, 6.25], [2.2, 6.25], [1.55, 5.6], [1.55, 6.9]]) {
     B.box("silk", 0.52, 0.11, 0.52, cx, fy + 0.055, cz, { tile: 0.8 });
     B.box("cloth", 0.54, 0.012, 0.54, cx, fy + 0.112, cz, { tile: 0.8 });
@@ -2162,6 +2174,49 @@ export function buildPavilion(M, ctx) {
   const incense = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.13, 0.16, 12), M.ceramic);
   incense.position.set(1.8, fy + 0.08, 5.3);
   group.add(incense);
+
+  // Undercroft stores: firewood, jars and a crate, visible through the
+  // lattice so the raised 2F no longer sits over an empty gray floor.
+  for (let i = 0; i < 6; i++) {
+    const log = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.9, 8), M.woodDark);
+    log.rotation.z = Math.PI / 2;
+    log.position.set(-2.55, y0 + 0.11 + i * 0.18, -0.9 + (i % 2) * 0.08);
+    group.add(log);
+  }
+  for (const [x, z, h] of [[2.5, -1.25, 0.55], [2.72, -0.85, 0.62], [2.3, 1.1, 0.42]]) {
+    const jar = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.22, h, 12), M.ceramic);
+    jar.position.set(x, y0 + h / 2, z);
+    jar.castShadow = true;
+    group.add(jar);
+    const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.04, 12), M.woodDark);
+    lid.position.set(x, y0 + h + 0.02, z);
+    group.add(lid);
+  }
+  {
+    const storeLamp = makePaperLamp(M, { height: 0.85, radius: 0.13, light: true });
+    storeLamp.group.position.set(2.3, y0 + 0.15, 0.1);
+    group.add(storeLamp.group);
+  }
+  B.box("woodDark", 0.72, 0.5, 0.62, -2.5, y0 + 0.25, 1.15, { tile: 0.7 });
+  B.box("wood", 0.76, 0.05, 0.66, -2.5, y0 + 0.52, 1.15, { tile: 0.6 });
+  B.box("gold", 0.05, 0.05, 0.06, -2.14, y0 + 0.3, 1.15, { tile: 0 });
+  {
+    const ladder = new THREE.Group();
+    for (const dx of [-0.24, 0.24]) {
+      const rail = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 2.1, 6), M.woodDark);
+      rail.position.set(dx, 1.05, 0);
+      ladder.add(rail);
+    }
+    for (let i = 0; i < 6; i++) {
+      const rung = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.52, 6), M.wood);
+      rung.rotation.z = Math.PI / 2;
+      rung.position.set(0, 0.2 + i * 0.34, 0);
+      ladder.add(rung);
+    }
+    ladder.position.set(2.7, y0 + 0.02, 0.2);
+    ladder.rotation.y = 0.1;
+    group.add(ladder);
+  }
 
   /* build merged pavilion */
   B.build(group);
