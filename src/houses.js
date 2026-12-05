@@ -1452,6 +1452,22 @@ export function buildPavilion(M, ctx) {
     h.group.add(wash);
   }
 
+  // A dark timber wainscot along the lower facade separates 凌云阁 from the
+  // white retreat without touching the doors or shoji windows.
+  const front = D / 2;
+  const doorW = 2.1;
+  const bandH = 0.78;
+  const bandW = W / 2 - doorW / 2;
+  for (const sx of [-1, 1]) {
+    const band = new THREE.Mesh(new THREE.BoxGeometry(bandW, bandH, 0.035), M.woodDark);
+    band.position.set(sx * (doorW / 2 + bandW / 2), 0.34 + bandH / 2, front + 0.10);
+    band.receiveShadow = true;
+    h.group.add(band);
+    const trim = new THREE.Mesh(new THREE.BoxGeometry(bandW + 0.04, 0.035, 0.05), M.gold);
+    trim.position.set(sx * (doorW / 2 + bandW / 2), 0.34 + bandH + 0.02, front + 0.115);
+    h.group.add(trim);
+  }
+
   // Use the pavilion-specific scroll line while keeping the shared entrance
   // discovery callback.
   const scrollItem = h.items.find((item) => item.id === "scroll");
