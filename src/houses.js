@@ -1401,6 +1401,7 @@ export function buildPavilion(M, ctx) {
     B.box("woodDark", 0.1, 0.08, D - 1.2, rx, y0 + 0.12, 0, { tile: 1 });
     B.box("woodDark", 0.1, 0.08, D - 1.2, rx, y0 + 1.2, 0, { tile: 1 });
     B.box("woodDark", 0.1, 0.08, D - 1.2, rx, y0 + 2.55, 0, { tile: 1 });
+    B.box("stoneDark", 0.28, 1.0, D - 1.4, sx * (W / 2 - 0.36), y0 + 0.5, 0, { tile: 1.1 });
     B.box("woodDark", 0.02, 1.05, D - 1.4, sx * (W / 2 - 0.38), y0 + 0.72, 0, { tile: 1.0 });
     for (let i = 0; i < 9; i++) {
       const z = -2.55 + i * 0.64;
@@ -1417,6 +1418,7 @@ export function buildPavilion(M, ctx) {
   {
     const bz = backZ + 0.1;
     const bw = W - 1.5;
+    B.box("stoneDark", bw, 1.0, 0.28, 0, y0 + 0.5, bz + 0.15, { tile: 1.1 });
     B.box("woodDark", bw, 0.1, 0.1, 0, y0 + 0.22, bz, { tile: 0.9 });
     B.box("woodDark", bw, 0.1, 0.1, 0, y0 + 2.55, bz, { tile: 0.9 });
     for (let i = 0; i <= 10; i++) {
@@ -1733,6 +1735,13 @@ export function buildPavilion(M, ctx) {
     const floorLamp = makePaperLamp(M, { height: 1.25, radius: 0.17, light: true });
     floorLamp.group.position.set(-W / 2 + 0.8, y1, 1.15);
     group.add(floorLamp.group);
+  }
+  // A warm rear fill keeps the tokonoma/ceiling from going black when the
+  // player looks away from the hanging lamp.
+  {
+    const roomFill = new THREE.PointLight(0xffcf9b, 1.7, 8, 2);
+    roomFill.position.set(0, y1 + 1.2, -1.5);
+    group.add(roomFill);
   }
 
   // Sliding shoji leaf on the left half of the balcony door.
