@@ -1576,8 +1576,8 @@ export function createWorld(scene, renderer, M, {
     // Rebalance toward warm hemisphere/fill light while the player is inside.
     const inside = insideRoom(player.position.x, player.position.z);
     const targetEnv = inside ? Math.max(0.2, baseEnv * 0.3) : baseEnv;
-    const targetHemi = inside ? baseHemi * 1.5 + 0.35 : baseHemi;
-    const targetFill = inside ? baseFill * 1.3 + 0.15 : baseFill;
+    const targetHemi = inside ? baseHemi * 2.0 + 0.45 : baseHemi;
+    const targetFill = inside ? baseFill * 1.5 + 0.25 : baseFill;
     const lightK = Math.min(1, dt * 3.5);
     scene.environmentIntensity += (targetEnv - scene.environmentIntensity) * lightK;
     hemi.intensity += (targetHemi - hemi.intensity) * lightK;

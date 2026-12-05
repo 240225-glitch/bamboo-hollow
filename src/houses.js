@@ -67,6 +67,10 @@ class Builder {
   }
 
   gable(mat, width, rise, thickness, x, y, tile = 2) {
+    this.gableAt(mat, width, rise, thickness, x, y, 0);
+  }
+
+  gableAt(mat, width, rise, thickness, x, y, zCenter) {
     const shape = new THREE.Shape();
     shape.moveTo(-width / 2, 0);
     shape.lineTo(width / 2, 0);
@@ -74,7 +78,7 @@ class Builder {
     shape.closePath();
     const geo = new THREE.ExtrudeGeometry(shape, { depth: thickness, bevelEnabled: false });
     geo.rotateY(Math.PI / 2);
-    geo.translate(x, y, 0);
+    geo.translate(x, y, zCenter);
     this.geo(mat, geo);
   }
 
@@ -1395,12 +1399,14 @@ export function buildPavilion(M, ctx) {
   for (const sx of [-1, 1]) {
     const rx = sx * (W / 2 - 0.3);
     B.box("woodDark", 0.1, 0.08, D - 1.2, rx, y0 + 0.12, 0, { tile: 1 });
-    B.box("woodDark", 0.1, 0.08, D - 1.2, rx, y0 + 0.92, 0, { tile: 1 });
-    for (let i = 0; i < 7; i++) {
-      const z = -2.35 + i * 0.78;
-      B.box("woodDark", 0.07, 0.8, 0.07, rx, y0 + 0.52, z, { tile: 0.7 });
+    B.box("woodDark", 0.1, 0.08, D - 1.2, rx, y0 + 1.2, 0, { tile: 1 });
+    B.box("woodDark", 0.1, 0.08, D - 1.2, rx, y0 + 2.55, 0, { tile: 1 });
+    B.box("woodDark", 0.02, 1.05, D - 1.4, sx * (W / 2 - 0.38), y0 + 0.72, 0, { tile: 1.0 });
+    for (let i = 0; i < 9; i++) {
+      const z = -2.55 + i * 0.64;
+      B.box("woodDark", 0.07, 2.5, 0.07, rx, y0 + 1.35, z, { tile: 0.7 });
     }
-    B.collider(0.12, 1.0, D - 1.2, rx, y0 + 0.5, 0);
+    B.collider(0.12, 2.6, D - 1.2, rx, y0 + 1.35, 0);
   }
   // Exposed joists under the 2F floor and a timber lattice screen across the
   // rear half, so the undercroft reads as a storeroom/veranda rather than an
@@ -1471,26 +1477,46 @@ export function buildPavilion(M, ctx) {
   B.box("woodDark", W, 0.13, 0.08, 0, y1 - 0.16, frontZ + balD, { tile: 0.9 });
   B.box("gold", W + 0.04, 0.03, 0.1, 0, y1 - 0.09, frontZ + balD, { tile: 0 });
 
-  /* roof */
-  const eave = y2 + 0.16;
-  const halfD = D / 2 + 1.05;
-  const angle = Math.atan2(1.25, halfD);
-  const slopeLen = Math.hypot(halfD, 1.25) + 0.15;
+  /* one roof over the whole pavilion */
+  const backEaveZ = backZ - 1.05;
+  const frontEaveZ = 7.1 + 0.55;
+  const ridgeZ = (backEaveZ + frontEaveZ) / 2;
+  const roofDepth = frontEaveZ - backEaveZ;
+  const eaveY = 5.55;
+  const roofRise = 1.35;
+  const halfRoof = roofDepth / 2;
+  const roofAngle = Math.atan2(roofRise, halfRoof);
+  const roofSlope = Math.hypot(halfRoof, roofRise) + 0.15;
   for (const s of [-1, 1]) {
-    B.box("roof", W + 2.2, 0.16, slopeLen, 0, eave + 1.25 / 2, s * (halfD / 2), {
-      rx: s * angle, tile: 1.1,
+    B.box("roof", W + 2.2, 0.16, roofSlope, 0, eaveY + roofRise / 2, ridgeZ + s * halfRoof / 2, {
+      rx: s * roofAngle, tile: 1.1,
     });
   }
-  B.box("gold", W + 2.3, 0.16, 0.32, 0, eave + 1.28, 0, { tile: 0 });
-  B.gable("plaster", D, 1.25, T, -W / 2 + T / 2, eave, 2);
-  B.gable("plaster", D, 1.25, T, W / 2 - T / 2, eave, 2);
+  B.box("gold", W + 2.3, 0.16, 0.32, 0, eaveY + roofRise + 0.02, ridgeZ, { tile: 0 });
+  B.gableAt("plaster", roofDepth, roofRise, T, -W / 2 + T / 2, eaveY, ridgeZ);
+  B.gableAt("plaster", roofDepth, roofRise, T, W / 2 - T / 2, eaveY, ridgeZ);
   for (let i = 0; i < 12; i++) {
     const x = -W / 2 + (W / 11) * i;
-    B.box("woodDark", 0.08, 0.09, D + 2.0, x, eave - 0.08, 0, { tile: 1 });
+    B.box("woodDark", 0.08, 0.09, roofDepth + 0.2, x, eaveY - 0.08, ridgeZ, { tile: 1 });
   }
   for (const sz of [-1, 1]) {
-    B.box("woodDark", W + 2.25, 0.14, 0.1, 0, eave - 0.02, sz * (D / 2 + 1.03), { tile: 1 });
-    B.box("gold", 0.3, 0.12, 0.34, 0, eave + 1.3, sz * (D / 2 + 0.98), { tile: 0 });
+    const z = sz < 0 ? backEaveZ : frontEaveZ;
+    B.box("woodDark", W + 2.25, 0.14, 0.1, 0, eaveY - 0.02, z, { tile: 1 });
+  }
+  // Gold end caps sit on the ridge ends, not floating above the eaves.
+  for (const sx of [-1, 1]) {
+    B.box("gold", 0.32, 0.16, 0.36, sx * (W / 2 + 1.13), eaveY + roofRise + 0.02, ridgeZ, { tile: 0 });
+  }
+  // Small lattice vents break up the two very large plaster gable ends.
+  for (const sx of [-1, 1]) {
+    const gx = sx * (W / 2 + 0.02);
+    B.box("paper", 0.02, 0.62, 0.95, gx, 6.25, ridgeZ, { tile: 0 });
+    for (const dz of [-0.42, -0.14, 0.14, 0.42]) {
+      B.box("woodDark", 0.05, 0.7, 0.045, gx + sx * 0.02, 6.25, ridgeZ + dz, { tile: 0 });
+    }
+    for (const dy of [-0.25, 0, 0.25]) {
+      B.box("woodDark", 0.05, 0.045, 1.0, gx + sx * 0.02, 6.25 + dy, ridgeZ, { tile: 0 });
+    }
   }
 
   /* 2F interior */
@@ -1592,11 +1618,14 @@ export function buildPavilion(M, ctx) {
       B.box("woodDark", 1.38, 0.04, 0.07, sx * 2.3, y1 + 1.5 + dy, backZ - 0.11, { tile: 0 });
     }
     B.box("paper", 0.02, 0.95, 1.45, sx * (W / 2 + 0.085), y1 + 1.5, -1.55, { tile: 0 });
-    for (const dz of [-0.72, -0.24, 0.24, 0.72]) {
-      B.box("woodDark", 0.05, 1.03, 0.045, sx * (W / 2 + 0.105), y1 + 1.5, -1.55 + dz, { tile: 0 });
-    }
-    for (const dy of [-0.48, 0, 0.48]) {
-      B.box("woodDark", 0.05, 0.045, 1.55, sx * (W / 2 + 0.105), y1 + 1.5 + dy, -1.55, { tile: 0 });
+    B.box("paper", 0.02, 0.95, 1.45, sx * (W / 2 + 0.085), y1 + 1.5, 1.25, { tile: 0 });
+    for (const wz of [-1.55, 1.25]) {
+      for (const dz of [-0.72, -0.24, 0.24, 0.72]) {
+        B.box("woodDark", 0.05, 1.03, 0.045, sx * (W / 2 + 0.105), y1 + 1.5, wz + dz, { tile: 0 });
+      }
+      for (const dy of [-0.48, 0, 0.48]) {
+        B.box("woodDark", 0.05, 0.045, 1.55, sx * (W / 2 + 0.105), y1 + 1.5 + dy, wz, { tile: 0 });
+      }
     }
   }
   for (const x of [-3.45, -1.15, 1.15, 3.45]) {
@@ -1685,17 +1714,17 @@ export function buildPavilion(M, ctx) {
       color: 0xf6e6c2, emissive: new THREE.Color(0xffb46a), emissiveIntensity: 0.8,
       roughness: 0.9, side: THREE.DoubleSide,
     });
-    const upperLamp = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.24, 24, 1, true), upperLampMat);
-    upperLamp.position.set(0.6, y2 - 0.34, 0.2);
+    const upperLamp = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.2, 24, 1, true), upperLampMat);
+    upperLamp.position.set(0.6, y2 - 0.36, 0.2);
     group.add(upperLamp);
-    const upperLight = new THREE.PointLight(0xffb066, 3.0, 10, 2);
+    const upperLight = new THREE.PointLight(0xffb066, 3.4, 10, 2);
     upperLight.position.copy(upperLamp.position);
     group.add(upperLight);
-    B.box("gold", 0.28, 0.035, 0.28, 0.6, y2 - 0.22, 0.2, { tile: 0 });
-    B.box("gold", 0.28, 0.035, 0.28, 0.6, y2 - 0.46, 0.2, { tile: 0 });
+    B.box("gold", 0.28, 0.035, 0.28, 0.6, y2 - 0.24, 0.2, { tile: 0 });
+    B.box("gold", 0.28, 0.035, 0.28, 0.6, y2 - 0.48, 0.2, { tile: 0 });
     const diffuser = new THREE.Mesh(new THREE.CircleGeometry(0.19, 12), upperLampMat);
     diffuser.rotation.x = Math.PI / 2;
-    diffuser.position.set(0.6, y2 - 0.46, 0.2);
+    diffuser.position.set(0.6, y2 - 0.47, 0.2);
     group.add(diffuser);
   }
 
@@ -1884,17 +1913,13 @@ export function buildPavilion(M, ctx) {
     }
   }
 
-  // room roof (gable)
-  const re = roomTop + 0.12;
-  const rHalf = 2.9;
-  const rAngle = Math.atan2(0.9, rHalf);
-  const rSlope = Math.hypot(rHalf, 0.9) + 0.1;
-  for (const s of [-1, 1]) {
-    B.box("roof", 6.8, 0.12, rSlope, 0, re + 0.45, 5.7 + s * (rHalf / 2), { rx: s * rAngle, tile: 1 });
+  // Frieze around the mid-room top closes the band between the low walls
+  // and the single main roof.
+  B.box("woodDark", roomW, 0.55, 0.08, 0, 5.24, roomFront + 0.1, { tile: 0.8 });
+  B.box("woodDark", roomW, 0.55, 0.08, 0, 5.24, roomBack - 0.05, { tile: 0.8 });
+  for (const sx of [-1, 1]) {
+    B.box("woodDark", 0.08, 0.55, 2.8, sx * 3.0, 5.24, 5.7, { tile: 0.8 });
   }
-  B.box("gold", 6.9, 0.12, 0.24, 0, re + 0.92, 5.7, { tile: 0 });
-  B.gable("plaster", 2.8, 0.9, T, -3.0 + T / 2, re, 2);
-  B.gable("plaster", 2.8, 0.9, T, 3.0 - T / 2, re, 2);
 
   // right-wall shoji window, to break up the plaster and bring in light
   {
@@ -2055,8 +2080,10 @@ export function buildPavilion(M, ctx) {
   group.add(vase);
   B.box("gold", 0.32, 0.05, 0.32, 2.7, fy + 0.63, 5.55, { tile: 0 });
   // books/ceramics on the cabinet
-  for (const z of [4.95, 5.15, 5.75]) {
-    B.box("silk", 0.22, 0.16, 0.06, 2.7, fy + 0.71, z, { tile: 0 });
+  for (const [i, z] of [4.95, 5.15, 5.75].entries()) {
+    const mat = ["cloth", "linen", "woodDark"][i % 3];
+    B.box(mat, 0.18, 0.2, 0.05, 2.7, fy + 0.73, z, { tile: 0 });
+    B.box("gold", 0.19, 0.018, 0.055, 2.7, fy + 0.72, z, { tile: 0 });
   }
   // potted bamboo in the front-right corner
   {
