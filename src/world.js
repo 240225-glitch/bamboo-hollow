@@ -9,7 +9,7 @@ import { t } from "./i18n.js";
 export const QUALITY = {
   low:    { dpr: 1.0, renderScale: 0.8, clumps: 160, particles: 70,  shadow: 768,  span: 20, reflection: 0 },
   medium: { dpr: 1.0, renderScale: 0.9, clumps: 280, particles: 150, shadow: 768, span: 26, reflection: 0.42 },
-  high:   { dpr: 1.0, renderScale: 1.0, clumps: 320, particles: 220, shadow: 2048, span: 32, reflection: 0.62 },
+  high:   { dpr: 1.0, renderScale: 1.0, clumps: 320, particles: 220, shadow: 2048, span: 32, reflection: 0.72, reflectEvery: 1 },
 };
 
 /*
@@ -489,6 +489,10 @@ export function createWorld(scene, renderer, M, {
 
     const sunDir = new THREE.Vector3(...preset.sunOffset).normalize();
     sky.setPreset({ ...preset.sky, sunDir });
+    for (const fl of floatingLanterns) {
+      fl.shadeMat.emissiveIntensity = 0.08 + lanternScale * 0.42;
+      fl.light.intensity = 0.22 + lanternScale * 0.55;
+    }
     return preset;
   }
 
@@ -530,7 +534,7 @@ export function createWorld(scene, renderer, M, {
   const pathPts = [
     [[0, 15], [0.3, 10], [-0.3, 5], [0, -1.4], [0, -4.0]],
     [[0, -1.4], [-3, -2], [-6, -2.2], [-8.6, -2.4], [-10.0, -2.5]],
-    [[0, 2], [3.6, 4.2], [5.4, 5.8]],
+    [[0, 2], [3.6, 4.2], [4.1, 4.8]],
   ];
   {
     const geos = [];
@@ -657,20 +661,20 @@ export function createWorld(scene, renderer, M, {
   /* ---------------- rocks ---------------- */
   const rockGeo = new THREE.IcosahedronGeometry(1, 1);
   const rockCount = 54;
-  const rocks = new THREE.InstancedMesh(rockGeo, M.stoneDark, rockCount);
+  const rocks = new THREE.InstancedMesh(rockGeo, M.rock, rockCount);
   rocks.castShadow = true;
   rocks.receiveShadow = true;
   let placedRocks = 0;
   while (placedRocks < rockCount) {
     const a = Math.random() * Math.PI * 2;
-    const pondSide = placedRocks < 20;
-    const r = pondSide ? 3.85 + Math.random() * 1.25 : 7 + Math.random() * 38;
+    const pondSide = placedRocks < 12;
+    const r = pondSide ? 4.9 + Math.random() * 1.7 : 7 + Math.random() * 38;
     const x = pondSide ? pond.x + Math.cos(a) * r : Math.cos(a) * r;
     const z = pondSide ? pond.z + Math.sin(a) * r : Math.sin(a) * r;
     if (insideBuilding(x, z)) continue;
     if (!pondSide && insidePond(x, z, 0.4)) continue;
     const nearPond = Math.hypot(x - pond.x, z - pond.z) < pond.r + 2.8;
-    const s = pondSide ? 0.1 + Math.random() * 0.22 : (nearPond ? 0.18 + Math.random() * 0.22 : 0.2 + Math.random() * 0.55);
+    const s = pondSide ? 0.12 + Math.random() * 0.18 : (nearPond ? 0.18 + Math.random() * 0.22 : 0.2 + Math.random() * 0.55);
     dummy.position.set(x, s * 0.3, z);
     dummy.rotation.set(Math.random() * 3, Math.random() * 3, Math.random() * 3);
     dummy.scale.set(s * (1.2 + Math.random() * 0.6), s * (0.55 + Math.random() * 0.4), s * (1.1 + Math.random() * 0.5));
@@ -765,7 +769,7 @@ export function createWorld(scene, renderer, M, {
   // Boulders, pebbles and grass clumps sit on the slope and hide the polygon
   // seam. Several stones are deliberately half-submerged at the waterline.
   {
-    const rimMat = M.stone.clone();
+    const rimMat = M.rock;
     const rim = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(0.3, 0), rimMat, 46);
     const d = new THREE.Object3D();
     const c = new THREE.Color();
@@ -778,7 +782,7 @@ export function createWorld(scene, renderer, M, {
       d.scale.set(0.32 + Math.random() * 0.62, 0.16 + Math.random() * 0.24, 0.32 + Math.random() * 0.62);
       d.updateMatrix();
       rim.setMatrixAt(i, d.matrix);
-      c.setHSL(0.09 + Math.random() * 0.03, 0.06 + Math.random() * 0.08, 0.28 + Math.random() * 0.12);
+      c.setHSL(0.09 + Math.random() * 0.03, 0.05 + Math.random() * 0.07, 0.64 + Math.random() * 0.18);
       rim.setColorAt(i, c);
     }
     rim.instanceMatrix.needsUpdate = true;
@@ -787,12 +791,12 @@ export function createWorld(scene, renderer, M, {
     rim.castShadow = false;
     scene.add(rim);
 
-    const boulders = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), M.stoneDark, 5);
+    const boulders = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), M.rock, 5);
     for (let i = 0; i < 5; i++) {
-      const a = Math.random() * Math.PI * 2;
+      const a = Math.PI * (0.80 + Math.random() * 0.85);
       const off = 0.55 + Math.random() * 0.45;
       const r = pondEdge(a) + off;
-      const sc = 0.18 + Math.random() * 0.22;
+      const sc = 0.16 + Math.random() * 0.19;
       d.position.set(pond.x + Math.cos(a) * r, bankYAt(off) + sc * 0.15, pond.z + Math.sin(a) * r);
       d.rotation.set(Math.random() * 0.6, Math.random() * Math.PI * 2, Math.random() * 0.6);
       d.scale.set(sc * (1.1 + Math.random() * 0.5), sc * (0.55 + Math.random() * 0.35), sc * (1.0 + Math.random() * 0.4));
@@ -805,7 +809,7 @@ export function createWorld(scene, renderer, M, {
     scene.add(boulders);
 
     // A gravel fringe breaks the dark wet band at the waterline.
-    const pebbleMat = M.stone.clone();
+    const pebbleMat = M.rock;
     const pebbles = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(0.1, 0), pebbleMat, 220);
     for (let i = 0; i < 220; i++) {
       const a = Math.random() * Math.PI * 2;
@@ -817,7 +821,7 @@ export function createWorld(scene, renderer, M, {
       d.scale.set(sc, sc * (0.45 + Math.random() * 0.3), sc);
       d.updateMatrix();
       pebbles.setMatrixAt(i, d.matrix);
-      c.setHSL(0.09, 0.05 + Math.random() * 0.06, 0.26 + Math.random() * 0.16);
+      c.setHSL(0.09, 0.04 + Math.random() * 0.06, 0.52 + Math.random() * 0.16);
       pebbles.setColorAt(i, c);
     }
     pebbles.instanceMatrix.needsUpdate = true;
@@ -839,7 +843,7 @@ export function createWorld(scene, renderer, M, {
       d.scale.set(sc, sc * (0.4 + Math.random() * 0.25), sc);
       d.updateMatrix();
       shorePebbles.setMatrixAt(i, d.matrix);
-      c.setHSL(0.09, 0.04 + Math.random() * 0.06, 0.24 + Math.random() * 0.14);
+      c.setHSL(0.09, 0.04 + Math.random() * 0.06, 0.44 + Math.random() * 0.14);
       shorePebbles.setColorAt(i, c);
     }
     shorePebbles.instanceMatrix.needsUpdate = true;
@@ -1054,6 +1058,7 @@ export function createWorld(scene, renderer, M, {
     uWaterColor: { value: new THREE.Color(0x1f4b43) },
     uRippleScale: { value: 30.0 },
     uHasReflection: { value: 1 },
+    uReflectionGain: { value: 1 },
   };
   const reflectionMat = new THREE.ShaderMaterial({
     uniforms: waterUniforms,
@@ -1072,7 +1077,7 @@ export function createWorld(scene, renderer, M, {
       uniform sampler2D tReflection, tRipple, tNormal;
       uniform vec2 uResolution, uCenter;
       uniform vec3 uCamera, uSunDir, uSunColor, uWaterColor;
-      uniform float uTime, uRadius, uStrength, uSunPower, uRippleScale, uHasReflection;
+      uniform float uTime, uRadius, uStrength, uSunPower, uRippleScale, uHasReflection, uReflectionGain;
       varying vec3 vWorld;
       void main() {
         vec2 ruv = (vWorld.xz - uCenter) / (2.0 * uRadius) + 0.5;
@@ -1093,24 +1098,25 @@ export function createWorld(scene, renderer, M, {
         vec2 uv = gl_FragCoord.xy / uResolution;
         uv += N.xz * (0.0065 + 0.0130 * (1.0 - theta));
         vec3 refl = texture2D(tReflection, clamp(uv, 0.002, 0.998)).rgb;
-        refl = mix(vec3(0.18, 0.27, 0.26), refl, uHasReflection);
+        refl = mix(vec3(0.09, 0.15, 0.14), refl, uHasReflection) * uReflectionGain;
         vec3 H = normalize(V + normalize(uSunDir));
         float spec = pow(max(dot(N, H), 0.0), 280.0) * 1.5;
-        float ring = smoothstep(0.004, 0.055, abs(h));
+        float ring = smoothstep(0.010, 0.060, abs(h));
         float foam = smoothstep(0.015, 0.120, abs(lap));
         float waveEdge = smoothstep(0.025, 0.110, length(vec2(hR - hL, hU - hD)));
         vec3 scatter = uWaterColor * (0.58 + 0.42 * theta);
         vec3 surface = vec3(0.06) + refl * 0.80 + uWaterColor * 0.34 + uSunColor * spec * uSunPower;
         vec3 col = mix(scatter, surface, reflectance * uStrength);
         float crestFade = 0.30 + 0.70 * clamp(uSunPower, 0.0, 1.0);
-        float crest = (ring * 0.015 + foam * 0.010 + waveEdge * 0.028) * crestFade;
+        float crest = (ring * 0.012 + foam * 0.008 + waveEdge * 0.020)
+          * crestFade * (0.78 + 0.22 * micro.x);
         col += vec3(0.44, 0.58, 0.51) * crest;
         float alpha = mix(0.38, 0.80, reflectance * uStrength);
-        alpha += (ring * 0.008 + foam * 0.006 + waveEdge * 0.014) * crestFade;
+        alpha += (ring * 0.006 + foam * 0.004 + waveEdge * 0.010) * crestFade;
         // Let the surface dissolve into the pebble bank instead of ending on a
         // bright transparent rim.
-        float edgeFade = 1.0 - smoothstep(uRadius - 0.06, uRadius + 0.22,
-          length(vWorld.xz - uCenter)) * 0.92;
+        float edgeFade = 1.0 - smoothstep(uRadius - 0.30, uRadius + 0.20,
+          length(vWorld.xz - uCenter)) * 0.98;
         gl_FragColor = vec4(col, clamp(alpha * edgeFade, 0.0, 0.84));
       }
     `,
@@ -1121,6 +1127,7 @@ export function createWorld(scene, renderer, M, {
   reflectionMesh.layers.set(1);
   scene.add(reflectionMesh);
   let reflectionScale = 0.55;
+  let reflectionEvery = 1;
   let reflectionFrame = 0;
   let reflectionDirty = true;
   let pondWasVisible = true;
@@ -1155,7 +1162,7 @@ export function createWorld(scene, renderer, M, {
       reflectionDirty = true;
     }
     reflectionFrame++;
-    if (!reflectionDirty && reflectionFrame % 2 !== 0) return;
+    if (!reflectionDirty && reflectionFrame % reflectionEvery !== 0) return;
     reflectionDirty = false;
     renderer.getDrawingBufferSize(reflectionSize);
     const rw = Math.max(256, Math.floor(reflectionSize.x * reflectionScale));
@@ -1235,37 +1242,59 @@ export function createWorld(scene, renderer, M, {
   reeds.castShadow = false;
   scene.add(reeds, reedHeads);
 
-  // A few iris flowers on the far bank add colour without another draw call per bloom.
+  // A few iris flowers on the far bank add colour without another draw call
+  // per bloom. A five-petal cluster reads as a flower at pond distance, where
+  // the old single lavender cone read as a traffic cone.
   {
     const irisCount = 9;
     const stemGeo = new THREE.CylinderGeometry(0.008, 0.012, 0.5, 4);
     stemGeo.translate(0, 0.25, 0);
     const stems = new THREE.InstancedMesh(stemGeo, reedMat, irisCount);
-    const bloomGeo = new THREE.ConeGeometry(0.07, 0.16, 5);
-    bloomGeo.translate(0, 0.08, 0);
+    const petalGeos = [];
+    for (let p = 0; p < 5; p++) {
+      const g = new THREE.ConeGeometry(0.032, 0.105, 4);
+      g.translate(0, 0.052, 0);
+      g.rotateX(0.92);
+      g.rotateY((p / 5) * Math.PI * 2);
+      petalGeos.push(g);
+    }
+    const bloomGeo = mergeGeometries(petalGeos, false);
+    petalGeos.forEach((g) => g.dispose());
     const blooms = new THREE.InstancedMesh(bloomGeo, new THREE.MeshStandardMaterial({
-      color: 0x7d6bb5, roughness: 0.7, emissive: 0x160d2e, emissiveIntensity: 0.25,
+      color: 0x9a86c7, roughness: 0.72, emissive: 0x1c1034, emissiveIntensity: 0.22,
+      side: THREE.DoubleSide,
     }), irisCount);
+    const centers = new THREE.InstancedMesh(
+      new THREE.SphereGeometry(0.022, 6, 4),
+      new THREE.MeshStandardMaterial({ color: 0xe8c76a, roughness: 0.6, emissive: 0x3a2606, emissiveIntensity: 0.3 }),
+      irisCount,
+    );
     for (let i = 0; i < irisCount; i++) {
-      let a = Math.PI * 0.5 + Math.random() * Math.PI * 0.9;
+      const a = Math.PI * (0.85 + Math.random() * 0.80);
       const off = 0.28 + Math.random() * 0.38;
       const r = pondEdge(a) + off;
       const x = pond.x + Math.cos(a) * r;
       const z = pond.z + Math.sin(a) * r;
       const baseY = bankYAt(off);
+      const hs = 0.8 + Math.random() * 0.45;
       dummy.position.set(x, baseY, z);
       dummy.rotation.set(0, Math.random() * 3, 0);
-      dummy.scale.set(1, 0.9 + Math.random() * 0.4, 1);
+      dummy.scale.set(1, hs, 1);
       dummy.updateMatrix();
       stems.setMatrixAt(i, dummy.matrix);
-      dummy.position.y = baseY + 0.46;
-      dummy.scale.set(1, 1, 1);
+      dummy.position.y = baseY + 0.5 * hs + 0.012;
+      dummy.rotation.set(0, Math.random() * Math.PI * 2, 0);
+      dummy.scale.setScalar(0.9 + Math.random() * 0.25);
       dummy.updateMatrix();
       blooms.setMatrixAt(i, dummy.matrix);
+      dummy.position.y = baseY + 0.5 * hs + 0.018;
+      dummy.updateMatrix();
+      centers.setMatrixAt(i, dummy.matrix);
     }
     stems.instanceMatrix.needsUpdate = true;
     blooms.instanceMatrix.needsUpdate = true;
-    scene.add(stems, blooms);
+    centers.instanceMatrix.needsUpdate = true;
+    scene.add(stems, blooms, centers);
   }
 
   // Lily pads: one InstancedMesh instead of 14 separate meshes.
@@ -1334,7 +1363,7 @@ export function createWorld(scene, renderer, M, {
   const floatingLanterns = [];
   {
     const shadeMat = new THREE.MeshStandardMaterial({
-      color: 0xf3e4c2, emissive: new THREE.Color(0xffb46a), emissiveIntensity: 0.9,
+      color: 0xe9d8ba, emissive: new THREE.Color(0xffb46a), emissiveIntensity: 0.55,
       roughness: 0.9, side: THREE.DoubleSide,
     });
     const glowTex = makeGlowTexture();
@@ -1361,7 +1390,7 @@ export function createWorld(scene, renderer, M, {
       g.add(halo);
       g.position.set(pond.x + ox, 0.065, pond.z + oz);
       scene.add(g);
-      floatingLanterns.push({ group: g, light, halo, phase });
+      floatingLanterns.push({ group: g, light, halo, phase, shadeMat });
     }
   }
 
@@ -1724,6 +1753,7 @@ export function createWorld(scene, renderer, M, {
   function setQuality(name) {
     const preset = QUALITY[name] || QUALITY.medium;
     reflectionScale = preset.reflection ?? 0.55;
+    reflectionEvery = preset.reflectEvery ?? 2;
     // Keep the surface shader on every quality tier: with no mirror texture
     // it falls back to a sky-tinted scatter, so ripples and sun glints still
     // survive on low instead of flattening to a plain teal disc.
@@ -1950,6 +1980,11 @@ export function createWorld(scene, renderer, M, {
     M.waterNormal.offset.x = (M.waterNormal.offset.x + dt * 0.008) % 1;
     M.waterNormal.offset.y = (M.waterNormal.offset.y + dt * 0.005) % 1;
     caustic.material.opacity = timeName === "night" ? 0.015 : 0.045;
+    // The night reflection camera sees the bright moonlit sky/plaza and made
+    // the pond read as a milky panel. Dim the mirror and the surface blend at
+    // night while keeping the ripples and lantern glints readable.
+    waterUniforms.uReflectionGain.value = timeName === "night" ? 0.42 : timeName === "dusk" ? 0.78 : 1.0;
+    waterUniforms.uStrength.value = timeName === "night" ? 0.72 : timeName === "dusk" ? 0.90 : 1.0;
     waterUniforms.uTime.value = time;
     waterUniforms.uWaterColor.value.setHex(
       timeName === "night" ? 0x0e3029 : timeName === "dusk" ? 0x173d35 : 0x1f4b43,

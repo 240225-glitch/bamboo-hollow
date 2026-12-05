@@ -150,6 +150,43 @@ function makeWaterNormal() {
   return t;
 }
 
+/* Mottled, cracked stone for the pond boulders. The paving-stone texture
+ * has an obvious rectangular grid and stretched UVs when wrapped around an
+ * icosahedron; this small procedural map reads as natural rock instead. */
+function makeRockTexture() {
+  return canvasTex(256, (ctx, s) => {
+    ctx.fillStyle = "#817b6c";
+    ctx.fillRect(0, 0, s, s);
+    for (let i = 0; i < 520; i++) {
+      const x = Math.random() * s;
+      const y = Math.random() * s;
+      const r = 2 + Math.random() * 26;
+      const v = 80 + Math.random() * 80 | 0;
+      ctx.fillStyle = `rgba(${v},${v - 4},${v - 12},${0.04 + Math.random() * 0.10})`;
+      ctx.beginPath();
+      ctx.ellipse(x, y, r, r * (0.4 + Math.random() * 0.8), Math.random() * Math.PI, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    for (let i = 0; i < 20; i++) {
+      ctx.strokeStyle = `rgba(40,39,34,${0.10 + Math.random() * 0.14})`;
+      ctx.lineWidth = 0.7 + Math.random() * 2.0;
+      ctx.beginPath();
+      ctx.moveTo(Math.random() * s, Math.random() * s);
+      ctx.bezierCurveTo(
+        Math.random() * s, Math.random() * s,
+        Math.random() * s, Math.random() * s,
+        Math.random() * s, Math.random() * s,
+      );
+      ctx.stroke();
+    }
+    for (let i = 0; i < 4200; i++) {
+      const v = 60 + Math.random() * 110 | 0;
+      ctx.fillStyle = `rgba(${v},${v},${v - 6},${0.10 + Math.random() * 0.25})`;
+      ctx.fillRect(Math.random() * s, Math.random() * s, 1, 1);
+    }
+  }, { repeat: [1.6, 1.6] });
+}
+
 /* leaf atlas */
 function makeLeafAtlas(seed = 0) {
   return canvasTex(512, (ctx, s) => {
@@ -256,6 +293,13 @@ export function createMaterials() {
     silk: new THREE.MeshStandardMaterial({ color: 0x8f2b2b, roughness: 0.88 }),
     linen: new THREE.MeshStandardMaterial({ color: 0xd8cfb4, roughness: 0.95 }),
     waterNormal,
+    rock: new THREE.MeshStandardMaterial({
+      map: makeRockTexture(),
+      color: 0x8a857a,
+      roughness: 1,
+      metalness: 0,
+      envMapIntensity: 0.22,
+    }),
   };
 
   // leaf materials — three variants share the same instancing code

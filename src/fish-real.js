@@ -187,7 +187,6 @@ export function createFishSchool({ scene, M: _materials, pond, count = 6 }) {
 
     // The model is 1.91 units nose-to-tail on +Z; clamp extreme files.
     const unitLength = Math.max(size.z, 0.001);
-    const unitBodyTop = 0.30; // local Y of the back, below the tall dorsal fin
 
     let sourceMaterial = null;
     template.traverse((o) => {
@@ -226,10 +225,17 @@ export function createFishSchool({ scene, M: _materials, pond, count = 6 }) {
       inner.scale.setScalar(scale);
       fish.root.add(inner);
 
-      // Sit the patterned back just under the waterline so the koi body is
-      // tinted by the surface rather than reading as a sticker on top; the
-      // dorsal ridge still catches the light just below the water.
-      fish.baseY = surfaceY - 0.015 - unitBodyTop * scale;
+      // Measure the loaded mesh rather than trusting a hand-authored body
+      // height: keep the whole fish, including the dorsal fin, 1.2 cm below
+      // the waterline so it reads as submerged and not as a sticker.
+      fish.root.position.y = 0;
+      fish.root.updateMatrixWorld(true);
+      const bodyBox = new THREE.Box3().setFromObject(inner);
+      const topLocal = bodyBox.max.y - fish.root.position.y;
+      // The body-wave shader and the pitch/roll pose lift the extremities
+      // beyond the bind-pose box, so sink a little further than the static
+      // top measurement. This keeps the dorsal ridge under the waterline.
+      fish.baseY = surfaceY - 0.085 - topLocal;
       fish.cruise = fish.baseY;
       fish.root.position.y = fish.baseY;
 
@@ -289,7 +295,7 @@ export function createFishSchool({ scene, M: _materials, pond, count = 6 }) {
       const bob = Math.sin(t * 1.18 + fish.phase) * fish.bobAmp
         + Math.sin(t * 0.47 + fish.phase * 2.1) * fish.bobAmp * 0.55
         + Math.sin(t * 2.7 + fish.phase) * 0.003 * feed;
-      const y = fish.baseY + bob + feed * 0.012;
+      const y = fish.baseY + bob + feed * 0.006;
 
       fish.root.position.set(x, y, z);
 
