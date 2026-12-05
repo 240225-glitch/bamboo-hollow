@@ -264,6 +264,10 @@ python3 scripts/combat-smoke.py         # 另一个终端（需要 Playwright + 
 
 水池采用 three.js 官方 `Water` / `Reflector` 的菲涅耳反射与太阳高光模型，加上 `webgl_gpgpu_water` 的 GPU 波纹高度场：256×256 半浮点纹理里用阻尼波动方程传播涟漪，实时梯度扰动反射和镜面高光。池岸改成不规则半径的斜坡土岸，配湿石、卵石、苔藓和草丛，不再是平地挖一个圆洞；锦鲤仍在半透明水体下方可见。
 
+## 家具 / Furniture
+
+床、椅子、餐桌、书架和柜子已经换成 Poly Haven 的免费 CC0 建模（Meshopt 压缩 GLB），从 `assets/models/furniture/` 异步加载，按房间槽位缩放、调色并生成碰撞盒；原来的程序化床/桌/椅子几何已删除。完整来源见 `assets/models/furniture/CREDITS.md`。
+
 ## 说明 / Notes
 
 - 场景主体使用程序化几何与 Canvas 贴图；地面、木材、瓦片、竹子等 PBR 贴图来自 ambientCG（CC0）。

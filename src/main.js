@@ -4,6 +4,7 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { createMaterials, loadHDRI } from "./assets.js";
 import { createWorld, QUALITY, TIME_PRESETS, TIME_ORDER } from "./world.js";
 import { buildHouse, buildPavilion } from "./houses.js";
+import { loadFurnitureTemplates, placeFurniture } from "./furniture.js";
 import { Animal } from "./animals.js";
 import { Player } from "./controls.js";
 import { Interactions } from "./interact.js";
@@ -1036,6 +1037,27 @@ async function boot() {
 
   pointLights = [];
   scene.traverse((o) => { if (o.isPointLight && !o.userData.viewLight) pointLights.push(o); });
+
+  // Free CC0 furniture is loaded after the houses are registered. Slots are
+  // in house-local coordinates, so the same bed/table/chair set can dress
+  // both the retreat and the rebuilt pavilion.
+  loadFurnitureTemplates().then((templates) => {
+    for (const h of houses) {
+      for (const slot of h.furnitureSlots || []) {
+        const placed = placeFurniture(templates[slot.type], h.group, slot);
+        if (!placed) continue;
+        if (slot.type === "chair") continue;
+        const box = placed.worldBox;
+        const center = box.getCenter(new THREE.Vector3());
+        const size = box.getSize(new THREE.Vector3());
+        houseColliders.push({
+          x: center.x, y: center.y, z: center.z,
+          w: size.x, h: size.y, d: size.z,
+          ry: 0, solid: true, walkable: false,
+        });
+      }
+    }
+  }).catch((err) => console.warn("[furniture] load failed", err));
 
   const chestItem = houses[0]?.items.find((i) => i.id === "chest");
   const chestSlip = chestItem

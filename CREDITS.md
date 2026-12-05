@@ -68,9 +68,23 @@ HDRI:
 
 - `sunny_vondelpark_1k.hdr` — [Poly Haven](https://polyhaven.com/) — CC0
 
+## Furniture
+
+The indoor bed, chairs, table, bookshelf and cabinet are free CC0 assets from Poly Haven, imported as Meshopt-compressed GLBs:
+
+- [vintage day bed](https://polyhaven.com/a/vintage_day_bed) — CC0-1.0
+- [painted wooden cabinet 02](https://polyhaven.com/a/painted_wooden_cabinet_02) — CC0-1.0
+- [dining chair 02](https://polyhaven.com/a/dining_chair_02) — CC0-1.0
+- [dining table](https://polyhaven.com/a/dining_table) — CC0-1.0
+- [wooden bookshelf worn](https://polyhaven.com/a/wooden_bookshelf_worn) — CC0-1.0
+
+Full derivative notes: `assets/models/furniture/CREDITS.md`.
+The Meshopt decoder is part of [meshoptimizer](https://github.com/zeux/meshoptimizer), MIT.
+
 ## Libraries
 
 - three.js r169 — MIT License
+- meshoptimizer / Meshopt decoder — MIT License
 - GLTFLoader / RGBELoader / postprocessing passes — part of three.js examples, MIT
 - Water: the GPU ripple height-field is adapted from the three.js `webgl_gpgpu_water` example (MIT, https://github.com/mrdoob/three.js/blob/dev/examples/webgl_gpgpu_water.html); the planar reflection, Fresnel reflectance and sun-glint surface follow `Water.js` / `Reflector.js` (MIT, https://github.com/mrdoob/three.js/blob/dev/examples/jsm/objects/Water.js and .../Reflector.js). The procedural shore/rock textures and the integration are original; three.js retains its MIT attribution.
 

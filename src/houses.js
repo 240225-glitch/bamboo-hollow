@@ -871,28 +871,8 @@ export function buildHouse(opts) {
     }
   }
 
-  // low table
-  const tableY = y0 + 0.17;
-  B.box("woodFloor", 1.15, 0.08, 0.72, 0, tableY + 0.28, 0.2, { tile: 0.8 });
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-    B.box("woodDark", 0.07, 0.3, 0.07, sx * 0.48, tableY + 0.15, 0.2 + sz * 0.27, { tile: 0.6 });
-  }
-  // cushions
-  for (const [x, z] of [[-0.75, 0.2], [0.75, 0.2]]) {
-    B.box("cloth", 0.55, 0.09, 0.55, x, y0 + 0.09, z, { tile: 0.8 });
-  }
-  // tea set
-  const teapot = new THREE.Mesh(new THREE.SphereGeometry(0.11, 16, 12), M.ceramic);
-  teapot.scale.set(1, 0.75, 1);
-  teapot.position.set(0, tableY + 0.39, 0.2);
-  teapot.castShadow = true;
-  group.add(teapot);
-  for (const [x, z] of [[-0.22, 0.05], [0.22, 0.05]]) {
-    const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.035, 0.06, 12), M.ceramic);
-    cup.position.set(x, tableY + 0.36, z);
-    cup.castShadow = true;
-    group.add(cup);
-  }
+  // The 1F table, chairs and tea things are free GLB furniture loaded by
+  // main.js into the slots returned from this builder.
 
   // darker inner plaster + wood wainscoting: breaks up the large white surfaces
   B.box("plasterInterior", w - 0.16, wallTop - y0 - 0.02, 0.02, 0, (wallTop + y0) / 2, backZ + 0.1, { tile: 2 });
@@ -937,9 +917,6 @@ export function buildHouse(opts) {
   B.box("cloth", 2.7, 0.03, 1.9, 0, y0 + 0.05, 0.2, { tile: 1.2 });
   B.box("gold", 2.74, 0.015, 0.04, 0, y0 + 0.065, -0.74, { tile: 0 });
   B.box("gold", 2.74, 0.015, 0.04, 0, y0 + 0.065, 1.14, { tile: 0 });
-  for (const [x, z] of [[0, -0.5], [0, 0.9]]) {
-    B.box("cloth", 0.55, 0.08, 0.55, x, y0 + 0.085, z, { tile: 0.8 });
-  }
   // Stone genkan strip inside the door hides the exposed timber floor and
   // gives the entrance a believable shoe-changing threshold.
   B.box("stoneDark", 3.0, 0.035, 0.86, 0, y0 + 0.04, frontZ - 0.53, { tile: 1.0 });
@@ -977,16 +954,6 @@ export function buildHouse(opts) {
     B.box("woodDark", 0.06, 0.05, 0.58, -w / 2 + 0.13, 2.58, 1.75, { tile: 0 });
     B.box("woodDark", 0.06, 0.05, 0.58, -w / 2 + 0.13, 1.46, 1.75, { tile: 0 });
   }
-  // low cabinet on the right back wall
-  B.box("woodDark", 1.05, 0.55, 0.42, w / 2 - 0.8, y0 + 0.28, backZ + 0.35, { tile: 0.8 });
-  B.box("gold", 1.1, 0.03, 0.45, w / 2 - 0.8, y0 + 0.57, backZ + 0.35, { tile: 0 });
-  for (const x of [w / 2 - 1.1, w / 2 - 0.5]) {
-    const vaseJar = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 0.2, 10), M.ceramic);
-    vaseJar.position.set(x, y0 + 0.68, backZ + 0.35);
-    vaseJar.castShadow = true;
-    group.add(vaseJar);
-  }
-  B.box("silk", 0.18, 0.12, 0.24, w / 2 - 1.45, y0 + 0.66, backZ + 0.35, { tile: 0 });
   // potted bamboo + paper floor lamp
   {
     const plant = makePottedBamboo(M, 0.95);
@@ -1091,7 +1058,7 @@ export function buildHouse(opts) {
   group.add(chest);
   B.collider(1.0, 0.55, 0.62, chest.position.x, chest.position.y + 0.275, chest.position.z);
 
-  // upper room: ceiling, futon, side table and a soft lamp
+  // upper room: ceiling, free bed slot, side table and a soft lamp
   B.box("wood", w + 0.04, 0.06, d + 0.04, 0, secondTop - 0.14, 0, { tile: 1.3 });
   B.box("ceiling", w - 0.04, 0.03, d - 0.04, 0, secondTop - 0.225, 0, { tile: 1.1 });
   // A heavier inner crown covers the ceiling/wall seam; the thin cornice
@@ -1112,46 +1079,12 @@ export function buildHouse(opts) {
     B.box("woodDark", 0.06, 0.18, d, sx * (w / 2 - 0.08), secondTop - 0.18, 0, { tile: 0.8 });
   }
   B.box("woodDark", w, 0.18, 0.06, 0, secondTop - 0.18, backZ + 0.08, { tile: 0.8 });
-  // futon on the left rear side
-  B.box("cloth", 1.7, 0.16, 2.1, -w / 2 + 1.35, wallTop + 0.10, -d / 2 + 1.8, { tile: 1.0 });
-  B.box("linen", 1.58, 0.08, 1.4, -w / 2 + 1.35, wallTop + 0.21, -d / 2 + 1.55, { tile: 0.9 });
-  B.box("silk", 1.58, 0.1, 0.34, -w / 2 + 1.35, wallTop + 0.24, -d / 2 + 2.0, { tile: 0.9 });
-  B.box("paper", 0.55, 0.12, 0.32, -w / 2 + 1.35, wallTop + 0.24, -d / 2 + 0.78, { tile: 0.6 });
-  // low side table next to the futon
-  B.box("woodFloor", 0.62, 0.07, 0.46, -w / 2 + 2.95, wallTop + 0.38, -d / 2 + 1.6, { tile: 0.6 });
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-    B.box("woodDark", 0.06, 0.36, 0.06, sx * 0.22 - w / 2 + 2.95, wallTop + 0.18, sz * 0.14 - d / 2 + 1.6, { tile: 0.5 });
-  }
-  // a folded robe and a book on the table
-  B.box("silk", 0.34, 0.05, 0.26, -w / 2 + 2.95, wallTop + 0.44, -d / 2 + 1.55, { tile: 0 });
-  B.box("paper", 0.24, 0.04, 0.17, -w / 2 + 2.95, wallTop + 0.43, -d / 2 + 1.78, { tile: 0 });
+  // The 2F bed and side table are free GLB furniture loaded into slots.
   // upper wall scroll + low shelf
   const upperScroll = makeWallScroll(M, upperScrollText[0], upperScrollText[1], 0.62, 1.24);
   B.box("woodDark", 0.8, 1.4, 0.03, 0, wallTop + 1.72, backZ + 0.19, { tile: 0 });
   upperScroll.position.set(0, wallTop + 1.72, backZ + 0.22);
   group.add(upperScroll);
-  // Narrow open shelf (the old solid block hid its own contents).
-  {
-    const sx = -w / 2 + 0.36;
-    const sz = 2.0;
-    for (const y of [0.02, 0.37, 0.72, 1.07]) {
-      B.box("woodDark", 0.42, 0.035, 0.32, sx, wallTop + y, sz, { tile: 0.5 });
-    }
-    for (const dz of [-0.15, 0.15]) {
-      B.box("woodDark", 0.42, 1.08, 0.035, sx, wallTop + 0.54, sz + dz, { tile: 0.6 });
-    }
-    B.box("silk", 0.26, 0.06, 0.18, sx, wallTop + 0.075, sz + 0.02, { tile: 0 });
-    B.box("linen", 0.26, 0.06, 0.18, sx, wallTop + 0.425, sz - 0.02, { tile: 0 });
-    B.box("silk", 0.24, 0.06, 0.16, sx, wallTop + 0.775, sz + 0.01, { tile: 0 });
-    for (const [dz, h] of [[-0.07, 0.11], [0.06, 0.15]]) {
-      const jar = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.05, h, 9), M.ceramic);
-      jar.position.set(sx - 0.08, wallTop + 0.04 + h / 2, sz + dz);
-      group.add(jar);
-    }
-    const topJar = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.075, 0.17, 10), M.ceramic);
-    topJar.position.set(sx, wallTop + 1.19, sz);
-    group.add(topJar);
-  }
   // Back-wall shoji window on the right of the scroll.
   {
     const bx = 1.9;
@@ -1221,38 +1154,6 @@ export function buildHouse(opts) {
   const waterPot = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.08, 10), M.ceramic);
   waterPot.position.set(-3.18, wallTop + 0.42, 1.22);
   group.add(waterPot);
-  // stool in front of the desk
-  B.box("woodDark", 0.34, 0.05, 0.34, -2.98, wallTop + 0.31, 0.9, { tile: 0.5 });
-  for (const [sx2, sz2] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
-    B.box("woodDark", 0.045, 0.28, 0.045, -2.98 + sx2 * 0.13, wallTop + 0.14, 0.9 + sz2 * 0.13, { tile: 0.4 });
-  }
-  B.box("cloth", 0.3, 0.05, 0.3, -2.98, wallTop + 0.36, 0.9, { tile: 0.5 });
-  // Tea table and two cushions in the centre of the rug.
-  B.box("lacquer", 0.9, 0.06, 0.64, -0.15, wallTop + 0.32, 0.9, { tile: 0.6 });
-  for (const [sx2, sz2] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
-    B.box("woodDark", 0.055, 0.28, 0.055, -0.15 + sx2 * 0.36, wallTop + 0.14, 0.9 + sz2 * 0.22, { tile: 0 });
-  }
-  for (const cz of [0.25, 1.55]) {
-    B.box("cloth", 0.5, 0.08, 0.5, -0.15, wallTop + 0.06, cz, { tile: 0.6 });
-  }
-  const upperPot = new THREE.Mesh(new THREE.SphereGeometry(0.095, 14, 10), M.ceramic);
-  upperPot.scale.set(1, 0.72, 1);
-  upperPot.position.set(-0.15, wallTop + 0.435, 0.9);
-  group.add(upperPot);
-  for (const dx of [-0.18, 0.18]) {
-    const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.03, 0.055, 10), M.ceramic);
-    cup.position.set(-0.15 + dx, wallTop + 0.38, 0.72);
-    group.add(cup);
-  }
-  // Low headboard console tucked behind the futon.
-  B.box("woodDark", 1.55, 0.42, 0.28, -w / 2 + 1.35, wallTop + 0.21, -d / 2 + 0.24, { tile: 0.7 });
-  B.box("woodFloor", 1.6, 0.04, 0.32, -w / 2 + 1.35, wallTop + 0.43, -d / 2 + 0.24, { tile: 0.6 });
-  for (const dx of [-0.45, 0, 0.45]) {
-    B.box("gold", 0.03, 0.03, 0.03, -w / 2 + 1.35 + dx, wallTop + 0.31, -d / 2 + 0.39, { tile: 0 });
-  }
-  B.box("linen", 0.45, 0.06, 0.22, -w / 2 + 1.55, wallTop + 0.49, -d / 2 + 0.24, { tile: 0 });
-  B.box("silk", 0.28, 0.05, 0.18, -w / 2 + 2.05, wallTop + 0.49, -d / 2 + 0.24, { tile: 0 });
-
   // upper-room inner plaster + wainscoting
   B.box("plasterInterior", w - 0.16, secondTop - wallTop - 0.02, 0.02, 0, (secondTop + wallTop) / 2, backZ + 0.1, { tile: 2 });
   B.box("woodDark", w - 0.12, 1.0, 0.05, 0, wallTop + 0.52, backZ + 0.12, { tile: 1.4 });
@@ -1338,7 +1239,7 @@ export function buildHouse(opts) {
     action: () => {
       const p = new THREE.Vector3();
       group.localToWorld(p.copy(local(0, y0, 1.35)));
-      ctx.player.sitAt(p, group.rotation.y + Math.PI, 1.0);
+      ctx.player.sitAt(p, group.rotation.y, 1.0);
       return "line.sit";
     },
   });
@@ -1386,8 +1287,26 @@ export function buildHouse(opts) {
     lid.rotation.x += ((state.chestOpen ? -1.35 : 0) - lid.rotation.x) * k;
   }
 
+  const furnitureSlots = [
+    // 1F tea table and three chairs
+    { type: "table", x: 0, y: y0, z: 0.2, ry: 0, scale: [0.62, 0.54, 0.58], tint: 0x8a6a4a },
+    { type: "chair", x: -1.0, y: y0, z: 0.2, ry: Math.PI / 2, scale: 0.92, tint: 0x5a3c2b },
+    { type: "chair", x: 1.0, y: y0, z: 0.2, ry: -Math.PI / 2, scale: 0.92, tint: 0x5a3c2b },
+    { type: "chair", x: 0, y: y0, z: 1.28, ry: Math.PI, scale: 0.92, tint: 0x5a3c2b },
+    // 2F bed, tea table and chairs
+    { type: "bed", x: -w / 2 + 0.55, y: wallTop, z: -d / 2 + 1.08, ry: Math.PI / 2, scale: [1.03, 0.84, 1.05], tint: 0x7a5b45 },
+    { type: "table", x: -0.15, y: wallTop, z: 0.9, ry: 0, scale: [0.56, 0.54, 0.54], tint: 0x8a6a4a },
+    { type: "chair", x: -1.22, y: wallTop, z: 0.9, ry: Math.PI / 2, scale: 0.90, tint: 0x5a3c2b },
+    { type: "chair", x: 0.92, y: wallTop, z: 0.9, ry: -Math.PI / 2, scale: 0.90, tint: 0x5a3c2b },
+    // writing-desk chair + bookshelf
+    { type: "chair", x: -2.78, y: wallTop, z: 0.9, ry: -Math.PI / 2, scale: 0.90, tint: 0x5a3c2b },
+    { type: "bookshelf", x: -w / 2 + 0.42, y: wallTop, z: 2.0, ry: Math.PI / 2, scale: [0.78, 0.78, 0.78], tint: 0x8a6a4a },
+    // 1F storage cabinet
+    { type: "cabinet", x: w / 2 - 0.78, y: y0, z: backZ + 0.38, ry: 0, scale: [0.86, 0.68, 0.74], tint: 0x5a4030 },
+  ];
+
   return {
-    group, colliders: B.colliders, items, update, state,
+    group, colliders: B.colliders, items, update, state, furnitureSlots,
     anchorPoint(localVec) {
       const p = new THREE.Vector3();
       group.localToWorld(p.copy(localVec));
