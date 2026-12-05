@@ -1444,6 +1444,25 @@ export function buildPavilion(M, ctx) {
 
   h.name = "凌云阁";
 
+  // The larger shell outgrows the standard house's four corner washes;
+  // two central ceiling fills per floor keep the middle of 凌云阁 readable.
+  for (const ly of [wallTop - 0.45, secondTop - 0.45]) {
+    const wash = new THREE.PointLight(0xffd2a0, 10.0, 6.5, 1.2);
+    wash.position.set(0, ly, 0);
+    h.group.add(wash);
+  }
+
+  // Use the pavilion-specific scroll line while keeping the shared entrance
+  // discovery callback.
+  const scrollItem = h.items.find((item) => item.id === "scroll");
+  if (scrollItem) {
+    const baseScroll = scrollItem.action;
+    scrollItem.action = () => {
+      baseScroll();
+      return "line.scroll.luxury";
+    };
+  }
+
   // Keep the old pavilion's music-box interaction on the tea table.
   const y0 = 0.34;
   const musicBox = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.18, 0.22), M.gold);
