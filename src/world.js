@@ -490,8 +490,8 @@ export function createWorld(scene, renderer, M, {
     const sunDir = new THREE.Vector3(...preset.sunOffset).normalize();
     sky.setPreset({ ...preset.sky, sunDir });
     for (const fl of floatingLanterns) {
-      fl.shadeMat.emissiveIntensity = 0.08 + lanternScale * 0.42;
-      fl.light.intensity = 0.22 + lanternScale * 0.55;
+      fl.shadeMat.emissiveIntensity = 0.05 + lanternScale * 0.36;
+      fl.light.intensity = 0.18 + lanternScale * 0.55;
     }
     return preset;
   }
@@ -1363,7 +1363,7 @@ export function createWorld(scene, renderer, M, {
   const floatingLanterns = [];
   {
     const shadeMat = new THREE.MeshStandardMaterial({
-      color: 0xe9d8ba, emissive: new THREE.Color(0xffb46a), emissiveIntensity: 0.55,
+      color: 0xd6c3a4, emissive: new THREE.Color(0xffb46a), emissiveIntensity: 0.4,
       roughness: 0.9, side: THREE.DoubleSide,
     });
     const glowTex = makeGlowTexture();
@@ -1774,6 +1774,7 @@ export function createWorld(scene, renderer, M, {
 
   let koiFeedUntil = 0;
   let ambientRippleTimer = 1.2;
+  let koiWakeTimer = 2.4;
   let wellT = 0;
 
   /* ---------------- interactables ---------------- */
@@ -2006,6 +2007,16 @@ export function createWorld(scene, renderer, M, {
     causticTex.offset.y = (causticTex.offset.y + dt * 0.007) % 1;
 
     fishSchool.update(dt, time, performance.now() / 1000 < koiFeedUntil);
+
+    // A koi rolling near the surface leaves a small wake of its own.
+    koiWakeTimer -= dt;
+    if (koiWakeTimer <= 0) {
+      const fish = koi[(Math.random() * koi.length) | 0];
+      if (fish?.root) {
+        queueRipple(fish.root.position.x, fish.root.position.z, 0.22 + Math.random() * 0.12);
+      }
+      koiWakeTimer = 2.6 + Math.random() * 3.6;
+    }
 
     // Constant low-level rings keep the pond alive even when nobody is
     // feeding the koi; the ring meshes are short-lived and self-dispose.
