@@ -1509,6 +1509,14 @@ export function buildPavilion(M, ctx) {
   for (const sx of [-1, 1]) {
     B.box("gold", 0.32, 0.16, 0.36, sx * (W / 2 + 1.13), eaveY + roofRise + 0.02, ridgeZ, { tile: 0 });
   }
+  // Heavy bargeboards frame the two big plaster gables.
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      B.box("woodDark", 0.1, 0.2, roofSlope,
+        sx * (W / 2 + 0.04), eaveY + roofRise / 2, ridgeZ + sz * halfRoof / 2,
+        { rx: sz * roofAngle, tile: 0.8 });
+    }
+  }
   // Small lattice vents break up the two very large plaster gable ends.
   for (const sx of [-1, 1]) {
     const gx = sx * (W / 2 + 0.02);
@@ -1533,6 +1541,11 @@ export function buildPavilion(M, ctx) {
   B.box("woodDark", 1.1, 0.32, 0.7, 0, y1 + 0.16, 0.1, { tile: 0.8 });
   B.box("gold", 1.16, 0.03, 0.76, 0, y1 + 0.33, 0.1, { tile: 0 });
   B.box("woodFloor", 1.08, 0.025, 0.68, 0, y1 + 0.35, 0.1, { tile: 0.7 });
+  {
+    const tableLamp = makePaperLamp(M, { height: 0.45, radius: 0.09, light: true });
+    tableLamp.group.position.set(0, y1 + 0.39, 0.1);
+    group.add(tableLamp.group);
+  }
 
   // Ceiling: close the roof cavity with a warm timber ceiling and beams.
   B.box("ceiling", W - 0.12, 0.03, D - 0.12, 0, y2 - 0.22, 0, { tile: 1.2 });
@@ -1888,6 +1901,14 @@ export function buildPavilion(M, ctx) {
     }
     B.box("woodDark", 1.75, 0.07, 0.07, sx * 2.1, fy + 0.3, roomFront + 0.11, { tile: 0.8 });
     B.box("woodDark", 1.75, 0.07, 0.07, sx * 2.1, fy + 0.9, roomFront + 0.11, { tile: 0.8 });
+  }
+
+  // Layered bracket blocks under the big front eave give the roof a
+  // supported, crafted edge instead of a flat board floating above the wall.
+  for (const x of [-2.55, -1.0, 1.0, 2.55]) {
+    B.box("woodDark", 0.42, 0.14, 0.34, x, 5.1, roomFront + 0.16, { tile: 0.7 });
+    B.box("gold", 0.48, 0.035, 0.38, x, 5.19, roomFront + 0.16, { tile: 0 });
+    B.box("woodDark", 0.12, 0.4, 0.12, x, 4.93, roomFront + 0.17, { tile: 0.6 });
   }
 
   // Front facade: timber framing, red lanterns and a stone foot to the stair.
