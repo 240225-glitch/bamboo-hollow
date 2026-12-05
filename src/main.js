@@ -13,6 +13,7 @@ import { Quest } from "./quest.js";
 import { MapView } from "./map.js";
 import { AudioFX } from "./audio.js";
 import { NianFight } from "./nian.js";
+import { CombatMode } from "./combat/combat.js";
 import { t } from "./i18n.js";
 import {
   loadProgress, saveProgress, clearProgress,
@@ -46,6 +47,9 @@ let lastCalls = 0;
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(62, 1, 0.08, 180);
 camera.position.set(0, 1.64, 15);
+// Layer 1 holds the water and underwater objects so the planar reflection
+// camera (layer 0) does not recursively render them.
+camera.layers.enable(1);
 
 /* ------------------------------------------------------------------ */
 /*  state                                                             */
@@ -82,6 +86,7 @@ let monkey = null;
 let heroBamboo = null;
 let mapView = null;
 let nian = null;
+let combat = null;
 let nianDrumGroup = null;
 let nianDrumObstacle = null;
 let shake = 0;
@@ -99,7 +104,7 @@ const audio = new AudioFX();
 /* ------------------------------------------------------------------ */
 
 const ui = new UI({
-  onStart: enterWorld,
+  onStart: () => enterWorld(),
   onResume: resume,
   onCycleQuality: cycleQuality,
   onCycleTime: cycleTime,
@@ -222,8 +227,9 @@ function lockPointer() {
   if (p && typeof p.catch === "function") p.catch(() => {});
 }
 
-function enterWorld() {
+function enterWorld({ lock = true } = {}) {
   if (!state.ready) return;
+  const first = !state.started;
   state.started = true;
   state.paused = false;
   qualityGraceUntil = performance.now() + 14000;
@@ -231,8 +237,44 @@ function enterWorld() {
   ui.pause(false);
   audio.start();
   audio.resume();
-  lockPointer();
-  setTimeout(() => ui.toast(t("sys.ready"), 2.4), 500);
+  if (lock) lockPointer();
+  if (first) setTimeout(() => ui.toast(t("sys.ready"), 2.4), 500);
+}
+
+function setCombatWorld(on) {
+  if (nianDrumGroup) nianDrumGroup.visible = !on;
+  // Keep the grove animals out of the battle: they are spectators, not targets,
+  // and their scans cost draw calls in the busiest frame.
+  if (panda?.group) panda.group.visible = !on;
+  if (monkey?.group) monkey.group.visible = !on;
+  if (nianDrumObstacle) {
+    if (on) {
+      const i = world?.obstacles?.indexOf(nianDrumObstacle) ?? -1;
+      if (i >= 0) world.obstacles.splice(i, 1);
+    } else if (world && !world.obstacles.includes(nianDrumObstacle)) {
+      world.obstacles.push(nianDrumObstacle);
+    }
+  }
+}
+
+function enterCombat() {
+  if (!state.ready || combat?.active) return;
+  if (nian?.active) {
+    ui.toast(t("nian.drumBusy"), 2.6);
+    return;
+  }
+  if (!state.started) enterWorld({ lock: false });
+  togglePhoto(false);
+  setCombatWorld(true);
+  combat?.openIntro();
+}
+
+/** The drum is the canonical, in-world entrance to Ember Watch. */
+function enterCombatFromDrum() {
+  if (!state.ready || combat?.active) return false;
+  togglePhoto(false);
+  setCombatWorld(true);
+  return combat?.startFromDrum?.() || false;
 }
 
 function resume() {
@@ -243,6 +285,11 @@ function resume() {
 
 document.getElementById("touchPause")?.addEventListener("click", () => {
   if (!state.started || state.photo) return;
+  if (combat?.active) {
+    combat.pauseGame();
+    audio?.click?.();
+    return;
+  }
   state.paused = true;
   ui.pause(true);
   audio?.click?.();
@@ -250,13 +297,26 @@ document.getElementById("touchPause")?.addEventListener("click", () => {
 
 document.addEventListener("visibilitychange", () => {
   if (document.hidden && state.started && !state.paused && !state.photo) {
-    state.paused = true;
-    ui.pause(true);
+    if (combat?.active) {
+      combat.pauseGame();
+    } else {
+      state.paused = true;
+      ui.pause(true);
+    }
   }
 });
 
 document.addEventListener("pointerlockchange", () => {
   const locked = document.pointerLockElement === canvas;
+  if (combat?.active) {
+    if (locked) {
+      state.everLocked = true;
+      state.paused = false;
+      ui.pause(false);
+    }
+    combat.onPointerLockChange(locked);
+    return;
+  }
   if (locked) {
     state.everLocked = true;
     state.paused = false;
@@ -269,6 +329,10 @@ document.addEventListener("pointerlockchange", () => {
 
 canvas.addEventListener("click", () => {
   if (!state.started || ui.panelOpen) return;
+  if (combat?.active) {
+    if (!coarse && !document.pointerLockElement && !combat.blocksGameplay) lockPointer();
+    return;
+  }
   if (state.photo) {
     if (document.pointerLockElement === canvas) shootPhoto();
     else if (!coarse) lockPointer();
@@ -321,6 +385,15 @@ function cycleQuality() {
 
 window.addEventListener("keydown", (e) => {
   if (e.repeat) return;
+  if (combat?.active && !e.metaKey && !e.ctrlKey && !e.altKey) {
+    if (combat.handleKey(e)) {
+      e.preventDefault();
+      return;
+    }
+    // Keep native browser keys and the performance panel; swallow the rest of
+    // the walking-simulator hotkeys so combat cannot accidentally open panels.
+    if (e.code !== "Escape" && e.code !== "KeyP" && e.code !== "F11") return;
+  }
   if (state.photo) {
     if (e.code === "KeyF" || e.code === "Escape") { togglePhoto(false); e.preventDefault(); return; }
     if (e.code === "Enter") { shootPhoto(); e.preventDefault(); return; }
@@ -373,6 +446,10 @@ window.addEventListener("resize", resize);
 
 function interact() {
   if (!state.started || state.paused || ui.panelOpen || state.photo) return;
+  if (combat?.active) {
+    combat.interact();
+    return;
+  }
   if (nian?.active) {
     nian.shoot();
     return;
@@ -836,26 +913,29 @@ function addNianDrum() {
   world.obstacles.push(nianDrumObstacle);
   world.mapData.landmarks.push({
     x, z, type: "nian",
-    label: { zh: "年兽鼓", en: "Nian Drum" },
+    label: { zh: "岁火鼓", en: "Ember Drum" },
   });
 
   interactions.add({
     position: new THREE.Vector3(x, 0.9, z),
     anchor: new THREE.Vector3(x, 1.55, z),
     radius: 2.5,
-    enabled: () => !nian?.active,
-    label: () => (nian?.active
-      ? t("nian.drumBusy")
-      : (state.time === "night"
-        ? t("nian.drum")
-        : (state.time === "dusk" ? t("nian.drumDusk") : t("nian.drumDay")))),
+    enabled: () => !combat?.active && !nian?.active,
+    label: () => {
+      if (combat?.active || nian?.active) return t("nian.drumBusy");
+      if (state.time === "night") return t("nian.drum");
+      return state.time === "dusk" ? t("nian.drumDusk") : t("nian.drumDay");
+    },
     action: () => {
-      if (nian?.active) return null;
+      if (combat?.active || nian?.active) return null;
       if (state.time !== "night") {
         ui.toast(t("nian.needNight"), 3.4);
         return null;
       }
-      nian.start();
+      if (!enterCombatFromDrum()) {
+        // Legacy fallback if the combat director is unavailable.
+        nian.start();
+      }
       return "line.nian.summon";
     },
   });
@@ -887,6 +967,7 @@ async function boot() {
   interactions = new Interactions(scene, camera, player, ui);
 
   world = createWorld(scene, renderer, M, {
+    camera,
     player,
     interactions,
     audio,
@@ -989,6 +1070,40 @@ async function boot() {
   applyTime(state.time, false);
   ui.setInventory(inventory);
 
+  combat = new CombatMode({
+    scene,
+    camera,
+    canvas,
+    renderer,
+    player,
+    world,
+    M,
+    audio,
+    walkUI: ui,
+    quest,
+    colliders: houseColliders,
+    obstacles: world.obstacles,
+    callbacks: {
+      getTime: () => state.time,
+      setTime: (name) => { applyTime(name, false); },
+      enterWorld: () => {
+        if (!state.started) enterWorld({ lock: false });
+      },
+      requestLock: () => lockPointer(),
+      exitPointerLock: () => document.exitPointerLock?.(),
+      onShake: (v) => { shake = Math.max(shake, v); },
+      onFlash: (v) => { flash = Math.max(flash, v); },
+      toggleLang: () => document.getElementById("langBtn")?.click(),
+      onExit: () => {
+        setCombatWorld(false);
+        state.paused = false;
+        ui.pause(false);
+        if (!coarse) lockPointer();
+        ui.toast(t("ui.combatExit"), 2.2);
+      },
+    },
+  });
+
   world.restoreProgress(savedProgress);
   if (savedProgress && houses[0]?.state && quest.hasSlip("two")) {
     houses[0].state.chestOpen = true;
@@ -1011,9 +1126,7 @@ async function boot() {
   ui.startBtn?.focus?.();
 
   bootLoop();
-  if (state.time === "dusk" || state.time === "night") {
-    setTimeout(() => nian?.preload(), 2500);
-  }
+  setTimeout(() => combat?.preload?.(), 4200);
 }
 
 /* ------------------------------------------------------------------ */
@@ -1045,30 +1158,39 @@ function tick() {
   renderer.info.reset();
 
   const uiOpen = !!ui.panelOpen;
-  if (nian && !nian.ready && !nian.active && nianDrumGroup) {
-    const dxDrum = player.position.x - nianDrumGroup.position.x;
-    const dzDrum = player.position.z - nianDrumGroup.position.z;
-    if (dxDrum * dxDrum + dzDrum * dzDrum < 25) nian.preload();
-  }
+  const combatActive = !!combat?.active;
+  const combatBlocked = !!combat?.blocksGameplay;
   if (!state.paused && state.started && !uiOpen) {
-    player.update(dt);
-    if (state.photo) {
+    if (combatActive) {
+      if (!combatBlocked) player.update(dt);
       if (interactions) interactions.marker.visible = false;
       ui.setPrompt(null);
-    } else if (nian?.active) {
-      if (interactions) interactions.marker.visible = false;
-      ui.setPrompt(coarse ? null : (nian.ready ? t("nian.fire") : null));
-    } else if (player.seated) {
-      ui.setPrompt(t("int.stand"));
-      interactions.update(dt, time);
     } else {
-      interactions.update(dt, time);
+      player.update(dt);
+      if (state.photo) {
+        if (interactions) interactions.marker.visible = false;
+        ui.setPrompt(null);
+      } else if (nian?.active) {
+        if (interactions) interactions.marker.visible = false;
+        ui.setPrompt(coarse ? null : (nian.ready ? t("nian.fire") : null));
+      } else if (player.seated) {
+        ui.setPrompt(t("int.stand"));
+        interactions.update(dt, time);
+      } else {
+        interactions.update(dt, time);
+      }
+      if (!state.photo && nian) nian.update(dt, time);
+      for (const h of houses) h.update(dt);
     }
-    if (!state.photo && nian) nian.update(dt, time);
     for (const a of [panda, monkey]) {
       if (a) a.update(dt, time, player.position, ui.langCode);
     }
-    for (const h of houses) h.update(dt);
+  }
+
+  if (combatActive) {
+    combat.update(dt, time);
+    if (interactions) interactions.marker.visible = false;
+    ui.setPrompt(null);
   }
 
   if ((uiOpen || state.photo) && interactions) {
@@ -1078,7 +1200,7 @@ function tick() {
 
   if (world) world.update(dt, time);
   if (mapView) mapView.update(dt);
-  if (state.ready) ui.updateBubbles(camera);
+  if (state.ready && !combatActive) ui.updateBubbles(camera);
 
   if (shake > 0.002 && !uiOpen && !state.photo) {
     camera.position.x += (Math.random() - 0.5) * shake * 0.12;
@@ -1201,7 +1323,9 @@ window.__grove = {
   get quest() { return quest; },
   get nian() { return nian; },
   get nianDrum() { return nianDrumGroup; },
+  get combat() { return combat; },
   startNian: () => nian?.start(),
+  startCombat: () => enterCombat(),
   applyQuality,
   applyTime,
   cycleTime,
@@ -1223,6 +1347,7 @@ if (params.get("play") === "1") {
       if (Number.isFinite(x) && Number.isFinite(z)) player.position.set(x, 0, z);
     }
     if (params.has("yaw")) player.setLook(Number(params.get("yaw")), Number(params.get("pitch") ?? "-0.03"));
+    if (params.get("mode") === "combat") enterCombat();
   };
   setTimeout(tryStart, 150);
 }

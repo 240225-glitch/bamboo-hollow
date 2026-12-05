@@ -34,7 +34,7 @@
 - Source: https://stein-indie.itch.io/classic-weapons-pack
 - License: CC0
 - Local file: `assets/models/nian_gun.glb` (from `rifle_03.glb`, the lever-action rifle)
-- Used as the easter-egg "岁火铳" view model. The in-game name is original; the model is a placeholder from the CC0 pack.
+- Used by the legacy Nian easter-egg view model (`src/nian.js`), kept as a fallback/debug path. The four Ember Watch weapons are procedural and do not use this file.
 
 ### Koi Fish (realistic, static)
 
@@ -72,6 +72,17 @@ HDRI:
 
 - three.js r169 — MIT License
 - GLTFLoader / RGBELoader / postprocessing passes — part of three.js examples, MIT
+
+## 岁火守卫 / Ember Watch
+
+The entire combat mode is original work and ships **no new third-party assets**:
+
+- Four first-person weapons (Ember Rifle, Cinder Scatter, Bamboo Gale, Thunder Drum) are procedural Three.js geometry with canvas-generated wood/paper textures.
+- The five enemy archetypes (Shade Stalker, Bamboo Guard, Drum Brute, Fuse Imp, Lantern Wisp), their skinned rigs, talismans and contact shadows are procedural.
+- Courtyard barricades, braziers, banners, ammo crate and ward ring are procedural geometry and canvas textures.
+- HUD, upgrade slips, seals, intro screen and damage numbers are HTML/CSS/SVG-like canvas work, not bitmap assets.
+- All combat sound effects and the generative taiko/guqin score are synthesized at runtime with WebAudio.
+- The Nian boss reuses the credited `assets/models/nian.glb` scan (JuanG3D, CC BY) and builds its body/armour procedurally.
 
 ## Project
 

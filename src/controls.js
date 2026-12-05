@@ -42,6 +42,14 @@ export class Player {
     this.runSpeed = 5.2;
     this.onInteract = null;
 
+    // Combat dodge: a short burst that still uses the normal collision solver.
+    this.dashTime = 0;
+    this.dashDuration = 0.2;
+    this.dashSpeed = 14;
+    this.dashDir = new THREE.Vector3();
+    this.dashCooldown = 0;
+    this.dashBlocked = false;
+
     this.bind();
   }
 
@@ -181,6 +189,24 @@ export class Player {
   setColliders(list) { this.colliders = list; }
   setObstacles(list) { this.obstacles = list; }
 
+  /**
+   * Start a short combat dodge. The velocity is applied inside update(), so it
+   * still resolves against walls, stairs and obstacle circles.
+   */
+  dash(dir, { speed = 14, duration = 0.2 } = {}) {
+    if (this.dashCooldown > 0 || this.seated) return false;
+    this.dashDir.copy(dir);
+    this.dashDir.y = 0;
+    if (this.dashDir.lengthSq() < 0.0001) this.dashDir.copy(this.flatForward);
+    this.dashDir.normalize();
+    this.dashTime = duration;
+    this.dashDuration = duration;
+    this.dashSpeed = speed;
+    this.dashCooldown = 0.55;
+    this.dashBlocked = false;
+    return true;
+  }
+
   sitAt(pos, yaw, eyeHeight = 1.05) {
     this.seated = {
       pos: pos.clone(),
@@ -211,6 +237,8 @@ export class Player {
     this.eyeY = this.position.y + EYE;
     this.yaw = 0;
     this.pitch = -0.03;
+    this.dashTime = 0;
+    this.dashCooldown = 0;
   }
 
   /* ---------- collision helpers ---------- */
@@ -310,9 +338,17 @@ export class Player {
       .addScaledVector(r, ix)
       .multiplyScalar(speed);
 
-    const accel = inputLen > 0.02 ? 14 : 18;
-    this.velocity.x += (desired.x - this.velocity.x) * Math.min(1, accel * dt);
-    this.velocity.z += (desired.z - this.velocity.z) * Math.min(1, accel * dt);
+    this.dashCooldown = Math.max(0, this.dashCooldown - dt);
+    if (this.dashTime > 0) {
+      this.dashTime = Math.max(0, this.dashTime - dt);
+      const k = 0.4 + (this.dashTime / Math.max(this.dashDuration, 0.001)) * 0.6;
+      this.velocity.x = this.dashDir.x * this.dashSpeed * k;
+      this.velocity.z = this.dashDir.z * this.dashSpeed * k;
+    } else {
+      const accel = inputLen > 0.02 ? 14 : 18;
+      this.velocity.x += (desired.x - this.velocity.x) * Math.min(1, accel * dt);
+      this.velocity.z += (desired.z - this.velocity.z) * Math.min(1, accel * dt);
+    }
 
     this.position.x += this.velocity.x * dt;
     this.position.z += this.velocity.z * dt;
