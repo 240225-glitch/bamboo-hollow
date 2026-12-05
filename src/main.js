@@ -788,7 +788,7 @@ function addHouse(spec) {
 
 function addPavilion() {
   const spec = {
-    x: 0, z: -14, rotY: 0, w: 8.6, d: 6.4,
+    x: 0, z: -14, rotY: 0, w: 9.2, d: 7.2,
     name: "凌云阁", nameEn: "Cloud Pavilion",
   };
   const h = buildPavilion(M, {
