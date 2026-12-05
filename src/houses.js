@@ -1468,6 +1468,28 @@ export function buildPavilion(M, ctx) {
     h.group.add(trim);
   }
 
+  // Break up the blank rear elevation with a pair of shoji windows. The
+  // house shell only decorates its front, so the pavilion needs its own.
+  {
+    const zBack = -D / 2 - 0.085;
+    const rearWindows = [[0.34 + 1.45, 1.75, 0.95], [wallTop + 1.45, 1.55, 0.9]];
+    for (const [cy, ww, hh] of rearWindows) {
+      const paper = new THREE.Mesh(new THREE.BoxGeometry(ww, hh, 0.02), M.paper);
+      paper.position.set(0, cy, zBack);
+      h.group.add(paper);
+      for (const dx of [-ww / 2, -ww / 4, 0, ww / 4, ww / 2]) {
+        const bar = new THREE.Mesh(new THREE.BoxGeometry(0.045, hh + 0.06, 0.06), M.woodDark);
+        bar.position.set(dx, cy, zBack - 0.02);
+        h.group.add(bar);
+      }
+      for (const dy of [-hh / 2, 0, hh / 2]) {
+        const bar = new THREE.Mesh(new THREE.BoxGeometry(ww + 0.08, 0.045, 0.06), M.woodDark);
+        bar.position.set(0, cy + dy, zBack - 0.02);
+        h.group.add(bar);
+      }
+    }
+  }
+
   // Use the pavilion-specific scroll line while keeping the shared entrance
   // discovery callback.
   const scrollItem = h.items.find((item) => item.id === "scroll");
