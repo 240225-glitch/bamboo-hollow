@@ -1053,6 +1053,7 @@ export function createWorld(scene, renderer, M, {
     uSunPower: { value: 0.7 },
     uWaterColor: { value: new THREE.Color(0x1f4b43) },
     uRippleScale: { value: 30.0 },
+    uHasReflection: { value: 1 },
   };
   const reflectionMat = new THREE.ShaderMaterial({
     uniforms: waterUniforms,
@@ -1071,7 +1072,7 @@ export function createWorld(scene, renderer, M, {
       uniform sampler2D tReflection, tRipple, tNormal;
       uniform vec2 uResolution, uCenter;
       uniform vec3 uCamera, uSunDir, uSunColor, uWaterColor;
-      uniform float uTime, uRadius, uStrength, uSunPower, uRippleScale;
+      uniform float uTime, uRadius, uStrength, uSunPower, uRippleScale, uHasReflection;
       varying vec3 vWorld;
       void main() {
         vec2 ruv = (vWorld.xz - uCenter) / (2.0 * uRadius) + 0.5;
@@ -1092,8 +1093,9 @@ export function createWorld(scene, renderer, M, {
         vec2 uv = gl_FragCoord.xy / uResolution;
         uv += N.xz * (0.0065 + 0.0130 * (1.0 - theta));
         vec3 refl = texture2D(tReflection, clamp(uv, 0.002, 0.998)).rgb;
+        refl = mix(vec3(0.18, 0.27, 0.26), refl, uHasReflection);
         vec3 H = normalize(V + normalize(uSunDir));
-        float spec = pow(max(dot(N, H), 0.0), 260.0) * 2.2;
+        float spec = pow(max(dot(N, H), 0.0), 280.0) * 1.5;
         float ring = smoothstep(0.004, 0.055, abs(h));
         float foam = smoothstep(0.015, 0.120, abs(lap));
         float waveEdge = smoothstep(0.025, 0.110, length(vec2(hR - hL, hU - hD)));
@@ -1101,7 +1103,7 @@ export function createWorld(scene, renderer, M, {
         vec3 surface = vec3(0.06) + refl * 0.80 + uWaterColor * 0.34 + uSunColor * spec * uSunPower;
         vec3 col = mix(scatter, surface, reflectance * uStrength);
         float crestFade = 0.30 + 0.70 * clamp(uSunPower, 0.0, 1.0);
-        float crest = (ring * 0.018 + foam * 0.012 + waveEdge * 0.036) * crestFade;
+        float crest = (ring * 0.015 + foam * 0.010 + waveEdge * 0.028) * crestFade;
         col += vec3(0.44, 0.58, 0.51) * crest;
         float alpha = mix(0.38, 0.80, reflectance * uStrength);
         alpha += (ring * 0.008 + foam * 0.006 + waveEdge * 0.014) * crestFade;
@@ -1121,12 +1123,37 @@ export function createWorld(scene, renderer, M, {
   let reflectionScale = 0.55;
   let reflectionFrame = 0;
   let reflectionDirty = true;
+  let pondWasVisible = true;
   const reflectionSize = new THREE.Vector2();
   const reflectionDir = new THREE.Vector3();
   const reflectionTarget = new THREE.Vector3();
+  const pondFrustum = new THREE.Frustum();
+  const pondProjection = new THREE.Matrix4();
+  const pondSphere = new THREE.Sphere(new THREE.Vector3(pond.x, 0.18, pond.z), pond.r + 2.2);
+
+  function pondVisible() {
+    if (!viewCamera) return false;
+    viewCamera.updateMatrixWorld();
+    pondProjection.multiplyMatrices(viewCamera.projectionMatrix, viewCamera.matrixWorldInverse);
+    pondFrustum.setFromProjectionMatrix(pondProjection);
+    return pondFrustum.intersectsSphere(pondSphere);
+  }
 
   function renderReflection(time) {
     if (reflectionScale <= 0 || !viewCamera) return;
+    // A full scene render for a mirror nobody is looking at is wasted; skip
+    // it entirely when the pond is outside the camera frustum. Mark the next
+    // visible frame dirty so the reflection is fresh the moment it returns.
+    const visible = pondVisible();
+    if (!visible) {
+      pondWasVisible = false;
+      reflectionDirty = true;
+      return;
+    }
+    if (!pondWasVisible) {
+      pondWasVisible = true;
+      reflectionDirty = true;
+    }
     reflectionFrame++;
     if (!reflectionDirty && reflectionFrame % 2 !== 0) return;
     reflectionDirty = false;
@@ -1696,7 +1723,11 @@ export function createWorld(scene, renderer, M, {
   function setQuality(name) {
     const preset = QUALITY[name] || QUALITY.medium;
     reflectionScale = preset.reflection ?? 0.55;
-    reflectionMesh.visible = reflectionScale > 0;
+    // Keep the surface shader on every quality tier: with no mirror texture
+    // it falls back to a sky-tinted scatter, so ripples and sun glints still
+    // survive on low instead of flattening to a plain teal disc.
+    reflectionMesh.visible = true;
+    waterUniforms.uHasReflection.value = reflectionScale > 0 ? 1 : 0;
     reflectionDirty = true;
     buildBamboo(preset);
     buildParticles(preset.particles);
