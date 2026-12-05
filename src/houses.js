@@ -1729,18 +1729,25 @@ export function buildPavilion(M, ctx) {
       color: 0xf6e6c2, emissive: new THREE.Color(0xffb46a), emissiveIntensity: 0.8,
       roughness: 0.9, side: THREE.DoubleSide,
     });
+    const lampX = -W / 2 + 1.0;
+    const lampZ = -1.9;
     const upperLamp = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.2, 24, 1, true), upperLampMat);
-    upperLamp.position.set(0.6, y2 - 0.36, 0.2);
+    upperLamp.position.set(lampX, y2 - 0.36, lampZ);
     group.add(upperLamp);
     const upperLight = new THREE.PointLight(0xffb066, 3.4, 10, 2);
     upperLight.position.copy(upperLamp.position);
     group.add(upperLight);
-    B.box("gold", 0.28, 0.035, 0.28, 0.6, y2 - 0.24, 0.2, { tile: 0 });
-    B.box("gold", 0.28, 0.035, 0.28, 0.6, y2 - 0.48, 0.2, { tile: 0 });
+    B.box("gold", 0.28, 0.035, 0.28, lampX, y2 - 0.24, lampZ, { tile: 0 });
+    B.box("gold", 0.28, 0.035, 0.28, lampX, y2 - 0.48, lampZ, { tile: 0 });
     const diffuser = new THREE.Mesh(new THREE.CircleGeometry(0.19, 12), upperLampMat);
     diffuser.rotation.x = Math.PI / 2;
-    diffuser.position.set(0.6, y2 - 0.47, 0.2);
+    diffuser.position.set(lampX, y2 - 0.47, lampZ);
     group.add(diffuser);
+    // Keep the centre of the room lit, but do not hang the visible shade in
+    // the player's face on the direct door-to-tokonoma line.
+    const centreFill = new THREE.PointLight(0xffd2a0, 1.8, 9, 2);
+    centreFill.position.set(0, y1 + 1.45, 0.2);
+    group.add(centreFill);
   }
 
   // Floor lamp in the front-left corner, away from the walking line.

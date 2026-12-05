@@ -296,10 +296,12 @@ export function createMaterials() {
   // across the plank normal map.
   M.ceiling = new THREE.MeshStandardMaterial({
     map: M.woodDark.map,
-    color: 0x7a6449,
+    color: 0x9b7f60,
     roughness: 1,
     metalness: 0,
     envMapIntensity: 0.15,
+    emissive: 0x1a1108,
+    emissiveIntensity: 0.18,
   });
 
   // The lawn stays matte: the ground's roughness map produces a white
