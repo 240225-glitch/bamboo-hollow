@@ -304,6 +304,14 @@ export function createMaterials() {
     emissiveIntensity: 0.18,
   });
 
+  M.ceilingDark = new THREE.MeshStandardMaterial({
+    map: M.woodDark.map,
+    color: 0x3f2f22,
+    roughness: 1,
+    metalness: 0,
+    envMapIntensity: 0.08,
+  });
+
   // The lawn stays matte: the ground's roughness map produces a white
   // grazing-angle sheen at night, which reads as snow instead of grass.
   M.ground.roughnessMap = null;

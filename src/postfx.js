@@ -11,8 +11,8 @@ const GradeShader = {
     uTime: { value: 0 },
     uVignette: { value: 0.32 },
     uGrain: { value: 0.018 },
-    uSat: { value: 1.06 },
-    uContrast: { value: 1.05 },
+    uSat: { value: 1.09 },
+    uContrast: { value: 1.12 },
     uLift: { value: 0.012 },
   },
   vertexShader: /* glsl */`

@@ -9,7 +9,7 @@ import { t } from "./i18n.js";
 export const QUALITY = {
   low:    { dpr: 1.0, renderScale: 0.8, clumps: 160, particles: 70,  shadow: 768,  span: 20, reflection: 0 },
   medium: { dpr: 1.0, renderScale: 0.9, clumps: 280, particles: 150, shadow: 768, span: 26, reflection: 0.4 },
-  high:   { dpr: 1.0, renderScale: 1.0, clumps: 320, particles: 220, shadow: 1024, span: 32, reflection: 0.55 },
+  high:   { dpr: 1.0, renderScale: 1.0, clumps: 320, particles: 220, shadow: 2048, span: 32, reflection: 0.55 },
 };
 
 /*
@@ -43,18 +43,20 @@ export const TIME_PRESETS = {
   },
   day: {
     sunColor: 0xfff2dc,
-    sunIntensity: 2.55,
-    sunOffset: [18, 30, 12],
+    sunIntensity: 3.0,
+    // A lower sun throws long bamboo and eave shadows across the path; the old
+    // near-noon angle flattened the whole grove into even fill light.
+    sunOffset: [20, 19, 14],
     hemiSky: 0xc9dee4,
     hemiGround: 0x46502f,
-    hemiIntensity: 1.05,
+    hemiIntensity: 0.85,
     fillIntensity: 0.5,
     fog: 0xc8d7c7,
     fogDensity: 0.0125,
     exposure: 0.95,
     lantern: 0.32,
     shadow: true,
-    env: 1.0,
+    env: 0.92,
     fireflies: 0,
     sky: {
       top: 0x5c99cc,
@@ -247,8 +249,7 @@ function makeCausticTexture() {
   }));
 }
 
-function makeDragonflyTexture() {
-  return toTex(makeCanvas(64, (ctx, s) => {
+function makeDragonflyTexture() {  return toTex(makeCanvas(64, (ctx, s) => {
     ctx.clearRect(0, 0, s, s);
     const cx = s / 2, cy = s / 2;
     // wings
@@ -276,6 +277,27 @@ function makeDragonflyTexture() {
     ctx.arc(cx + 2, cy - 26, 1.2, 0, Math.PI * 2);
     ctx.arc(cx + 6, cy - 26, 1.2, 0, Math.PI * 2);
     ctx.fill();
+  }));
+}
+
+/* A soft set of concentric rings for pond ripples: the hard-edged
+ * RingGeometry version read as a wire hoop rather than disturbed water. */
+function makeRippleTexture() {
+  return toTex(makeCanvas(128, (ctx, s) => {
+    ctx.clearRect(0, 0, s, s);
+    const cx = s / 2, cy = s / 2;
+    const rings = [
+      [0.42, 7, "rgba(226,244,234,.10)"],
+      [0.33, 2.4, "rgba(232,248,238,.55)"],
+      [0.22, 1.4, "rgba(226,244,234,.22)"],
+    ];
+    for (const [r, width, color] of rings) {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width;
+      ctx.beginPath();
+      ctx.arc(cx, cy, s * r, 0, Math.PI * 2);
+      ctx.stroke();
+    }
   }));
 }
 
@@ -709,7 +731,7 @@ export function createWorld(scene, renderer, M, {
   waterMat.clearcoat = 0.06;
   waterMat.clearcoatRoughness = 0.5;
   waterMat.envMapIntensity = 0.06;
-  if (waterMat.normalScale) waterMat.normalScale.set(0.22, 0.22);
+  if (waterMat.normalScale) waterMat.normalScale.set(0.32, 0.32);
   const water = new THREE.Mesh(new THREE.CircleGeometry(pond.r, 64), waterMat);
   water.rotation.x = -Math.PI / 2;
   water.position.set(pond.x, 0.055, pond.z);
@@ -901,7 +923,7 @@ export function createWorld(scene, renderer, M, {
   const lotusSpots = [];
   {
     const padGeo = new THREE.CircleGeometry(0.19, 14, 0.3, Math.PI * 2 - 0.6);
-    const padMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.82, side: THREE.DoubleSide });
+    const padMat = new THREE.MeshStandardMaterial({ color: 0x86a25e, roughness: 1, envMapIntensity: 0.25, side: THREE.DoubleSide });
     const padCount = 18;
     const pads = new THREE.InstancedMesh(padGeo, padMat, padCount);
     const d = new THREE.Object3D();
@@ -916,7 +938,7 @@ export function createWorld(scene, renderer, M, {
       d.scale.setScalar(0.75 + Math.random() * 0.7);
       d.updateMatrix();
       pads.setMatrixAt(i, d.matrix);
-      c.setHSL(0.22 + Math.random() * 0.04, 0.32, 0.26 + Math.random() * 0.08);
+      c.setHSL(0.22 + Math.random() * 0.04, 0.42, 0.18 + Math.random() * 0.06);
       pads.setColorAt(i, c);
       if (i < 4) lotusSpots.push([x, z, Math.random() * Math.PI * 2]);
     }
@@ -1368,18 +1390,26 @@ export function createWorld(scene, renderer, M, {
 
   /* ---------------- ripples ---------------- */
   const ripples = [];
+  const rippleTexture = makeRippleTexture();
   function spawnRipple(x, z) {
     const mat = new THREE.MeshBasicMaterial({
-      color: 0xcfe0d0, transparent: true, opacity: 0.5, side: THREE.DoubleSide, depthWrite: false,
+      map: rippleTexture,
+      color: timeName === "night" ? 0x92aec2 : timeName === "dusk" ? 0xd8c2a6 : 0xdfeee5,
+      transparent: true,
+      opacity: 0.55,
+      side: THREE.DoubleSide,
+      depthWrite: false,
     });
-    const mesh = new THREE.Mesh(new THREE.RingGeometry(0.2, 0.24, 32), mat);
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat);
     mesh.rotation.x = -Math.PI / 2;
-    mesh.position.set(x, 0.07, z);
+    mesh.position.set(x, 0.071, z);
+    mesh.scale.setScalar(0.58 + Math.random() * 0.2);
     scene.add(mesh);
-    ripples.push({ mesh, life: 0 });
+    ripples.push({ mesh, life: 0, spin: Math.random() * Math.PI * 2 });
   }
 
   let koiFeedUntil = 0;
+  let ambientRippleTimer = 1.2;
   let wellT = 0;
 
   /* ---------------- interactables ---------------- */
@@ -1590,12 +1620,28 @@ export function createWorld(scene, renderer, M, {
 
     fishSchool.update(dt, time, performance.now() / 1000 < koiFeedUntil);
 
+    // Constant low-level rings keep the pond alive even when nobody is
+    // feeding the koi; the ring meshes are short-lived and self-dispose.
+    ambientRippleTimer -= dt;
+    if (ambientRippleTimer <= 0) {
+      const ra = Math.random() * Math.PI * 2;
+      const rr = Math.sqrt(Math.random()) * pond.r * 0.82;
+      spawnRipple(pond.x + Math.cos(ra) * rr, pond.z + Math.sin(ra) * rr);
+      // A second, smaller ring a moment later makes the disturbance read as
+      // a droplet rather than a single expanding hoop.
+      const ra2 = ra + 0.4 + Math.random() * 0.8;
+      const rr2 = rr + (Math.random() - 0.5) * 0.4;
+      spawnRipple(pond.x + Math.cos(ra2) * rr2, pond.z + Math.sin(ra2) * rr2);
+      ambientRippleTimer = 0.9 + Math.random() * 2.0;
+    }
+
     for (let i = ripples.length - 1; i >= 0; i--) {
       const r = ripples[i];
       r.life += dt;
-      const k = r.life / 1.6;
-      r.mesh.scale.setScalar(1 + k * 9);
-      r.mesh.material.opacity = Math.max(0, 0.5 * (1 - k));
+      const k = r.life / 2.2;
+      r.mesh.scale.setScalar(0.58 + k * 3.1);
+      r.mesh.rotation.z = r.spin + k * 0.35;
+      r.mesh.material.opacity = Math.max(0, 0.55 * (1 - k) * (1 - k));
       if (k >= 1) {
         scene.remove(r.mesh);
         r.mesh.geometry.dispose();

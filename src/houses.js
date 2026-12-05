@@ -532,7 +532,7 @@ export function buildHouse(opts) {
     });
     B.box("woodDark", innerStairW + 0.04, 0.035, 0.04, innerStairX, top + 0.01,
       z - innerStairRun / 2, { tile: 0 });
-    B.box("woodDark", innerStairW, innerStairRise + 0.01, 0.035, innerStairX,
+    B.box("woodDark", innerStairW - 0.02, innerStairRise + 0.01, 0.035, innerStairX,
       top - innerStairRise / 2, z + innerStairRun / 2, { tile: 0.8 });
   }
   // A simple newel at the bottom keeps a furniture-like edge without a heavy
@@ -1003,12 +1003,24 @@ export function buildHouse(opts) {
   for (const x of [-w / 2 + 0.76, -w / 2 + 1.44]) {
     B.box("woodDark", 0.04, 0.2, 0.3, x, y0 + 1.63, backZ + 0.22, { tile: 0 });
   }
+  // Ceiling lining closes the bright slab seams above the 1F beams.
+  B.box("ceiling", w - 0.15, 0.025, d - 0.15, 0, wallTop - 0.205, 0, { tile: 1.1 });
+  {
+    // Four soft ceiling washes spread the lantern bounce across the whole
+    // underside of the floor slab; the houses are rotated, so lights need to
+    // spread on both local axes or one half of the ceiling stays black.
+    for (const [fx, fz] of [[-1.7, -1.4], [1.7, -1.4], [-1.7, 1.4], [1.7, 1.4]]) {
+      const hallFill = new THREE.PointLight(0xffd2a0, 3.4, 6.0, 1.25);
+      hallFill.position.set(fx, wallTop - 0.5, fz);
+      group.add(hallFill);
+    }
+  }
   // ceiling beams: cross beams plus two lengthwise binders
   for (const z of [-1.6, 0, 1.6]) {
-    B.box("wood", w - 0.3, 0.12, 0.12, 0, wallTop - 0.24, z, { tile: 1 });
+    B.box("ceilingDark", w - 0.3, 0.12, 0.12, 0, wallTop - 0.24, z, { tile: 1 });
   }
   for (const x of [-2.5, -0.15, 1.65]) {
-    B.box("wood", 0.1, 0.1, d - 0.34, x, wallTop - 0.23, 0, { tile: 1 });
+    B.box("ceilingDark", 0.1, 0.1, d - 0.34, x, wallTop - 0.23, 0, { tile: 1 });
   }
   // cornice hides the join between the plaster walls and the floor slab
   for (const [cx, cz, cw, cd] of [
@@ -1040,7 +1052,7 @@ export function buildHouse(opts) {
   markDynamic(lantern);
   lantern.position.set(-w / 2 + 0.9, 2.35, 0.2);
   group.add(lantern);
-  const lanternLight = new THREE.PointLight(0xffb066, 2.4, 8, 2);
+  const lanternLight = new THREE.PointLight(0xffb066, 1.8, 8, 2);
   lanternLight.position.copy(lantern.position);
   group.add(lanternLight);
   const lanternDiffuser = new THREE.Mesh(new THREE.CircleGeometry(0.19, 20), lanternMat);
@@ -1077,9 +1089,10 @@ export function buildHouse(opts) {
 
   // upper room: ceiling, futon, side table and a soft lamp
   B.box("wood", w + 0.04, 0.06, d + 0.04, 0, secondTop - 0.14, 0, { tile: 1.3 });
+  B.box("ceiling", w - 0.15, 0.025, d - 0.15, 0, secondTop - 0.225, 0, { tile: 1.1 });
   B.colliders.push({ x: 0, y: secondTop - 0.11, z: 0, w: w - 0.1, h: 0.05, d: d - 0.1, ry: 0, solid: false, walkable: false, ceiling: true });
   for (const z of [-1.6, 0, 1.6]) {
-    B.box("wood", w - 0.3, 0.12, 0.12, 0, secondTop - 0.26, z, { tile: 1 });
+    B.box("ceilingDark", w - 0.3, 0.12, 0.12, 0, secondTop - 0.26, z, { tile: 1 });
   }
   for (const sx of [-1, 1]) {
     B.box("woodDark", 0.06, 0.18, d, sx * (w / 2 - 0.08), secondTop - 0.18, 0, { tile: 0.8 });
@@ -1144,21 +1157,30 @@ export function buildHouse(opts) {
       color: 0xf2e4c2, emissive: new THREE.Color(0xffb46a), emissiveIntensity: 0.75,
       roughness: 0.9, side: THREE.DoubleSide,
     });
+    const lx = w / 2 - 1.2;
+    const lz = -1.8;
     const shade = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.32, 24, 1, true), shadeMat);
-    shade.position.set(0.8, secondTop - 0.4, 0.3);
+    shade.position.set(lx, secondTop - 0.4, lz);
     group.add(shade);
-    B.box("gold", 0.23, 0.03, 0.23, 0.8, secondTop - 0.22, 0.3, { tile: 0 });
-    B.box("gold", 0.23, 0.03, 0.23, 0.8, secondTop - 0.58, 0.3, { tile: 0 });
+    B.box("gold", 0.23, 0.03, 0.23, lx, secondTop - 0.22, lz, { tile: 0 });
+    B.box("gold", 0.23, 0.03, 0.23, lx, secondTop - 0.58, lz, { tile: 0 });
     const diffuser = new THREE.Mesh(new THREE.CircleGeometry(0.16, 12), shadeMat);
     diffuser.rotation.x = Math.PI / 2;
-    diffuser.position.set(0.8, secondTop - 0.56, 0.3);
+    diffuser.position.set(lx, secondTop - 0.56, lz);
     group.add(diffuser);
     const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.2, 4), M.woodDark);
-    cord.position.set(0.8, secondTop - 0.16, 0.3);
+    cord.position.set(lx, secondTop - 0.16, lz);
     group.add(cord);
-    const ceilLight = new THREE.PointLight(0xffb066, 1.1, 5, 2);
+    const ceilLight = new THREE.PointLight(0xffb066, 1.7, 6.5, 1.4);
     ceilLight.position.copy(shade.position);
     group.add(ceilLight);
+    // Ceiling washes: close to the boards, wide enough to read the whole
+    // ceiling rather than a single bright spot around the shade.
+    for (const [fx, fz] of [[-1.6, -1.3], [1.6, -1.3], [-1.6, 1.3], [1.6, 1.3]]) {
+      const centreFill = new THREE.PointLight(0xffd2a0, 3.2, 6.0, 1.25);
+      centreFill.position.set(fx, secondTop - 0.5, fz);
+      group.add(centreFill);
+    }
   }
   // paper lamp with a small warm point light
   {
@@ -1734,7 +1756,7 @@ export function buildPavilion(M, ctx) {
     const upperLamp = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.2, 24, 1, true), upperLampMat);
     upperLamp.position.set(lampX, y2 - 0.36, lampZ);
     group.add(upperLamp);
-    const upperLight = new THREE.PointLight(0xffb066, 3.4, 10, 2);
+    const upperLight = new THREE.PointLight(0xffb066, 2.8, 10, 1.5);
     upperLight.position.copy(upperLamp.position);
     group.add(upperLight);
     B.box("gold", 0.28, 0.035, 0.28, lampX, y2 - 0.24, lampZ, { tile: 0 });
@@ -1745,9 +1767,17 @@ export function buildPavilion(M, ctx) {
     group.add(diffuser);
     // Keep the centre of the room lit, but do not hang the visible shade in
     // the player's face on the direct door-to-tokonoma line.
-    const centreFill = new THREE.PointLight(0xffd2a0, 1.8, 9, 2);
-    centreFill.position.set(0, y1 + 1.45, 0.2);
+    const centreFill = new THREE.PointLight(0xffd2a0, 4.6, 7.5, 1.2);
+    centreFill.position.set(0, y2 - 0.48, 0.6);
     group.add(centreFill);
+    const frontFill = new THREE.PointLight(0xffd2a0, 3.6, 7, 1.2);
+    frontFill.position.set(0, y2 - 0.48, 2.15);
+    group.add(frontFill);
+    for (const fx of [-2.1, 2.1]) {
+      const sideFill = new THREE.PointLight(0xffd2a0, 3.2, 7, 1.2);
+      sideFill.position.set(fx, y2 - 0.48, -0.7);
+      group.add(sideFill);
+    }
   }
 
   // Floor lamp in the front-left corner, away from the walking line.
@@ -1759,32 +1789,40 @@ export function buildPavilion(M, ctx) {
   // A warm rear fill keeps the tokonoma/ceiling from going black when the
   // player looks away from the hanging lamp.
   {
-    const roomFill = new THREE.PointLight(0xffcf9b, 1.7, 8, 2);
-    roomFill.position.set(0, y1 + 1.2, -1.5);
+    const roomFill = new THREE.PointLight(0xffcf9b, 4.2, 7.5, 1.2);
+    roomFill.position.set(0, y2 - 0.48, -2.0);
     group.add(roomFill);
   }
 
-  // Sliding shoji leaf on the left half of the balcony door.
-  const pavilionDoorLeaf = new THREE.Group();
-  pavilionDoorLeaf.position.set(-0.52, y1 + 1.0, frontZ);
-  const leafPaper = new THREE.Mesh(new THREE.BoxGeometry(0.92, 1.86, 0.02), M.paper);
-  pavilionDoorLeaf.add(leafPaper);
-  for (const fz of [-0.1, 0.1]) {
-    for (const x of [-0.47, 0, 0.47]) {
-      const frame = new THREE.Mesh(new THREE.BoxGeometry(0.045, 1.94, 0.045), M.woodDark);
-      frame.position.set(x, 0, fz);
-      pavilionDoorLeaf.add(frame);
+  // Pair of sliding shoji leaves. Both panels close the 2.0 m opening; when
+  // opened they stack to the left so the doorway is clear.
+  function makePavilionLeaf() {
+    const leaf = new THREE.Group();
+    const leafPaper = new THREE.Mesh(new THREE.BoxGeometry(1.02, 1.86, 0.02), M.paper);
+    leaf.add(leafPaper);
+    for (const fz of [-0.1, 0.1]) {
+      for (const x of [-0.49, 0, 0.49]) {
+        const frame = new THREE.Mesh(new THREE.BoxGeometry(0.045, 1.94, 0.045), M.woodDark);
+        frame.position.set(x, 0, fz);
+        leaf.add(frame);
+      }
+      for (const y of [-0.95, 0, 0.95]) {
+        const frame = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.045, 0.045), M.woodDark);
+        frame.position.set(0, y, fz);
+        leaf.add(frame);
+      }
     }
-    for (const y of [-0.95, 0, 0.95]) {
-      const frame = new THREE.Mesh(new THREE.BoxGeometry(0.98, 0.045, 0.045), M.woodDark);
-      frame.position.set(0, y, fz);
-      pavilionDoorLeaf.add(frame);
-    }
+    markDynamic(leaf);
+    return leaf;
   }
-  markDynamic(pavilionDoorLeaf);
+  const pavilionDoorLeaf = makePavilionLeaf();
+  pavilionDoorLeaf.position.set(-0.51, y1 + 1.0, frontZ - 0.035);
   group.add(pavilionDoorLeaf);
+  const pavilionDoorLeafR = makePavilionLeaf();
+  pavilionDoorLeafR.position.set(0.51, y1 + 1.0, frontZ + 0.035);
+  group.add(pavilionDoorLeafR);
   const pavilionDoorCol = {
-    x: -0.52, y: y1 + 1.0, z: frontZ, w: 0.92, h: 1.86, d: 0.18,
+    x: 0, y: y1 + 1.0, z: frontZ, w: 2.0, h: 1.86, d: 0.18,
     ry: 0, solid: true, walkable: false, disabled: false,
   };
   B.colliders.push(pavilionDoorCol);
@@ -1803,7 +1841,7 @@ export function buildPavilion(M, ctx) {
     });
     B.box("gold", lowerW + 0.04, 0.02, 0.04, 0, top + 0.01, z - lowerRun / 2, { tile: 0 });
     // A dark riser face gives the stair legible treads from the front.
-    B.box("woodDark", lowerW, stepH, 0.03, 0, top - stepH / 2, z + lowerRun / 2 - 0.015, { tile: 0.6 });
+    B.box("woodDark", lowerW - 0.02, stepH, 0.03, 0, top - stepH / 2, z + lowerRun / 2 - 0.015, { tile: 0.6 });
   }
   {
     const stairLen = lowerRun * 8;
@@ -1988,7 +2026,7 @@ export function buildPavilion(M, ctx) {
     const wz = 5.75;
     B.box("paper", 0.02, 1.02, 1.22, wx, wy, wz, { tile: 0 });
     B.box("paper", 0.02, 1.02, 1.22, -3.08, wy, wz, { tile: 0 });
-    for (const x of [wx - 0.02, -3.11]) {
+    for (const x of [wx + 0.02, -3.11]) {
       B.box("woodDark", 0.05, 1.1, 0.05, x, wy, wz - 0.63, { tile: 0 });
       B.box("woodDark", 0.05, 1.1, 0.05, x, wy, wz + 0.63, { tile: 0 });
       for (const dz of [-0.25, 0.25]) B.box("woodDark", 0.045, 1.06, 0.045, x, wy, wz + dz, { tile: 0 });
@@ -2178,9 +2216,16 @@ export function buildPavilion(M, ctx) {
   markDynamic(lantern);
   lantern.position.set(0.9, lanternY, 6.2);
   group.add(lantern);
-  const lanternLight = new THREE.PointLight(0xffb066, 2.2, 9, 2);
+  const lanternLight = new THREE.PointLight(0xffb066, 2.2, 9, 1.5);
   lanternLight.position.copy(lantern.position);
   group.add(lanternLight);
+  // Soft ceiling washes stop the mid-room roof from reading as a black void
+  // when the player looks up from the stair or the tea table.
+  for (const fx of [-1.9, 1.9]) {
+    const midFill = new THREE.PointLight(0xffd2a0, 4.0, 6.5, 1.2);
+    midFill.position.set(fx, roomTop - 0.48, 5.65);
+    group.add(midFill);
+  }
   B.box("gold", 0.3, 0.04, 0.3, 0.9, lanternY + 0.33, 6.2, { tile: 0 });
   B.box("gold", 0.3, 0.04, 0.3, 0.9, lanternY - 0.33, 6.2, { tile: 0 });
   const lanternDiffuser = new THREE.Mesh(new THREE.CircleGeometry(0.2, 14), lanternMat);
@@ -2322,8 +2367,13 @@ export function buildPavilion(M, ctx) {
     const k = 0.94 + Math.sin(performance.now() * 0.004) * 0.06;
     if (state.lit) lanternLight.intensity = 2.2 * k;
     const slide = 1 - Math.pow(0.001, dt);
-    pavilionDoorLeaf.position.x += ((state.door2Open ? -1.55 : -0.52) - pavilionDoorLeaf.position.x) * slide;
-    pavilionDoorCol.disabled = state.door2Open;
+    pavilionDoorLeaf.position.x += ((state.door2Open ? -1.55 : -0.51) - pavilionDoorLeaf.position.x) * slide;
+    pavilionDoorLeafR.position.x += ((state.door2Open ? -0.50 : 0.51) - pavilionDoorLeafR.position.x) * slide;
+    // Keep the collider over the stacked leaves when open, so the player
+    // cannot walk through the paper panels that are still in the doorway.
+    pavilionDoorCol.x = state.door2Open ? -1.5 : 0;
+    pavilionDoorCol.w = state.door2Open ? 1.1 : 2.0;
+    pavilionDoorCol.disabled = false;
   }
 
   return {

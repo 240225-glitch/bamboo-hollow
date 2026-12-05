@@ -823,6 +823,10 @@ export class CombatMode {
   }
 
   _updateWave(dt) {
+    // Once the Nian has fallen, stop all wave/upgrade pacing. Only the
+    // victory countdown may finish the run; otherwise the intermission timer
+    // could roll another wave over the death effects.
+    if (this.victoryPending || this.bossDefeated) return;
     if (this.phase === "intermission") {
       if (this.upgradePending && !this.upgradeOpen) {
         this.upgradeDelay -= dt;
@@ -884,6 +888,7 @@ export class CombatMode {
   /* ------------------------------------------------------------------ */
 
   _beginWave() {
+    if (this.victoryPending || this.bossDefeated || this.over) return;
     this.wave++;
     this.phase = this.isBossWave ? "boss" : "combat";
     this.waveCleanTimer = 0;
