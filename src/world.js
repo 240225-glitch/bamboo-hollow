@@ -1915,8 +1915,14 @@ export function createWorld(scene, renderer, M, {
     });
   }
 
+  const pondOutline = [];
+  for (let i = 0; i < 64; i++) {
+    const a = (i / 64) * Math.PI * 2;
+    const r = pondEdge(a) + 0.2;
+    pondOutline.push([pond.x + Math.cos(a) * r, pond.z + Math.sin(a) * r]);
+  }
   const mapData = {
-    pond,
+    pond: { ...pond, outline: pondOutline },
     path: pathPts,
     bamboo: bambooMap,
     slips: slipData,
@@ -1983,8 +1989,11 @@ export function createWorld(scene, renderer, M, {
     // The night reflection camera sees the bright moonlit sky/plaza and made
     // the pond read as a milky panel. Dim the mirror and the surface blend at
     // night while keeping the ripples and lantern glints readable.
-    waterUniforms.uReflectionGain.value = timeName === "night" ? 0.42 : timeName === "dusk" ? 0.78 : 1.0;
-    waterUniforms.uStrength.value = timeName === "night" ? 0.72 : timeName === "dusk" ? 0.90 : 1.0;
+    waterUniforms.uReflectionGain.value = timeName === "night" ? 0.42 : timeName === "dusk" ? 0.62 : 1.0;
+    waterUniforms.uStrength.value = timeName === "night" ? 0.72 : timeName === "dusk" ? 0.82 : 1.0;
+    if (viewCamera) waterUniforms.uCamera.value.copy(viewCamera.position);
+    renderer.getDrawingBufferSize(reflectionSize);
+    waterUniforms.uResolution.value.copy(reflectionSize);
     waterUniforms.uTime.value = time;
     waterUniforms.uWaterColor.value.setHex(
       timeName === "night" ? 0x0e3029 : timeName === "dusk" ? 0x173d35 : 0x1f4b43,

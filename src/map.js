@@ -84,7 +84,7 @@ export class MapView {
       ctx.stroke();
     }
 
-    // pond
+    // pond: follow the irregular shoreline when the world provides it
     if (data.pond) {
       const [px, py] = this.project(data.pond.x, data.pond.z, size);
       const pr = data.pond.r * size / (this.range * 2);
@@ -92,7 +92,16 @@ export class MapView {
       ctx.strokeStyle = "rgba(160,210,205,.55)";
       ctx.lineWidth = 1.5;
       ctx.beginPath();
-      ctx.arc(px, py, pr, 0, Math.PI * 2);
+      if (data.pond.outline?.length) {
+        data.pond.outline.forEach(([x, z], i) => {
+          const [ox, oy] = this.project(x, z, size);
+          if (i === 0) ctx.moveTo(ox, oy);
+          else ctx.lineTo(ox, oy);
+        });
+        ctx.closePath();
+      } else {
+        ctx.arc(px, py, pr, 0, Math.PI * 2);
+      }
       ctx.fill();
       ctx.stroke();
     }
