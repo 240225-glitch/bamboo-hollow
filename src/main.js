@@ -1235,7 +1235,10 @@ function tick() {
     }
     active.sort((a, b) => a.d - b.d);
     for (const { light } of active) light.visible = false;
-    for (let i = 0; i < Math.min(3, active.length); i++) active[i].light.visible = true;
+    // High quality keeps every lamp and ceiling wash in a room alive; lower
+    // tiers shed the furthest lights first to protect the frame budget.
+    const lightCap = state.quality === "high" ? 12 : state.quality === "medium" ? 7 : 4;
+    for (let i = 0; i < Math.min(lightCap, active.length); i++) active[i].light.visible = true;
   }
 
   frames++;

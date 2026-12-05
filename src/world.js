@@ -1654,10 +1654,11 @@ export function createWorld(scene, renderer, M, {
   obstacles.push({ x: -3.2, z: 5.6, r: 1.15 });
 
   const bench = makeBench(M);
-  bench.position.set(5.4, 0, 9.6);
-  bench.rotation.y = -0.85;
+  // Keep the bench on the outer bank, clear of the pond's water collider.
+  bench.position.set(4.2, 0, 10.6);
+  bench.rotation.y = 2.35;
   scene.add(bench);
-  obstacles.push({ x: 5.4, z: 9.6, r: 0.85 });
+  obstacles.push({ x: 4.2, z: 10.6, r: 0.85 });
 
   const sign = makeSignpost(M);
   sign.position.set(1.9, 0, 10.8);
