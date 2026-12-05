@@ -72,7 +72,7 @@ HDRI:
 
 - three.js r169 — MIT License
 - GLTFLoader / RGBELoader / postprocessing passes — part of three.js examples, MIT
-- Water: the GPU ripple height-field is adapted from the three.js `webgl_gpgpu_water` example (MIT); the planar reflection and Fresnel distortion follow the approach of the three.js `Water` / `Reflector` examples (MIT). Both are part of the three.js project and retain their original MIT attribution.
+- Water: the GPU ripple height-field is adapted from the three.js `webgl_gpgpu_water` example (MIT, https://github.com/mrdoob/three.js/blob/dev/examples/webgl_gpgpu_water.html); the planar reflection, Fresnel reflectance and sun-glint surface follow `Water.js` / `Reflector.js` (MIT, https://github.com/mrdoob/three.js/blob/dev/examples/jsm/objects/Water.js and .../Reflector.js). The procedural shore/rock textures and the integration are original; three.js retains its MIT attribution.
 
 ## 岁火守卫 / Ember Watch
 
