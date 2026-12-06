@@ -78,6 +78,11 @@ The indoor bed, chairs, table, bookshelf and cabinet are free CC0 assets from Po
 - [dining table](https://polyhaven.com/a/dining_table) — CC0-1.0
 - [wooden bookshelf worn](https://polyhaven.com/a/wooden_bookshelf_worn) — CC0-1.0
 
+### Animal props
+
+- Panda snacks: two low-poly bamboo sprigs built in code (fresh green and sun-dried) with node rings, cut ends and leaf blades.
+- Monkey cigarette and smoke: procedural geometry/canvas textures, no external asset.
+
 Full derivative notes: `assets/models/furniture/CREDITS.md`.
 The Meshopt decoder is part of [meshoptimizer](https://github.com/zeux/meshoptimizer), MIT.
 

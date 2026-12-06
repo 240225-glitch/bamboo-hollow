@@ -169,7 +169,7 @@ export class Interactions {
     const key = it.action();
     if (key) {
       const anchor = typeof it.anchor === "function" ? it.anchor() : (it.anchor || it.position);
-      this.ui.sayAt(anchor, it.whoKey ? t(it.whoKey) : "", t(key));
+      this.ui.sayAt(anchor, it.whoKey ? t(it.whoKey) : "", t(key), 3.6, it.animal?.type || it.whoKey);
     }
     // labels may have changed (open -> close)
     if (this.current === it) {

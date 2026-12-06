@@ -61,6 +61,56 @@ function getHeartTexture() {
   return heartTexture;
 }
 
+let smokeTexture = null;
+function getSmokeTexture() {
+  if (smokeTexture) return smokeTexture;
+  const c = document.createElement("canvas");
+  c.width = c.height = 64;
+  const ctx = c.getContext("2d");
+  const g = ctx.createRadialGradient(32, 32, 2, 32, 32, 31);
+  g.addColorStop(0, "rgba(214,219,212,.92)");
+  g.addColorStop(0.45, "rgba(200,205,199,.42)");
+  g.addColorStop(1, "rgba(190,196,190,0)");
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 64, 64);
+  smokeTexture = new THREE.CanvasTexture(c);
+  smokeTexture.colorSpace = THREE.SRGBColorSpace;
+  return smokeTexture;
+}
+
+const culmTexCache = new Map();
+function getCulmTexture(kind) {
+  if (culmTexCache.has(kind)) return culmTexCache.get(kind);
+  const c = document.createElement("canvas");
+  c.width = 64;
+  c.height = 256;
+  const ctx = c.getContext("2d");
+  const fresh = kind === 0;
+  ctx.fillStyle = fresh ? "#687f37" : "#a5814c";
+  ctx.fillRect(0, 0, 64, 256);
+  for (let i = 0; i < 90; i++) {
+    const x = Math.random() * 64;
+    ctx.strokeStyle = fresh
+      ? (Math.random() < 0.5 ? "rgba(58,78,28,.35)" : "rgba(166,181,102,.28)")
+      : (Math.random() < 0.5 ? "rgba(120,88,46,.32)" : "rgba(202,167,104,.3)");
+    ctx.lineWidth = 0.6 + Math.random() * 1.4;
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x + (Math.random() - 0.5) * 5, 256);
+    ctx.stroke();
+  }
+  for (let i = 0; i < 140; i++) {
+    ctx.fillStyle = fresh ? "rgba(42,58,24,.28)" : "rgba(92,66,34,.26)";
+    ctx.fillRect(Math.random() * 64, Math.random() * 256, 1 + Math.random() * 2, 1 + Math.random() * 3);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(2, 1);
+  culmTexCache.set(kind, tex);
+  return tex;
+}
+
 /* ------------------------------------------------------------------ */
 /*  low-poly stand-ins                                                */
 /* ------------------------------------------------------------------ */
@@ -206,28 +256,193 @@ export class Animal {
     this.colliders = null;
     this.obstacles = null;
 
+    this.snackVariants = [];
+    this.snackVariant = 0;
     this.snack = this.buildSnack();
-    this.group.add(this.snack);
+    this.snackVariant = this.snackVariants.length - 1;
+    this.visual.add(this.snack);
+    this.cigarette = null;
+    this.smokePuffs = [];
+    this.dragUntil = 0;
+    this.dragTimer = 3 + Math.random() * 4;
+    if (type === "monkey") {
+      this.cigarette = this.buildCigarette();
+      // Parent to the visual so the cigarette travels with flips and hops.
+      this.visual.add(this.cigarette);
+      this.buildSmoke();
+    }
     this.buildRing();
   }
 
   buildSnack() {
     const g = new THREE.Group();
-    g.position.set(0.16, 0.98, 0.52);
-    g.rotation.z = 0.35;
-    const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.034, 0.68, 6), paint(0x8a9a55, 0.9));
-    stalk.position.y = 0.34;
-    g.add(stalk);
-    const leafMat = paint(0x55723e, 0.96);
-    for (let i = 0; i < 4; i++) {
-      const leaf = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.25, 4), leafMat);
-      leaf.position.set(0.02, 0.48 + i * 0.06, 0.02);
-      leaf.rotation.z = 0.9 + i * 0.28;
-      leaf.rotation.y = i * 1.7;
-      g.add(leaf);
+    // Held at the mouth, leaning out to the panda's left so the leaves never
+    // cover its eyes.
+    g.position.set(0.02, 0.88, 0.46);
+    g.rotation.set(0.12, 0.22, -1.22);
+    this.snackVariants = [
+      this.buildSnackVariant(0),
+      this.buildSnackVariant(1),
+    ];
+    for (const variant of this.snackVariants) {
+      variant.visible = false;
+      g.add(variant);
     }
     g.visible = false;
     return g;
+  }
+
+  /** A clean low-poly bamboo sprig reads better in the hand than the
+   *  photogrammetry billboard, which turns into a fuzzy card at this scale. */
+  buildSnackVariant(kind) {
+    const fresh = kind === 0;
+    const g = new THREE.Group();
+    const culmMat = new THREE.MeshStandardMaterial({
+      map: getCulmTexture(kind),
+      color: 0xffffff,
+      roughness: 0.84,
+    });
+    const nodeMat = paint(fresh ? 0xa4b266 : 0xd4b57b, 0.9);
+    const cutMat = paint(0xe4dcae, 0.85);
+    const leafMats = [
+      new THREE.MeshStandardMaterial({
+        color: fresh ? 0x4e7a32 : 0x9b7f3e, roughness: 0.92, side: THREE.DoubleSide,
+      }),
+      new THREE.MeshStandardMaterial({
+        color: fresh ? 0x6f9a45 : 0xb39855, roughness: 0.92, side: THREE.DoubleSide,
+      }),
+    ];
+
+    const heights = [0, 0.13, 0.26, 0.39];
+    const radii = [0.021, 0.0195, 0.018, 0.016];
+    const bendX = [0, 0.005, 0.014];
+    const bendZ = [0, 0.003, 0.009];
+    const tiltZ = [0.03, 0.05, 0.08];
+    for (let i = 0; i < 3; i++) {
+      const len = heights[i + 1] - heights[i];
+      const seg = new THREE.Mesh(
+        new THREE.CylinderGeometry(radii[i + 1], radii[i], len, 9),
+        culmMat,
+      );
+      seg.position.set(bendX[i], heights[i] + len / 2, bendZ[i]);
+      seg.rotation.z = tiltZ[i];
+      seg.castShadow = true;
+      g.add(seg);
+      const ring = new THREE.Mesh(
+        new THREE.CylinderGeometry(radii[i + 1] * 1.16, radii[i + 1] * 1.16, 0.011, 9),
+        nodeMat,
+      );
+      ring.position.set(bendX[i] + Math.sin(tiltZ[i]) * len, heights[i + 1], bendZ[i]);
+      ring.castShadow = true;
+      g.add(ring);
+    }
+    const cap = new THREE.Mesh(new THREE.CircleGeometry(radii[3] * 1.01, 9), cutMat);
+    cap.rotation.x = -Math.PI / 2;
+    cap.position.set(bendX[2] + Math.sin(tiltZ[2]) * 0.13, heights[3] + 0.002, bendZ[2]);
+    g.add(cap);
+
+    const leafShape = new THREE.Shape();
+    leafShape.moveTo(0, 0);
+    leafShape.bezierCurveTo(0.014, 0.025, 0.016, 0.075, 0, 0.105);
+    leafShape.bezierCurveTo(-0.016, 0.075, -0.014, 0.025, 0, 0);
+    const leafGeo = new THREE.ShapeGeometry(leafShape, 4);
+    const leaves = fresh
+      ? [
+        [0.004, 0.30, 0.006, 0.95, 0.4],
+        [-0.005, 0.27, 0.004, 1.15, 2.6],
+        [0.01, 0.34, 0.01, 0.75, 4.0],
+        [-0.003, 0.36, 0.002, 0.9, 5.1],
+      ]
+      : [
+        [0.004, 0.31, 0.006, 1.0, 0.7],
+        [-0.004, 0.35, 0.003, 0.8, 4.2],
+      ];
+    leaves.forEach(([x, y, z, tilt, yaw], i) => {
+      const leaf = new THREE.Mesh(leafGeo, leafMats[i % 2]);
+      leaf.position.set(x, y, z);
+      leaf.rotation.set(tilt, yaw, (i % 2 ? 1 : -1) * 0.18);
+      leaf.castShadow = true;
+      g.add(leaf);
+      const stem = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.0035, 0.0045, 0.055, 5),
+        culmMat,
+      );
+      stem.position.set(x * 0.6, y - 0.015, z * 0.6);
+      stem.rotation.set(tilt * 0.35, yaw, (i % 2 ? 1 : -1) * 0.3);
+      g.add(stem);
+    });
+    if (fresh) g.scale.setScalar(1);
+    else g.scale.setScalar(0.9);
+    return g;
+  }
+
+  buildCigarette() {
+    const g = new THREE.Group();
+    // A small hand-rolled cigarette resting in the corner of the macaque's
+    // mouth, angled up and out so the ember and smoke clear the muzzle.
+    g.position.set(-0.015, 0.75, 0.30);
+    g.rotation.set(-0.3, 0.6, 0.08);
+    g.scale.setScalar(0.6);
+    const paper = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.012, 0.17, 8), paint(0xe8e0cc, 0.9));
+    paper.rotation.x = Math.PI / 2;
+    paper.position.z = 0.07;
+    g.add(paper);
+    const filter = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.05, 8), paint(0x8a5a34, 0.9));
+    filter.rotation.x = Math.PI / 2;
+    filter.position.z = -0.015;
+    g.add(filter);
+    const emberMat = new THREE.MeshStandardMaterial({
+      color: 0xff7a2a, emissive: 0xff3a08, emissiveIntensity: 1.6, roughness: 0.35,
+    });
+    const ember = new THREE.Mesh(new THREE.SphereGeometry(0.018, 8, 6), emberMat);
+    ember.position.z = 0.16;
+    g.add(ember);
+    g.userData.ember = ember;
+    return g;
+  }
+
+  buildSmoke() {
+    const tex = getSmokeTexture();
+    const count = 12;
+    for (let i = 0; i < count; i++) {
+      const material = new THREE.SpriteMaterial({
+        map: tex, color: 0x9aa39c, transparent: true, depthWrite: false, depthTest: false, opacity: 0,
+      });
+      const sprite = new THREE.Sprite(material);
+      sprite.scale.setScalar(0.08);
+      sprite.position.set(0, 0.03, 0.17);
+      this.cigarette.add(sprite);
+      const life = 1.6 + Math.random() * 0.8;
+      this.smokePuffs.push({
+        sprite,
+        age: (i / count) * life,
+        life,
+        drift: (Math.random() - 0.5) * 0.18,
+        phase: Math.random() * Math.PI * 2,
+      });
+    }
+  }
+
+  updateSmoke(dt, time) {
+    if (!this.cigarette) return;
+    const ember = this.cigarette.userData.ember;
+    if (ember) ember.material.emissiveIntensity = 1.2 + Math.sin(time * 6.3) * 0.35;
+    for (const puff of this.smokePuffs) {
+      puff.age += dt;
+      if (puff.age > puff.life) {
+        puff.age = 0;
+        puff.life = 1.5 + Math.random() * 1.0;
+        puff.drift = (Math.random() - 0.5) * 0.18;
+      }
+      const t = puff.age / puff.life;
+      puff.sprite.position.set(
+        Math.sin(time * 1.3 + puff.phase) * 0.035 + puff.drift * t,
+        0.03 + t * 0.55,
+        0.17 + t * 0.12,
+      );
+      puff.sprite.scale.set(0.07 + t * 0.13, 0.17 + t * 0.3, 1);
+      puff.sprite.material.opacity = Math.sin(Math.PI * t) * (this.dragUntil > time ? 0.7 : 0.55);
+    }
   }
 
   buildRing() {
@@ -366,6 +581,9 @@ export class Animal {
 
   /* ---------- interaction ---------- */
   interact(mode = "pet") {
+    if (this.type === "panda" && (this.state === "eat" || this.state === "pet")) {
+      return null;
+    }
     const now = this.now ?? 0;
     this.stateStarted = now;
     this.nextTalk = now + 10;
@@ -376,6 +594,10 @@ export class Animal {
         this.stateUntil = now + 4.4;
         this.chewTimer = 0.12;
         this.snack.visible = true;
+        if (this.snackVariants.length) {
+          this.snackVariant = (this.snackVariant + 1) % this.snackVariants.length;
+          this.snackVariants.forEach((model, i) => { model.visible = i === this.snackVariant; });
+        }
         this.headLook.set(0, 0);
         this.spawnHearts(7);
         this.audio?.pandaMunch();
@@ -398,7 +620,7 @@ export class Animal {
     this.spin = 0;
     this.spawnHearts(4);
     this.audio?.monkeyChirp();
-    const lines = ["line.monkey.1", "line.monkey.2", "line.monkey.follow"];
+    const lines = ["line.monkey.1", "line.monkey.2", "line.monkey.smoke", "line.monkey.follow"];
     return lines[(Math.random() * lines.length) | 0];
   }
 
@@ -483,10 +705,13 @@ export class Animal {
       }
 
       const bob = Math.sin(time * 1.15) * 0.012;
-      this.visual.position.y = bob;
+      const chew = eating ? Math.sin(time * 10) * 0.006 : 0;
+      this.visual.position.y = bob + chew;
       const breathe = 1 + Math.sin(time * 1.15) * 0.006;
       this.visual.scale.set(1, breathe, 1);
       this.visual.rotation.z += (((petting ? 0.07 : 0)) - this.visual.rotation.z) * Math.min(1, dt * 4);
+      const nod = eating ? 0.012 + Math.sin(time * 10) * 0.01 : 0;
+      this.visual.rotation.x += (nod - this.visual.rotation.x) * Math.min(1, dt * 5);
 
       if (this.parts.head) {
         const targetX = eating
@@ -510,6 +735,13 @@ export class Animal {
         }
       }
       this.snack.visible = eating;
+      if (eating) {
+        this.snack.rotation.z = -1.22 + Math.sin(time * 14) * 0.035;
+        this.snack.rotation.x = 0.12 + Math.cos(time * 11) * 0.02;
+      } else {
+        this.snack.rotation.z = -1.22;
+        this.snack.rotation.x = 0.12;
+      }
     }
 
     // ------------------------------------------------ monkey pose
@@ -581,6 +813,16 @@ export class Animal {
         }
         this.parts.head.rotation.x = Math.sin(time * 1.3) * 0.04;
       }
+      // Every few seconds the macaque takes a drag: a small lean back and a
+      // thicker curl of smoke, instead of a permanently frozen cigarette.
+      this.dragTimer -= dt;
+      if (this.dragTimer <= 0) {
+        this.dragUntil = time + 1.1;
+        this.dragTimer = 5 + Math.random() * 5;
+      }
+      const drag = this.dragUntil > time;
+      this.visual.rotation.x += (((drag ? -0.07 : 0)) - this.visual.rotation.x) * Math.min(1, dt * 6);
+      this.updateSmoke(dt, time);
     }
 
     // ------------------------------------------------ face detail / idle talk

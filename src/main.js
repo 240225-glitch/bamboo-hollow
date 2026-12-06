@@ -812,7 +812,7 @@ function addAnimalInteractions() {
       quest.addEntry("panda");
       const feeding = inventory > 0;
       const key = panda.interact(feeding ? "feed" : "pet");
-      if (feeding) {
+      if (feeding && key) {
         inventory--;
         ui.setInventory(inventory);
         saveAll();
