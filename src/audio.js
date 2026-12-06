@@ -282,6 +282,62 @@ export class AudioFX {
     });
   }
 
+  /** Soft panda chuff: a short, breathy low oscillator. */
+  pandaChuff() {
+    if (!this.ctx || this.muted) return;
+    const t = this.ctx.currentTime;
+    const o = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    o.type = "sine";
+    o.frequency.setValueAtTime(150, t);
+    o.frequency.exponentialRampToValueAtTime(92, t + 0.28);
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(0.035, t + 0.03);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.32);
+    o.connect(g).connect(this.master);
+    o.start(t);
+    o.stop(t + 0.34);
+  }
+
+  /** A dry bamboo crunch for the panda's snack. */
+  pandaMunch() {
+    if (!this.ctx || this.muted) return;
+    const t = this.ctx.currentTime;
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.noise;
+    src.playbackRate.value = 0.65 + Math.random() * 0.25;
+    const bp = this.ctx.createBiquadFilter();
+    bp.type = "bandpass";
+    bp.frequency.value = 520 + Math.random() * 260;
+    bp.Q.value = 1.4;
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(0.05, t + 0.006);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.11);
+    src.connect(bp).connect(g).connect(this.master);
+    src.start(t);
+    src.stop(t + 0.14);
+  }
+
+  /** Two bright macaque chirps. */
+  monkeyChirp() {
+    if (!this.ctx || this.muted) return;
+    const t = this.ctx.currentTime;
+    for (let i = 0; i < 2; i++) {
+      const o = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      o.type = "sine";
+      o.frequency.setValueAtTime(1250 + i * 180, t + i * 0.1);
+      o.frequency.exponentialRampToValueAtTime(1750 + i * 120, t + i * 0.1 + 0.065);
+      g.gain.setValueAtTime(0, t + i * 0.1);
+      g.gain.linearRampToValueAtTime(0.045, t + i * 0.1 + 0.008);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + i * 0.1 + 0.09);
+      o.connect(g).connect(this.master);
+      o.start(t + i * 0.1);
+      o.stop(t + i * 0.1 + 0.11);
+    }
+  }
+
   click() {
     if (!this.ctx || this.muted) return;
     const t = this.ctx.currentTime;

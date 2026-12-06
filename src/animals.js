@@ -88,18 +88,23 @@ function buildPanda() {
   g.add(head);
 
   addMesh(head, SPHERE, white, [0, 0, 0], [0, 0, 0], [0.42, 0.39, 0.4]);
+  const eyes = [];
+  const ears = [];
   for (const s of [-1, 1]) {
-    addMesh(head, SPHERE_LO, black, [s * 0.3, 0.3, -0.02], [0, 0, 0], [0.15, 0.15, 0.1]);
+    ears.push(addMesh(head, SPHERE_LO, black, [s * 0.3, 0.3, -0.02], [0, 0, 0], [0.15, 0.15, 0.1]));
     // eye patch
     addMesh(head, SPHERE_LO, black, [s * 0.155, 0.045, 0.33], [0, 0, s * 0.25], [0.1, 0.13, 0.055]);
-    addMesh(head, SPHERE_LO, eye, [s * 0.155, 0.045, 0.385], [0, 0, 0], [0.037, 0.042, 0.03]);
-    addMesh(head, SPHERE_LO, paint(0xffffff, 0.2), [s * 0.143, 0.062, 0.404], [0, 0, 0], [0.012, 0.012, 0.012]);
+    const pupil = addMesh(head, SPHERE_LO, eye, [s * 0.155, 0.045, 0.385], [0, 0, 0], [0.037, 0.042, 0.03]);
+    const glint = addMesh(head, SPHERE_LO, paint(0xffffff, 0.2), [s * 0.143, 0.062, 0.404], [0, 0, 0], [0.012, 0.012, 0.012]);
+    pupil.userData.baseScaleY = pupil.scale.y;
+    glint.userData.baseScaleY = glint.scale.y;
+    eyes.push(pupil, glint);
   }
   // nose
   addMesh(head, SPHERE_LO, black, [0, -0.1, 0.4], [0, 0, 0], [0.06, 0.045, 0.045]);
 
   g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
-  return { group: g, parts: { head, body } };
+  return { group: g, parts: { head, body, eyes, ears } };
 }
 
 function buildMonkey() {
@@ -189,7 +194,40 @@ export class Animal {
     this.hearts = [];
     this.ring = null;
 
+    this.ui = null;
+    this.audio = null;
+    this.nextTalk = 6 + Math.random() * 8;
+    this.blinkTimer = 2 + Math.random() * 4;
+    this.blinkLeft = 0;
+    this.chewTimer = 0;
+    this.spin = 0;
+    this.followUntil = 0;
+    this.returning = false;
+    this.colliders = null;
+    this.obstacles = null;
+
+    this.snack = this.buildSnack();
+    this.group.add(this.snack);
     this.buildRing();
+  }
+
+  buildSnack() {
+    const g = new THREE.Group();
+    g.position.set(0.16, 0.98, 0.52);
+    g.rotation.z = 0.35;
+    const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.034, 0.68, 6), paint(0x8a9a55, 0.9));
+    stalk.position.y = 0.34;
+    g.add(stalk);
+    const leafMat = paint(0x55723e, 0.96);
+    for (let i = 0; i < 4; i++) {
+      const leaf = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.25, 4), leafMat);
+      leaf.position.set(0.02, 0.48 + i * 0.06, 0.02);
+      leaf.rotation.z = 0.9 + i * 0.28;
+      leaf.rotation.y = i * 1.7;
+      g.add(leaf);
+    }
+    g.visible = false;
+    return g;
   }
 
   buildRing() {
@@ -206,6 +244,37 @@ export class Animal {
 
   setTargeted(on) {
     this.targeted = on;
+  }
+
+  /** Keep the follower out of walls, furniture and the pond. */
+  tryMove(nx, nz) {
+    const r = 0.3;
+    const cols = this.colliders || [];
+    for (const c of cols) {
+      if (c.disabled || c.walkable || !c.solid) continue;
+      const cos = Math.cos(c.ry || 0);
+      const sin = Math.sin(c.ry || 0);
+      const dx = nx - c.x;
+      const dz = nz - c.z;
+      const lx = dx * cos - dz * sin;
+      const lz = dx * sin + dz * cos;
+      if (Math.abs(lx) < c.w / 2 + r && Math.abs(lz) < c.d / 2 + r) return false;
+    }
+    for (const o of this.obstacles || []) {
+      if (Math.hypot(nx - o.x, nz - o.z) < (o.r || 0) + r) return false;
+    }
+    this.group.position.x = nx;
+    this.group.position.z = nz;
+    return true;
+  }
+
+  moveBy(dx, dz) {
+    const gp = this.group.position;
+    if (this.tryMove(gp.x + dx, gp.z + dz)) return true;
+    if (!this.tryMove(gp.x + dx, gp.z)) {
+      return this.tryMove(gp.x, gp.z + dz);
+    }
+    return true;
   }
 
   get nameKey() { return this.type === "panda" ? "name.panda" : "name.monkey"; }
@@ -296,23 +365,41 @@ export class Animal {
   }
 
   /* ---------- interaction ---------- */
-  interact() {
-    const now = performance.now() / 1000;
+  interact(mode = "pet") {
+    const now = this.now ?? 0;
     this.stateStarted = now;
+    this.nextTalk = now + 10;
+
     if (this.type === "panda") {
-      this.state = "eat";
-      this.stateUntil = now + 3.0;
-      this.spawnHearts(5);
-      this.headLook.set(0, 0);
-      const keys = ["line.panda.1", "line.panda.2", "line.panda.3", "line.panda.feed"];
-      return keys[(Math.random() * keys.length) | 0];
+      if (mode === "feed") {
+        this.state = "eat";
+        this.stateUntil = now + 4.4;
+        this.chewTimer = 0.12;
+        this.snack.visible = true;
+        this.headLook.set(0, 0);
+        this.spawnHearts(7);
+        this.audio?.pandaMunch();
+        return "line.panda.feed";
+      }
+      this.state = "pet";
+      this.stateUntil = now + 2.6;
+      this.snack.visible = false;
+      this.spawnHearts(4);
+      this.audio?.pandaChuff();
+      return "line.panda.pet";
     }
-    // monkey
+
+    // The macaque performs a flip, then follows for a while.
     this.state = "play";
-    this.stateUntil = now + 1.0;
-    this.jumpV = 3.6;
-    this.spawnHearts(3);
-    return Math.random() > 0.45 ? "line.monkey.follow" : "line.monkey.2";
+    this.stateUntil = now + 1.5;
+    this.followUntil = now + 22;
+    this.returning = false;
+    this.jumpV = 4.4;
+    this.spin = 0;
+    this.spawnHearts(4);
+    this.audio?.monkeyChirp();
+    const lines = ["line.monkey.1", "line.monkey.2", "line.monkey.follow"];
+    return lines[(Math.random() * lines.length) | 0];
   }
 
   spawnHearts(n) {
@@ -337,6 +424,7 @@ export class Animal {
 
   /* ---------- per-frame ---------- */
   update(dt, time, player, lang) {
+    this.now = time;
     if (this.mixer) this.mixer.update(dt);
 
     const gp = this.group.position;
@@ -344,40 +432,68 @@ export class Animal {
     const dz = player.z - gp.z;
     const dist = Math.hypot(dx, dz);
 
-    // face the player when close
-    if (this.state !== "follow" && dist < 7) {
-      const want = Math.atan2(dx, dz);
-      this.facing = lerpAngle(this.facing, want, 1 - Math.pow(0.001, dt));
-    } else if (this.state === "follow") {
+    // Facing and movement. Follow ends by walking home rather than simply
+    // snapping to idle next to the player.
+    if (this.state === "follow") {
       const want = Math.atan2(dx, dz);
       this.facing = lerpAngle(this.facing, want, 1 - Math.pow(0.01, dt));
-      const stop = 2.1;
-      if (dist > stop) {
-        const sp = Math.min(2.4, (dist - stop) * 2.0);
-        gp.x += (dx / dist) * sp * dt;
-        gp.z += (dz / dist) * sp * dt;
-      }
-      if (time > this.stateUntil) {
-        this.state = "idle";
-        this.stateUntil = 0;
+      if (time > this.followUntil) {
+        this.state = "return";
+        this.returning = true;
         this.wanderTarget = this.home.clone();
+        this.ui?.say(this, "line.monkey.bye", 3.6);
+        this.audio?.monkeyChirp();
+      } else {
+        const stop = 2.0;
+        // The macaque cannot climb the interior stair; wait outside while the
+        // player is on an upper floor instead of following under the boards.
+        const upstairs = (player.y || 0) > 1.15;
+        if (dist > stop && !upstairs) {
+          const sp = Math.min(dist > 7 ? 4.2 : 2.6, (dist - stop) * 2.2);
+          this.moveBy((dx / dist) * sp * dt, (dz / dist) * sp * dt);
+        }
       }
+    } else if (this.state === "return") {
+      const hx = this.home.x - gp.x;
+      const hz = this.home.z - gp.z;
+      const hd = Math.hypot(hx, hz);
+      if (hd < 0.45) {
+        this.state = "idle";
+        this.returning = false;
+        this.wanderTarget = null;
+      } else {
+        const sp = Math.min(1.8, hd * 2.2);
+        this.moveBy((hx / hd) * sp * dt, (hz / hd) * sp * dt);
+        this.facing = lerpAngle(this.facing, Math.atan2(hx, hz), 1 - Math.pow(0.02, dt));
+      }
+    } else if (dist < 7) {
+      const want = Math.atan2(dx, dz);
+      this.facing = lerpAngle(this.facing, want, 1 - Math.pow(0.001, dt));
     }
     this.group.rotation.y = this.facing;
 
     // ------------------------------------------------ panda pose
     if (this.type === "panda") {
       const eating = this.state === "eat";
-      if (eating && time > this.stateUntil) this.state = "idle";
+      const petting = this.state === "pet";
+      if ((eating || petting) && time > this.stateUntil) {
+        this.state = "idle";
+        this.stateUntil = 0;
+        this.snack.visible = false;
+      }
 
       const bob = Math.sin(time * 1.15) * 0.012;
       this.visual.position.y = bob;
-      this.visual.scale.setScalar(1 + Math.sin(time * 1.15) * 0.006);
+      const breathe = 1 + Math.sin(time * 1.15) * 0.006;
+      this.visual.scale.set(1, breathe, 1);
+      this.visual.rotation.z += (((petting ? 0.07 : 0)) - this.visual.rotation.z) * Math.min(1, dt * 4);
 
       if (this.parts.head) {
-        const targetX = eating ? 0.42 + Math.sin(time * 9) * 0.07 : -0.02 + Math.sin(time * 0.7) * 0.02;
+        const targetX = eating
+          ? 0.50 + Math.sin(time * 12) * 0.08
+          : petting ? 0.16 + Math.sin(time * 3.5) * 0.03
+            : -0.02 + Math.sin(time * 0.7) * 0.02;
         this.parts.head.rotation.x += (targetX - this.parts.head.rotation.x) * Math.min(1, dt * 8);
-        // look toward player
         if (dist < 6 && !eating) {
           const yaw = Math.atan2(dx, dz) - this.facing;
           const clamped = Math.max(-0.7, Math.min(0.7, yaw));
@@ -385,7 +501,15 @@ export class Animal {
         } else {
           this.parts.head.rotation.y += (0 - this.parts.head.rotation.y) * Math.min(1, dt * 3);
         }
+        if (eating) {
+          this.chewTimer -= dt;
+          if (this.chewTimer <= 0) {
+            this.audio?.pandaMunch();
+            this.chewTimer = 0.48 + Math.random() * 0.26;
+          }
+        }
       }
+      this.snack.visible = eating;
     }
 
     // ------------------------------------------------ monkey pose
@@ -394,19 +518,28 @@ export class Animal {
       if (this.jumpV !== 0 || this.jumpY > 0) {
         this.jumpV -= 9.8 * dt;
         this.jumpY += this.jumpV * dt;
-        if (this.jumpY <= 0) { this.jumpY = 0; this.jumpV = 0; }
+        if (this.jumpY <= 0) {
+          this.jumpY = 0;
+          this.jumpV = 0;
+        }
       }
       this.visual.position.y = Math.abs(Math.sin(time * 1.6)) * 0.02 + this.jumpY;
-      if (this.jumpY > 0) this.visual.rotation.y += dt * 9;
+      if (this.jumpY > 0) {
+        this.spin = Math.min(Math.PI * 2, this.spin + dt * 13);
+        this.visual.rotation.y = this.spin;
+      } else {
+        this.visual.rotation.y += (0 - this.visual.rotation.y) * Math.min(1, dt * 12);
+        if (Math.abs(this.visual.rotation.y) < 0.01) this.visual.rotation.y = 0;
+      }
 
       if (this.state === "play" && time > this.stateUntil) {
         this.state = "follow";
-        this.stateUntil = time + 10;
+        this.stateUntil = this.followUntil;
       }
 
       // tail sway
       if (this.parts.tailSegs) {
-        const speed = this.state === "follow" ? 7 : 2.2;
+        const speed = this.state === "follow" || this.state === "play" ? 7 : 2.2;
         this.parts.tailSegs.forEach((seg) => {
           seg.mesh.position.x = seg.base.x + Math.sin(time * speed + seg.phase) * 0.03;
           seg.mesh.position.y = seg.base.y + Math.sin(time * speed * 0.8 + seg.phase) * 0.015;
@@ -429,8 +562,7 @@ export class Animal {
           const wd = Math.hypot(wx, wz);
           if (wd > 0.25) {
             const sp = 0.75;
-            gp.x += (wx / wd) * sp * dt;
-            gp.z += (wz / wd) * sp * dt;
+            this.moveBy((wx / wd) * sp * dt, (wz / wd) * sp * dt);
             const want = Math.atan2(wx, wz);
             this.facing = lerpAngle(this.facing, want, 1 - Math.pow(0.02, dt));
           } else {
@@ -449,6 +581,34 @@ export class Animal {
         }
         this.parts.head.rotation.x = Math.sin(time * 1.3) * 0.04;
       }
+    }
+
+    // ------------------------------------------------ face detail / idle talk
+    this.blinkTimer -= dt;
+    if (this.blinkTimer <= 0) {
+      this.blinkLeft = 0.13;
+      this.blinkTimer = 2.6 + Math.random() * 4.2;
+    }
+    if (this.blinkLeft > 0) this.blinkLeft -= dt;
+    if (this.parts.eyes) {
+      const squint = this.blinkLeft > 0 ? 0.12 : (this.state === "pet" ? 0.46 : 1);
+      for (const eye of this.parts.eyes) {
+        const base = eye.userData.baseScaleY ?? eye.scale.y;
+        eye.scale.y = base * squint;
+      }
+    }
+    if (this.parts.ears) {
+      this.parts.ears.forEach((ear, i) => {
+        ear.rotation.z = Math.sin(time * 1.3 + i * 2.4) * 0.035;
+      });
+    }
+
+    if (this.ui && this.state === "idle" && dist < 4.8 && time > this.nextTalk) {
+      const keys = this.type === "panda"
+        ? ["line.panda.idle1", "line.panda.idle2", "line.panda.idle3"]
+        : ["line.monkey.idle1", "line.monkey.idle2", "line.monkey.idle3"];
+      this.ui.say(this, keys[(Math.random() * keys.length) | 0], 4.2);
+      this.nextTalk = time + 14 + Math.random() * 11;
     }
 
     // ------------------------------------------------ ring

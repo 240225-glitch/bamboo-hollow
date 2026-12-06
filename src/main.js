@@ -804,17 +804,18 @@ function addAnimalInteractions() {
   const pandaItem = {
     position: panda.group.position,
     anchor: () => panda.getAnchor(),
-    radius: 4.4,
+    radius: 4.2,
     animal: panda,
+    whoKey: "who.panda",
     label: () => t(inventory > 0 ? "int.feedPanda" : "int.petPanda"),
     action: () => {
       quest.addEntry("panda");
-      const key = panda.interact();
-      if (inventory > 0) {
+      const feeding = inventory > 0;
+      const key = panda.interact(feeding ? "feed" : "pet");
+      if (feeding) {
         inventory--;
         ui.setInventory(inventory);
         saveAll();
-        return "line.panda.feed";
       }
       return key;
     },
@@ -824,8 +825,9 @@ function addAnimalInteractions() {
   interactions.add({
     position: monkey.group.position,
     anchor: () => monkey.getAnchor(),
-    radius: 4.6,
+    radius: 4.4,
     animal: monkey,
+    whoKey: "who.monkey",
     label: () => t("int.playMonkey"),
     action: () => {
       quest.addEntry("monkey");
@@ -993,11 +995,26 @@ async function boot() {
 
   panda = new Animal("panda", { position: new THREE.Vector3(-5.8, 0, 0.8) });
   panda.facing = Math.atan2(5.8, 14.2);
+  panda.ui = ui;
+  panda.audio = audio;
+  // The sitting panda is a real body, not a hologram: keep the player from
+  // walking straight through it.
+  const pandaObstacle = {
+    x: panda.group.position.x,
+    z: panda.group.position.z,
+    r: 0.55,
+  };
+  world.obstacles.push(pandaObstacle);
+  panda.obstacle = pandaObstacle;
   monkey = new Animal("monkey", {
     position: new THREE.Vector3(5.4, 0, -1.2),
     home: new THREE.Vector3(5.4, 0, -1.2),
   });
   monkey.facing = Math.atan2(-5.4, 16.2);
+  monkey.ui = ui;
+  monkey.audio = audio;
+  monkey.colliders = houseColliders;
+  monkey.obstacles = world.obstacles;
   scene.add(panda.group, monkey.group);
   addAnimalInteractions();
 
