@@ -1731,7 +1731,7 @@ export function createWorld(scene, renderer, M, {
 
   /* shoots */
   const shoots = [];
-  const shootSpots = [[-2.4, 4.4], [4.7, 3.7], [-4.9, -3.9]];
+  const shootSpots = [[-2.4, 4.4], [4.7, 3.7], [-4.9, -3.9], [-4.6, 2.4]];
   shootSpots.forEach(([x, z]) => {
     const g = new THREE.Group();
     const green = new THREE.MeshStandardMaterial({ color: 0x4f6a2a, roughness: 0.95 });
