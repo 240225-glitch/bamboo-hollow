@@ -18,8 +18,12 @@ function loadTexture(url, { srgb = false, repeat = [1, 1], offset = [0, 0] } = {
   return t;
 }
 
+// Only these ambientCG sets ship with an AO map in this repo.
+const AO_MAPS = new Set(["Ground037", "PavingStones151", "Planks037A", "RoofingTiles013A"]);
+
 function hasFile(id, kind) {
-  return !(id === "WoodFloor064" && kind === "ao.jpg");
+  if (kind === "ao.jpg") return AO_MAPS.has(id);
+  return true;
 }
 
 /**
@@ -98,8 +102,6 @@ function makePaperMaterial() {
     emissive: new THREE.Color(0xffc98a),
     emissiveIntensity: 0.16,
     side: THREE.DoubleSide,
-    transparent: true,
-    opacity: 0.96,
   });
 }
 
@@ -112,9 +114,14 @@ function makeWaterNormal() {
   const img = ctx.createImageData(s, s);
   const data = img.data;
   const waves = [
-    { ax: 3.0, ay: 1.2, amp: 1.0, phase: 0.4, sp: 1.7 },
-    { ax: -1.4, ay: 2.6, amp: 0.7, phase: 1.9, sp: 1.1 },
-    { ax: 4.5, ay: -0.8, amp: 0.4, phase: 3.1, sp: 2.3 },
+    { ax: 2.0, ay: 1.0, amp: 1.0, phase: 0.4, sp: 1.7 },
+    { ax: -1.4, ay: 2.6, amp: 0.70, phase: 1.9, sp: 1.1 },
+    { ax: 4.0, ay: -1.2, amp: 0.45, phase: 3.1, sp: 2.3 },
+    { ax: 6.2, ay: 1.7, amp: 0.28, phase: 5.2, sp: 1.5 },
+    { ax: -3.1, ay: 4.4, amp: 0.32, phase: 2.4, sp: 1.9 },
+    { ax: 7.4, ay: -2.3, amp: 0.18, phase: 4.7, sp: 2.7 },
+    { ax: 1.8, ay: 6.1, amp: 0.22, phase: 0.9, sp: 1.3 },
+    { ax: -5.2, ay: -3.6, amp: 0.16, phase: 3.8, sp: 2.1 },
   ];
   for (let y = 0; y < s; y++) {
     for (let x = 0; x < s; x++) {
@@ -123,8 +130,8 @@ function makeWaterNormal() {
         const u = (x / s) * Math.PI * 2;
         const v = (y / s) * Math.PI * 2;
         const a = Math.cos(u * w.ax + v * w.ay + w.phase) * w.amp;
-        nx += a * w.ax * 0.06;
-        ny += a * w.ay * 0.06;
+        nx += a * w.ax * 0.042;
+        ny += a * w.ay * 0.042;
       }
       const nz = 1;
       const len = Math.hypot(nx, ny, nz);
@@ -141,6 +148,43 @@ function makeWaterNormal() {
   t.repeat.set(6, 6);
   t.colorSpace = THREE.NoColorSpace;
   return t;
+}
+
+/* Mottled, cracked stone for the pond boulders. The paving-stone texture
+ * has an obvious rectangular grid and stretched UVs when wrapped around an
+ * icosahedron; this small procedural map reads as natural rock instead. */
+function makeRockTexture() {
+  return canvasTex(256, (ctx, s) => {
+    ctx.fillStyle = "#817b6c";
+    ctx.fillRect(0, 0, s, s);
+    for (let i = 0; i < 520; i++) {
+      const x = Math.random() * s;
+      const y = Math.random() * s;
+      const r = 2 + Math.random() * 26;
+      const v = 80 + Math.random() * 80 | 0;
+      ctx.fillStyle = `rgba(${v},${v - 4},${v - 12},${0.04 + Math.random() * 0.10})`;
+      ctx.beginPath();
+      ctx.ellipse(x, y, r, r * (0.4 + Math.random() * 0.8), Math.random() * Math.PI, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    for (let i = 0; i < 20; i++) {
+      ctx.strokeStyle = `rgba(40,39,34,${0.10 + Math.random() * 0.14})`;
+      ctx.lineWidth = 0.7 + Math.random() * 2.0;
+      ctx.beginPath();
+      ctx.moveTo(Math.random() * s, Math.random() * s);
+      ctx.bezierCurveTo(
+        Math.random() * s, Math.random() * s,
+        Math.random() * s, Math.random() * s,
+        Math.random() * s, Math.random() * s,
+      );
+      ctx.stroke();
+    }
+    for (let i = 0; i < 4200; i++) {
+      const v = 60 + Math.random() * 110 | 0;
+      ctx.fillStyle = `rgba(${v},${v},${v - 6},${0.10 + Math.random() * 0.25})`;
+      ctx.fillRect(Math.random() * s, Math.random() * s, 1, 1);
+    }
+  }, { repeat: [1.6, 1.6] });
 }
 
 /* leaf atlas */
@@ -247,7 +291,15 @@ export function createMaterials() {
       clearcoat: 1, clearcoatRoughness: 0.18,
     }),
     silk: new THREE.MeshStandardMaterial({ color: 0x8f2b2b, roughness: 0.88 }),
+    linen: new THREE.MeshStandardMaterial({ color: 0xd8cfb4, roughness: 0.95 }),
     waterNormal,
+    rock: new THREE.MeshStandardMaterial({
+      map: makeRockTexture(),
+      color: 0x8a857a,
+      roughness: 1,
+      metalness: 0,
+      envMapIntensity: 0.22,
+    }),
   };
 
   // leaf materials — three variants share the same instancing code
@@ -278,6 +330,42 @@ export function createMaterials() {
     transparent: true,
     opacity: 0.96,
   });
+
+  // Slightly darker plaster for interior faces, so rooms lit by the HDRI/sun
+  // do not wash out into a flat white wall.
+  M.plasterInterior = M.plaster.clone();
+  M.plasterInterior.color.set(0xb9ad96);
+  M.plasterInterior.roughness = 1;
+
+  // The roof scan's colour map is nearly black; lift the multiply so the tile
+  // courses read as grey ceramic in daylight instead of a silhouette.
+  M.roof.color.setRGB(2.0, 2.0, 2.0);
+
+  // A matte ceiling material avoids hard specular stripes from the room lamp
+  // across the plank normal map.
+  M.ceiling = new THREE.MeshStandardMaterial({
+    map: M.woodDark.map,
+    color: 0x9b7f60,
+    roughness: 1,
+    metalness: 0,
+    envMapIntensity: 0.15,
+    emissive: 0x1a1108,
+    emissiveIntensity: 0.18,
+  });
+
+  M.ceilingDark = new THREE.MeshStandardMaterial({
+    map: M.woodDark.map,
+    color: 0x3f2f22,
+    roughness: 1,
+    metalness: 0,
+    envMapIntensity: 0.08,
+  });
+
+  // The lawn stays matte: the ground's roughness map produces a white
+  // grazing-angle sheen at night, which reads as snow instead of grass.
+  M.ground.roughnessMap = null;
+  M.ground.roughness = 1;
+  M.ground.metalness = 0;
 
   return M;
 }

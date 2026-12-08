@@ -2,9 +2,8 @@ import * as THREE from "three";
 import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
-import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
-import { GTAOPass } from "three/addons/postprocessing/GTAOPass.js";
+import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 
 const GradeShader = {
   uniforms: {
@@ -12,8 +11,8 @@ const GradeShader = {
     uTime: { value: 0 },
     uVignette: { value: 0.32 },
     uGrain: { value: 0.018 },
-    uSat: { value: 1.06 },
-    uContrast: { value: 1.05 },
+    uSat: { value: 1.09 },
+    uContrast: { value: 1.12 },
     uLift: { value: 0.012 },
   },
   vertexShader: /* glsl */`
@@ -60,21 +59,11 @@ export function createPostFX(renderer, scene, camera) {
   const composer = new EffectComposer(renderer);
   composer.addPass(new RenderPass(scene, camera));
 
-  const gtao = new GTAOPass(scene, camera, size.x, size.y);
-  gtao.output = GTAOPass.OUTPUT.Default;
-  gtao.blendIntensity = 0.92;
-  gtao.updateGtaoMaterial({
-    radius: 0.42,
-    distanceExponent: 1.2,
-    thickness: 1.2,
-    scale: 1.0,
-    samples: 12,
-    distanceFallOff: 1.0,
-    screenSpaceRadius: false,
-  });
-  composer.addPass(gtao);
-
-  const bloom = new UnrealBloomPass(new THREE.Vector2(size.x, size.y), 0.14, 0.5, 0.95);
+  // A restrained bloom on the high preset makes the paper lanterns, sunlit
+  // water and fireflies glow without turning the whole grove milky. Low/medium
+  // keep the cheap grade-only path.
+  const bloom = new UnrealBloomPass(new THREE.Vector2(size.x, size.y), 0.18, 0.45, 1.12);
+  bloom.enabled = false;
   composer.addPass(bloom);
 
   const output = new OutputPass();
@@ -88,11 +77,13 @@ export function createPostFX(renderer, scene, camera) {
 
   function setQuality(name) {
     state.quality = name;
-    gtao.enabled = name === "high";
-    bloom.enabled = name !== "low";
-    bloom.strength = name === "high" ? 0.3 : 0.16;
+    bloom.enabled = name === "high";
     grade.material.uniforms.uGrain.value = name === "low" ? 0.008 : 0.016;
     grade.material.uniforms.uVignette.value = name === "low" ? 0.24 : 0.32;
+  }
+
+  function setPixelRatio(pr) {
+    composer.setPixelRatio(pr);
   }
 
   function setSize(w, h) {
@@ -104,5 +95,5 @@ export function createPostFX(renderer, scene, camera) {
     composer.render();
   }
 
-  return { composer, gtao, bloom, grade, setQuality, setSize, render, state };
+  return { composer, gtao: null, bloom, grade, setQuality, setPixelRatio, setSize, render, state };
 }

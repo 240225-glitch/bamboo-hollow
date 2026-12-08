@@ -21,6 +21,8 @@ export class Player {
     this.grounded = true;
     this.bob = 0;
     this.bobAmount = 0;
+    // Smoothed eye height used only for the camera; feet stay authoritative.
+    this.eyeY = start.y + EYE;
 
     this.colliders = [];
     this.obstacles = [];
@@ -28,7 +30,9 @@ export class Player {
 
     this.keys = new Set();
     this.touch = { x: 0, y: 0 };
+    this.touchSprint = false;
     this.lookTouch = null;
+    this.lookPointerId = null;
     this.dragging = false;
     this.lastPointer = { x: 0, y: 0 };
     this.seated = null;
@@ -37,6 +41,14 @@ export class Player {
     this.walkSpeed = 3.0;
     this.runSpeed = 5.2;
     this.onInteract = null;
+
+    // Combat dodge: a short burst that still uses the normal collision solver.
+    this.dashTime = 0;
+    this.dashDuration = 0.2;
+    this.dashSpeed = 14;
+    this.dashDir = new THREE.Vector3();
+    this.dashCooldown = 0;
+    this.dashBlocked = false;
 
     this.bind();
   }
@@ -57,8 +69,12 @@ export class Player {
 
     this.dom.addEventListener("pointerdown", (e) => {
       if (e.pointerType === "touch") {
-        if (e.clientX > window.innerWidth * 0.42) {
+        // Optional camera drag on the right side. The pointer id matters:
+        // without it a second thumb on the joystick can hijack the look.
+        if (e.clientX > window.innerWidth * 0.42 && this.lookPointerId === null) {
+          this.lookPointerId = e.pointerId;
           this.lookTouch = { x: e.clientX, y: e.clientY };
+          try { this.dom.setPointerCapture(e.pointerId); } catch { /* ignore */ }
         }
         return;
       }
@@ -67,7 +83,8 @@ export class Player {
       this.lastPointer = { x: e.clientX, y: e.clientY };
     });
     window.addEventListener("pointermove", (e) => {
-      if (e.pointerType === "touch" && this.lookTouch) {
+      if (e.pointerType === "touch") {
+        if (e.pointerId !== this.lookPointerId || !this.lookTouch) return;
         this.look((e.clientX - this.lookTouch.x) * 1.4, (e.clientY - this.lookTouch.y) * 1.4);
         this.lookTouch = { x: e.clientX, y: e.clientY };
         return;
@@ -76,8 +93,17 @@ export class Player {
       this.look((e.clientX - this.lastPointer.x) * 1.6, (e.clientY - this.lastPointer.y) * 1.6);
       this.lastPointer = { x: e.clientX, y: e.clientY };
     });
-    window.addEventListener("pointerup", () => { this.dragging = false; this.lookTouch = null; });
-    window.addEventListener("pointercancel", () => { this.dragging = false; this.lookTouch = null; });
+    const endPointer = (e) => {
+      if (e.pointerType === "touch") {
+        if (e.pointerId !== this.lookPointerId) return;
+        this.lookPointerId = null;
+        this.lookTouch = null;
+        return;
+      }
+      this.dragging = false;
+    };
+    window.addEventListener("pointerup", endPointer);
+    window.addEventListener("pointercancel", endPointer);
 
     const stick = document.getElementById("stick");
     const knob = document.getElementById("stickKnob");
@@ -101,8 +127,18 @@ export class Player {
         const d = Math.hypot(dx, dy) || 1;
         const k = Math.min(d, radius) / d;
         dx *= k; dy *= k;
-        this.touch.x = dx / radius;
-        this.touch.y = dy / radius;
+        const nx = dx / radius;
+        const ny = dy / radius;
+        const mag = Math.hypot(nx, ny);
+        const dead = 0.12;
+        if (mag <= dead) {
+          this.touch.x = 0;
+          this.touch.y = 0;
+        } else {
+          const scaled = (mag - dead) / (1 - dead);
+          this.touch.x = (nx / mag) * scaled;
+          this.touch.y = (ny / mag) * scaled;
+        }
         setKnob(dx, dy);
       });
       const end = (e) => {
@@ -117,6 +153,13 @@ export class Player {
     }
 
     document.getElementById("touchInteract")?.addEventListener("click", () => this.onInteract?.());
+    const runBtn = document.getElementById("touchRun");
+    if (runBtn) {
+      runBtn.addEventListener("click", () => {
+        this.touchSprint = !this.touchSprint;
+        runBtn.classList.toggle("on", this.touchSprint);
+      });
+    }
   }
 
   look(dx, dy) {
@@ -146,6 +189,24 @@ export class Player {
   setColliders(list) { this.colliders = list; }
   setObstacles(list) { this.obstacles = list; }
 
+  /**
+   * Start a short combat dodge. The velocity is applied inside update(), so it
+   * still resolves against walls, stairs and obstacle circles.
+   */
+  dash(dir, { speed = 14, duration = 0.2 } = {}) {
+    if (this.dashCooldown > 0 || this.seated) return false;
+    this.dashDir.copy(dir);
+    this.dashDir.y = 0;
+    if (this.dashDir.lengthSq() < 0.0001) this.dashDir.copy(this.flatForward);
+    this.dashDir.normalize();
+    this.dashTime = duration;
+    this.dashDuration = duration;
+    this.dashSpeed = speed;
+    this.dashCooldown = 0.55;
+    this.dashBlocked = false;
+    return true;
+  }
+
   sitAt(pos, yaw, eyeHeight = 1.05) {
     this.seated = {
       pos: pos.clone(),
@@ -158,12 +219,14 @@ export class Player {
     this.vy = 0;
     this.yaw = yaw;
     this.pitch = -0.05;
+    this.eyeY = pos.y + EYE;
   }
 
   stand() {
     if (!this.seated) return;
     this.seated = null;
     this.position.y = this.floorAt(this.position.x, this.position.z, this.position.y + 0.5);
+    this.eyeY = this.position.y + EYE;
   }
 
   reset() {
@@ -171,8 +234,11 @@ export class Player {
     this.position.copy(this.start);
     this.velocity.set(0, 0, 0);
     this.vy = 0;
+    this.eyeY = this.position.y + EYE;
     this.yaw = 0;
     this.pitch = -0.03;
+    this.dashTime = 0;
+    this.dashCooldown = 0;
   }
 
   /* ---------- collision helpers ---------- */
@@ -262,7 +328,7 @@ export class Player {
     const inputLen = Math.hypot(ix, iz);
     if (inputLen > 1) { ix /= inputLen; iz /= inputLen; }
 
-    const sprint = this.keys.has("ShiftLeft") || this.keys.has("ShiftRight");
+    const sprint = this.keys.has("ShiftLeft") || this.keys.has("ShiftRight") || this.touchSprint;
     const speed = sprint ? this.runSpeed : this.walkSpeed;
 
     const f = this.flatForward;
@@ -272,9 +338,17 @@ export class Player {
       .addScaledVector(r, ix)
       .multiplyScalar(speed);
 
-    const accel = inputLen > 0.02 ? 14 : 18;
-    this.velocity.x += (desired.x - this.velocity.x) * Math.min(1, accel * dt);
-    this.velocity.z += (desired.z - this.velocity.z) * Math.min(1, accel * dt);
+    this.dashCooldown = Math.max(0, this.dashCooldown - dt);
+    if (this.dashTime > 0) {
+      this.dashTime = Math.max(0, this.dashTime - dt);
+      const k = 0.4 + (this.dashTime / Math.max(this.dashDuration, 0.001)) * 0.6;
+      this.velocity.x = this.dashDir.x * this.dashSpeed * k;
+      this.velocity.z = this.dashDir.z * this.dashSpeed * k;
+    } else {
+      const accel = inputLen > 0.02 ? 14 : 18;
+      this.velocity.x += (desired.x - this.velocity.x) * Math.min(1, accel * dt);
+      this.velocity.z += (desired.z - this.velocity.z) * Math.min(1, accel * dt);
+    }
 
     this.position.x += this.velocity.x * dt;
     this.position.z += this.velocity.z * dt;
@@ -327,6 +401,21 @@ export class Player {
       }
     }
 
+    // Headroom: a ceiling is a vertical limit, not a horizontal wall.
+    let ceiling = Infinity;
+    for (const c of this.colliders) {
+      if (!c.ceiling || c.disabled) continue;
+      const [lx, lz] = Player.toLocal(this.position.x, this.position.z, c);
+      if (Math.abs(lx) <= c.w / 2 && Math.abs(lz) <= c.d / 2) {
+        const bottom = c.y - c.h / 2;
+        if (bottom > this.position.y + 1.0 && bottom < ceiling) ceiling = bottom;
+      }
+    }
+    if (this.position.y + HEAD > ceiling) {
+      this.position.y = ceiling - HEAD;
+      this.vy = Math.min(this.vy, 0);
+    }
+
     // camera
     const horizSpeed = Math.hypot(this.velocity.x, this.velocity.z);
     const targetBob = Math.min(1, horizSpeed / this.walkSpeed);
@@ -336,11 +425,21 @@ export class Player {
     const bobY = Math.sin(this.bob * 2) * 0.028 * this.bobAmount;
     const bobX = Math.cos(this.bob) * 0.018 * this.bobAmount;
 
+    // Smooth only the camera's vertical follow so stair steps don't snap the view.
+    // Feet/collision stay authoritative (this.position.y is untouched here).
+    const targetEyeY = this.position.y + EYE + bobY;
+    if (Math.abs(targetEyeY - this.eyeY) > 1.35) {
+      // Teleport, spawn or long fall: don't ease across the gap.
+      this.eyeY = targetEyeY;
+    } else {
+      this.eyeY = THREE.MathUtils.damp(this.eyeY, targetEyeY, 14, dt);
+    }
+
     this.camera.rotation.order = "YXZ";
     this.camera.rotation.set(this.pitch, this.yaw, 0);
     this.camera.position.set(
       this.position.x + bobX,
-      this.position.y + EYE + bobY,
+      this.eyeY,
       this.position.z,
     );
   }

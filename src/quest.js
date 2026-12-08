@@ -1,7 +1,7 @@
 import { t, getLang } from "./i18n.js";
 
 const ENTRY_ORDER = [
-  "bamboo", "panda", "monkey", "koi", "house", "firecracker", "lantern", "lacquer", "achievement",
+  "bamboo", "panda", "monkey", "koi", "house", "firecracker", "lantern", "lacquer", "nian", "achievement",
 ];
 
 const QUIZ = [
@@ -47,10 +47,11 @@ const QUIZ = [
 ];
 
 export class Quest {
-  constructor({ ui, audio, onSolve }) {
+  constructor({ ui, audio, onSolve, onChange }) {
     this.ui = ui;
     this.audio = audio;
     this.onSolve = onSolve;
+    this.onChange = onChange;
 
     this.slips = new Set();
     this.entries = new Set();
@@ -61,6 +62,7 @@ export class Quest {
     this.el = {
       codexPanel: document.getElementById("codexPanel"),
       codexList: document.getElementById("codexList"),
+      codexProgress: document.getElementById("codexProgress"),
       quizPanel: document.getElementById("quizPanel"),
       quizProgress: document.getElementById("quizProgress"),
       quizQuestion: document.getElementById("quizQuestion"),
@@ -74,10 +76,31 @@ export class Quest {
 
   hasSlip(id) { return this.slips.has(id); }
 
+  /** Restore a saved run before the world starts. */
+  restore(progress) {
+    if (!progress) return;
+    this.slips = new Set(progress.slips || []);
+    this.entries = new Set(progress.entries || []);
+    this.solved = !!progress.solved;
+  }
+
+  snapshot() {
+    return {
+      entries: [...this.entries],
+      slips: [...this.slips],
+      solved: this.solved,
+    };
+  }
+
+  changed() {
+    this.onChange?.(this.snapshot());
+  }
+
   addEntry(id) {
     if (this.entries.has(id)) return false;
     this.entries.add(id);
     if (this.el.codexPanel && !this.el.codexPanel.hidden) this.renderCodex();
+    this.changed();
     return true;
   }
 
@@ -89,6 +112,7 @@ export class Quest {
     if (this.slips.size === 3) {
       setTimeout(() => this.ui.toast(t("ui.slipReady"), 4.2), 1800);
     }
+    this.changed();
     return true;
   }
 
@@ -101,6 +125,13 @@ export class Quest {
   renderCodex() {
     const lang = getLang();
     const list = this.el.codexList;
+    if (this.el.codexProgress) {
+      this.el.codexProgress.textContent = t("ui.codexProgress", {
+        n: this.entries.size,
+        m: ENTRY_ORDER.length,
+        s: this.slips.size,
+      });
+    }
     list.innerHTML = "";
     for (const id of ENTRY_ORDER) {
       const found = this.entries.has(id);
@@ -182,6 +213,7 @@ export class Quest {
     this.ui.closePanels();
     this.ui.toast(t("ui.quizDone"), 3);
     this.onSolve?.();
+    this.changed();
   }
 
   setLang() {

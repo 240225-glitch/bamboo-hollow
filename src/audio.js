@@ -134,6 +134,105 @@ export class AudioFX {
     o.stop(t + 0.5);
   }
 
+  shot() {
+    if (!this.ensure()) return;
+    this.resume();
+    if (this.muted) return;
+    const t = this.ctx.currentTime;
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.noise;
+    src.playbackRate.value = 1.1 + Math.random() * 0.2;
+    const bp = this.ctx.createBiquadFilter();
+    bp.type = "bandpass";
+    bp.Q.value = 0.7;
+    bp.frequency.setValueAtTime(1500, t);
+    bp.frequency.exponentialRampToValueAtTime(420, t + 0.16);
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.32, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.2);
+    src.connect(bp).connect(g).connect(this.master);
+    src.start(t);
+    src.stop(t + 0.24);
+
+    const o = this.ctx.createOscillator();
+    const og = this.ctx.createGain();
+    o.type = "sine";
+    o.frequency.setValueAtTime(95, t);
+    o.frequency.exponentialRampToValueAtTime(42, t + 0.18);
+    og.gain.setValueAtTime(0.2, t);
+    og.gain.exponentialRampToValueAtTime(0.0001, t + 0.24);
+    o.connect(og).connect(this.master);
+    o.start(t);
+    o.stop(t + 0.26);
+  }
+
+  roar() {
+    if (!this.ensure()) return;
+    this.resume();
+    if (this.muted) return;
+    const t = this.ctx.currentTime;
+    const o = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    const filter = this.ctx.createBiquadFilter();
+    o.type = "sawtooth";
+    o.frequency.setValueAtTime(58, t);
+    o.frequency.exponentialRampToValueAtTime(34, t + 0.9);
+    filter.type = "lowpass";
+    filter.frequency.setValueAtTime(420, t);
+    filter.frequency.exponentialRampToValueAtTime(120, t + 0.9);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(0.24, t + 0.08);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 1.0);
+    o.connect(filter).connect(g).connect(this.master);
+    o.start(t);
+    o.stop(t + 1.05);
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.noise;
+    src.loop = true;
+    const nf = this.ctx.createBiquadFilter();
+    nf.type = "lowpass";
+    nf.frequency.value = 260;
+    const ng = this.ctx.createGain();
+    ng.gain.setValueAtTime(0.0001, t);
+    ng.gain.linearRampToValueAtTime(0.11, t + 0.1);
+    ng.gain.exponentialRampToValueAtTime(0.0001, t + 0.9);
+    src.connect(nf).connect(ng).connect(this.master);
+    src.start(t);
+    src.stop(t + 0.95);
+  }
+
+  hit() {
+    if (!this.ctx || this.muted) return;
+    const t = this.ctx.currentTime;
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.noise;
+    src.playbackRate.value = 1.8;
+    const hp = this.ctx.createBiquadFilter();
+    hp.type = "highpass";
+    hp.frequency.value = 700;
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.16, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.1);
+    src.connect(hp).connect(g).connect(this.master);
+    src.start(t);
+    src.stop(t + 0.12);
+  }
+
+  drum() {
+    if (!this.ctx || this.muted) return;
+    const t = this.ctx.currentTime;
+    const o = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    o.type = "sine";
+    o.frequency.setValueAtTime(92, t);
+    o.frequency.exponentialRampToValueAtTime(38, t + 0.3);
+    g.gain.setValueAtTime(0.38, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.36);
+    o.connect(g).connect(this.master);
+    o.start(t);
+    o.stop(t + 0.4);
+  }
+
   firecrackers() {
     if (!this.ensure()) return;
     this.resume();
@@ -181,6 +280,62 @@ export class AudioFX {
       o.start(t);
       o.stop(t + 1.3);
     });
+  }
+
+  /** Soft panda chuff: a short, breathy low oscillator. */
+  pandaChuff() {
+    if (!this.ctx || this.muted) return;
+    const t = this.ctx.currentTime;
+    const o = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    o.type = "sine";
+    o.frequency.setValueAtTime(150, t);
+    o.frequency.exponentialRampToValueAtTime(92, t + 0.28);
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(0.035, t + 0.03);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.32);
+    o.connect(g).connect(this.master);
+    o.start(t);
+    o.stop(t + 0.34);
+  }
+
+  /** A dry bamboo crunch for the panda's snack. */
+  pandaMunch() {
+    if (!this.ctx || this.muted) return;
+    const t = this.ctx.currentTime;
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.noise;
+    src.playbackRate.value = 0.65 + Math.random() * 0.25;
+    const bp = this.ctx.createBiquadFilter();
+    bp.type = "bandpass";
+    bp.frequency.value = 520 + Math.random() * 260;
+    bp.Q.value = 1.4;
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(0.05, t + 0.006);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.11);
+    src.connect(bp).connect(g).connect(this.master);
+    src.start(t);
+    src.stop(t + 0.14);
+  }
+
+  /** Two bright macaque chirps. */
+  monkeyChirp() {
+    if (!this.ctx || this.muted) return;
+    const t = this.ctx.currentTime;
+    for (let i = 0; i < 2; i++) {
+      const o = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      o.type = "sine";
+      o.frequency.setValueAtTime(1250 + i * 180, t + i * 0.1);
+      o.frequency.exponentialRampToValueAtTime(1750 + i * 120, t + i * 0.1 + 0.065);
+      g.gain.setValueAtTime(0, t + i * 0.1);
+      g.gain.linearRampToValueAtTime(0.045, t + i * 0.1 + 0.008);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + i * 0.1 + 0.09);
+      o.connect(g).connect(this.master);
+      o.start(t + i * 0.1);
+      o.stop(t + i * 0.1 + 0.11);
+    }
   }
 
   click() {

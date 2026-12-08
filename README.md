@@ -1,8 +1,24 @@
 # 竹影秘境 · Bamboo Hollow
 
-一个可漫步的写实竹林场景：第一人称移动、与熊猫/猕猴互动、中英双语 UI、面向性能优化。
+一个可漫步的写实竹林场景：第一人称移动、与熊猫/猕猴互动、中英双语 UI、面向性能优化；外加一个完整的波次生存枪战模式「岁火守卫」。
 
-A walkable bamboo grove: first-person movement, panda & macaque interactions, bilingual UI, built with performance in mind.
+A walkable bamboo grove: first-person movement, panda & macaque interactions, bilingual UI, built with performance in mind — plus **Ember Watch**, a full wave-survival FPS mode.
+
+**本轮完善 / Recent pass**
+
+- **新增完整枪战模式「岁火守卫 / Ember Watch」**：夜晚到石径中央的红鼓前按 `E` 击鼓，鼓声会直接把庭院变成战场：打波次、捡岁火签、打年兽 Boss。四把程序化枪械（岁火铳 / 烬散铳 / 竹风铳 / 雷鼓炮）、五类墨竹妖敌人、随机三选一强化、连杀倍率、手雷、近战、闪避、命中反馈、夜晚 HUD、移动端触控和全程序化音效全部实装；不依赖任何新增外部素材。条目见下方专门章节。
+- 水面升级为 three.js 官方 `Water` / `Reflector` 的菲涅耳反射与太阳高光模型，加上 `webgl_gpgpu_water` 的 GPU 波纹高度场；高画质每帧更新镜面，低画质保留波纹/高光 fallback，鱼和池底仍然可见。
+- **凌云阁整体重建**：删除旧的抬高中庭、悬浮后廊和手工大楼梯，改用经过验证的两层木屋结构重做。新楼有白墙 + 深木框、二层阳台、室内楼梯、前门石阶和直通主径的石板路；保留「凌云阁」匾额、蓝灰暖帘、红灯笼、凌云主题挂轴、茶席和音乐盒。楼梯、两扇门和二层阳台都实际走通。
+- 竹隐居保留两层木屋与 15 级室内楼梯；两栋建筑共用同一套门窗、楼梯碰撞、室内暖光和天花收边，但外立面、牌匾、暖帘和挂轴各自区分。
+- 室内补充木墙裙、墙柱、地毯、坐垫、柜子、挂轴、纸灯、盆栽、书架、被褥和楼梯下储物柜；凌云阁大空间额外补中心天花洗墙灯，避免大厅中央过暗。障子门窗补了室内侧格子，暖帘改成带织纹的布面。
+- 池塘重做石岸、睡莲、鸢尾和蜻蜓，加入 8 条写实锦鲤扫描模型与代码摆尾/游动/聚拢动画；地面为水池真正挖洞，37cm 池盆让鱼身位于水下，水面透明度、焦散和黄昏反光重新调过，不再是一块平绿盘或白镜。
+- 内置熊猫、猕猴；主景竹扫描模型可按需导入；支持导入自己的 GLB，模型和进度会自动保存。
+- **夜鼓：岁火守卫**。切到「夜晚」，到石径中央的红鼓前按 `E` 击鼓，庭院会直接进入完整的波次枪战；第五波年兽登场，击败后解锁图鉴。
+- 新增晨光 / 白昼 / 黄昏 / 夜晚四档光景、拍照模式（隐藏 HUD，保存 PNG）、触屏奔跑按钮和小地图实际竹林分布。
+- 移动端：修复双指抢镜头、浏览器滚动取消摇杆、横屏开场裁切和地图裁切；加入安全区、44px 触控按钮、暂停按钮、触屏操作说明和移动端简化 HUD。
+- 性能：夜晚不再重建阴影着色器（切换光景没有明显卡顿），年兽模型在空闲时预载，画质档位加入渲染比例（低 0.8 / 中 0.9 / 高 1.0），HUD 统计恢复真实绘制调用。
+- 环境：夜空云层改为平滑噪声并在夜间隐藏；夜间草地不再泛白；池边芦苇缩小、移除不可达的池中踏石；锦鲤下沉到水下；大石加入碰撞；鼓槌挂到鼓架；地图标签自动避让并显示完整屋名。
+- 年兽不再只有头：补了布身、四条腿、前爪、尾、肩部和接地阴影，保持低模和低开销。
 
 ---
 
@@ -12,7 +28,7 @@ A walkable bamboo grove: first-person movement, panda & macaque interactions, bi
 
 1. 双击 `start.bat`
 2. 浏览器自动打开 `http://localhost:8080/`
-3. 点击「进入竹林 / Enter the Grove」
+3. 点击「进入竹林 / Enter the Grove」漫步；入夜后到石径中央的红鼓按 `E`，进入「岁火守卫」
 
 > `start.bat` 会自动寻找 `py` / `python` / Maya 自带 `mayapy`。  
 > 也可以手动启动任意静态服务器：
@@ -22,27 +38,34 @@ A walkable bamboo grove: first-person movement, panda & macaque interactions, bi
 
 ---
 
-## 导入你下载的 Sketchfab 模型 / Import models
+## 内置模型与自定义导入 / Models
 
-模型受 Sketchfab 登录 + CC 授权限制，**没有直接打包进项目**，需要你自己下载一次：
+项目内置熊猫和猕猴，首次打开自动加载；主景竹扫描模型体积较大，保留为可手动导入的额外模型（在「导入模型」里点竹子的「重置」即可载入内置版本）：
 
-| 槽位 | 模型 | 下载 |
-|---|---|---|
-| 熊猫 Panda | realistic panda (sitting) | https://sketchfab.com/3d-models/realistic-pandasitting-15a85ff13ce242318af466c9a1caadde |
-| 猴子 Monkey | Medium Poly Monkey Animal | https://sketchfab.com/3d-models/medium-poly-monkey-animal-3d-model-free-ecce14d37e1648a49da3e7aede028889 |
-| 竹子 Bamboo | CC0 Timber Bamboo | https://sketchfab.com/3d-models/cc0-timber-bamboo-phyllostachys-reticulata-30165f27b4164481baf475bc9b664518 |
+| 槽位 | 模型 | 作者 / 许可 | 本地文件 |
+|---|---|---|---|
+| 熊猫 Panda | realistic panda (sitting) | Akiko.Tomiyoshi · CC BY 4.0 | `assets/models/panda.glb` |
+| 猴子 Monkey | Medium Poly Monkey Animal | iRahulRajput · CC BY | `assets/models/monkey.glb` |
+| 竹子 Bamboo（可选导入） | CC0 Timber Bamboo, Phyllostachys reticulata | ffish.asia / floraZia · CC0 | `assets/models/bamboo.glb` |
+| 年兽 Nian（彩蛋） | Day#28: Nian the beast | JuanG3D · CC BY | `assets/models/nian.glb` |
+| 岁火铳 | Classic Weapons Pack | Stein Games · CC0 | `assets/models/nian_gun.glb` |
+| 锦鲤 | Koi Fish（写实扫描） | Mint · CC0 | `assets/models/fish-real/koi-mint.glb` |
 
-步骤：
+原始链接：
 
-1. 打开链接 → **Download 3D Model**
-2. 格式选 **glTF / GLB**（选 **GLB**，单文件最省事）
-3. 解压后得到 `.glb`
-4. 把 `.glb` **直接拖进网页窗口**
+- https://sketchfab.com/3d-models/realistic-pandasitting-15a85ff13ce242318af466c9a1caadde
+- https://sketchfab.com/3d-models/medium-poly-monkey-animal-3d-model-free-ecce14d37e1648a49da3e7aede028889
+- https://sketchfab.com/3d-models/cc0-timber-bamboo-phyllostachys-reticulata-30165f27b4164481baf475bc9b664518
 
-文件名含 `panda` / `monkey` / `bamboo` 会自动归类；也可以在右上角 **导入模型** 里逐个指定。
+也可以用自己的模型替换：
 
-> `.zip` 不会被读取，请先解压。
-> CC-BY 模型商用需要署名，详见文末 Credits。
+- 把 `.glb` 直接拖进网页窗口，文件名含 `panda` / `monkey` / `bamboo` 会自动归类；
+- 或在右上角「导入模型」里逐个指定；
+- 导入的 GLB 会存进本机 IndexedDB，下次打开自动恢复（换设备不会同步）；
+- 点「重置」会删除自定义模型并恢复默认内置模型。
+
+> `.zip` 不会被读取，请先解压。CC-BY 模型商用需要保留署名，详见 `CREDITS.md`。
+> 内置竹子来自约 197 万三角面的原始扫描模型，已减面到约 8.3 万三角面并只作为主景竹使用。
 
 ---
 
@@ -54,14 +77,18 @@ A walkable bamboo grove: first-person movement, panda & macaque interactions, bi
 | 鼠标 | 环顾（点击画面锁定指针，`Esc` 暂停） |
 | `Shift` | 奔跑 |
 | `Space` | 跳跃 |
-| `E` / 左键 | 与准星对准的动物互动 |
+| `E` / 左键 | 与准星对准的动物互动；年兽战斗中开火 |
 | `L` | 中 / EN 切换 |
 | `Q` | 画质 低 / 中 / 高 |
+| `T` | 光景：晨光 / 白昼 / 黄昏 / 夜晚 |
+| `F` | 拍照模式（隐藏界面；`Enter` 保存 PNG） |
 | `P` | 性能面板（FPS / 三角面 / Draw Calls） |
+| `M` | 地图 |
+| `C` | 图鉴 |
 | `R` | 回到起点 |
 | `H` | 帮助 |
 
-移动端：左下虚拟摇杆 + 右侧拖动视角 + 右下互动按钮。
+移动端：左下虚拟摇杆 + 右侧拖动视角 + 右下互动按钮 + 奔跑切换按钮。拍照模式下点画面也可以保存照片。
 
 ---
 
@@ -71,11 +98,14 @@ A walkable bamboo grove: first-person movement, panda & macaque interactions, bi
 - **低模几何**：竹杆 6 边、开放端面；叶片 alphaTest 而非透明排序。
 - **阴影近场化**：只有动物和石头投影，阴影相机跟随玩家（±12~20m），竹子和草不投影。
 - **自适应分辨率**：`Q` 可切 低/中/高；帧率连续低于 38 会自动降一档。
-- **GPU 友好**：无后期处理，DPR 上限 1.6，雾裁剪远景，单方向光 + 半球光 + 1 个点光。
-- **高面数保护**：导入的竹子若超过 50 万三角面，只放 1 株作为“主景竹”，不参与阴影，避免卡顿。
-- **移动端**：自动隐藏部分 HUD，关闭指针锁定，使用触摸控制。
+- **后期轻量化**：只保留轻量的色调分级；GTAO 和全屏 Bloom 已移除，高画质也以帧率优先。
+- **默认中画质**：首次进入不自动降档；`Q` 可手动切到高画质。
+- **静态合并**：房屋和室内陈设按材质合并；阴影每 0.2 秒刷新；最多 3 个场景点光源进入着色器（第一人称枪模另有 1 个短距离补光）。
+- **年兽 Boss**：模型按需预载、减面到约 3.2 万；血条不使用 backdrop-filter；Boss 特效与冲击环受池化上限保护。
+- **高面数保护**：导入的竹子若超过 50 万三角面，只放 1 株作为“主景竹”，不参与阴影，避免卡顿；内置竹子为约 8.3 万三角面。
+- **移动端**：自动隐藏部分 HUD，关闭指针锁定，使用触摸控制，并提供独立的奔跑开关。
 
-实测参考：核显 / 1080p / 中画质 ≈ 60fps；高画质约 20 万三角面、<40 draw calls。
+实测参考：1280×720 高画质、池塘视角、8 条写实锦鲤 + 平面反射 + 轻量泛光 ≈ 60fps；场景约 33 万三角面，后处理统计约 290 draw calls；竹林本体仍约 10 draw calls。
 
 ---
 
@@ -87,36 +117,179 @@ bamboo-grove/
 ├─ styles.css          HUD 样式
 ├─ serve.py            零依赖静态服务器
 ├─ start.bat           Windows 一键启动
+├─ assets/
+│  ├─ models/          内置 panda / monkey / bamboo GLB
+│  ├─ textures/        ambientCG PBR 贴图
+│  └─ hdri/            环境光 HDRI
 ├─ vendor/             three.js r169 + GLTFLoader（本地化，可离线）
 └─ src/
-   ├─ main.js          入口、循环、导入、互动、画质
-   ├─ world.js         天空/地面/竹林/水塘/灯笼/粒子
-   ├─ animals.js       熊猫/猴子低模 + 互动动画 + 模型替换
+   ├─ main.js          入口、循环、导入、互动、画质、光景、拍照
+   ├─ world.js         天空/地面/竹林/水塘/灯笼/粒子/光景预设
+   ├─ sky.js           程序化天空穹顶 + 星空
+   ├─ animals.js       动物占位低模、模型替换、互动动画
+   ├─ houses.js        木屋 / 凌云阁 / 庭园小物件
    ├─ controls.js      第一人称 / 触摸 / 碰撞
+   ├─ interact.js      准星互动与标记
+   ├─ quest.js         竹简、图鉴、谜题
+   ├─ map.js           小地图 / 大地图
+   ├─ nian.js          旧版年兽彩蛋（保留；夜鼓现在进入 combat 模式）
+   ├─ store.js         进度（localStorage）与模型（IndexedDB）持久化
    ├─ ui.js            HUD、气泡、导入面板
-   └─ i18n.js          中英词条
+   ├─ i18n.js          中英词条
+   └─ combat/
+      ├─ combat.js     岁火守卫总导演：波次、Boss、强化、生命/分数、输入、暂停
+      ├─ weapons.js    四把枪的弹药/射速/后坐/散布/机瞄/换弹/近战/手雷
+      ├─ weapon-models.js  程序化第一人称枪模 + 手套/袖口/红绳
+      ├─ enemies.js    五类妖的 AI、寻路、投射物、受击与掉落
+      ├─ enemy-models.js   低模墨竹妖骨架、动画、命中球
+      ├─ boss.js       年兽 GLB + 程序化身体、阶段、喷火/唤影/震地
+      ├─ effects.js    曳光、火星、墨雾、弹孔、爆炸、弹壳（全部池化）
+      ├─ arena.js      庭院防线、火盆、符幡、结界、掩体与刷怪点
+      ├─ pickups.js    愈符 / 玉片 / 弹匣 / 葫芦
+      ├─ upgrades.js   26 张岁火签与稀有度权重
+      ├─ ui.js         战斗 HUD、开场、强化、暂停、结算、触屏
+      ├─ i18n.js       战斗中英词条
+      ├─ audio.js      全程序化枪声、妖声、鼓点、古琴与心跳
+      ├─ world-hit.js  对碰撞盒/圆柱/地面的解析射线
+      └─ combat.css    战斗界面样式
+├─ scripts/
+│  ├─ dev-server.mjs  零依赖 Node 静态服务器（可选，替代 serve.py）
+│  └─ combat-smoke.py Playwright 战斗回归测试（需本机 Chrome）
 ```
 
-替换内置低模：导入模型后自动隐藏占位；在「导入模型」里点 **重置** 可恢复。
+在「导入模型」里点 **重置** 会删除自定义模型并恢复内置模型。
 
 ---
 
+## 进度与持久化 / Persistence
+
+- 竹简、图鉴、竹笋数量、谜题完成状态、光景偏好都会自动保存；
+- 刷新或下次打开会继续上次进度，图鉴面板底部可查看「图鉴 n / 9 · 竹简 n / 3」；
+- 图鉴面板里的 **重置进度** 会同时清空进度和本机导入的模型，并重新载入页面；
+- 岁火守卫的最高分、最高波次、累计击杀和 Boss 击杀独立保存在 `bh-ember-watch-v1`，重置漫游进度不会清掉战绩。
+
+---
+
+## 夜鼓与年兽 / The Drum and the Nian
+
+1. 按 `T` 切到「夜晚」。
+2. 到石径中央的红鼓前，按 `E` 击鼓。
+3. 庭院原地进入「岁火守卫」：清波次、选岁火签、守到第五波。
+4. 年兽从竹林踏出；用四把枪射击（头部是弱点）。击败后解锁图鉴「年兽 · 岁火」，会放鞭炮庆祝，然后可以继续守夜。
+
+年兽由战斗模式预载，不影响普通漫游；模型来源与许可见 `CREDITS.md`（JuanG3D / CC BY）。
+
+---
+
+## 岁火守卫 / Ember Watch（枪战模式）
+
+入夜后（`T` 切到「夜晚」）走到石径中央的红鼓前，按 `E` 击鼓。鼓声滚过竹林，庭院会直接进入岁火守卫：没有单独的模式菜单，也没有加载过场，原地开战。
+
+调试或快速进入也可以打开：
+`http://localhost:8080/?play=1&mode=combat`
+
+夜晚的竹林被墨色妖影占满。守住庭院，撑过一波又一波；每清一波可以从三张「岁火签」里选一张强化，每五波年兽会踏夜而来。模式没有终点，分数、最高波次和累计击杀会保存在本机。
+
+### 玩法 / Loop
+
+- **波次生存**：敌人从竹林边缘的红雾里现身，清空一波后进入整备；每波三选一强化，越往后敌人越多、越硬、越凶。首波压力已调低：4 只影竹妖、更慢的刷新和更低的伤害。
+- **年兽 Boss**：每 5 波一次。第一阶段冲撞、踏地；半血后进入狂暴，会喷火、召唤影妖。头部是弱点。
+- **四把兵器**：`1` 岁火铳（精准半自动）、`2` 烬散铳（9 弹丸霰弹）、`3` 竹风铳（全自动冲锋枪）、`4` 雷鼓炮（重手炮）。各自有独立后坐、散布、装填和第一人称动作。
+- **连杀倍率**：4 秒内连续击杀会把倍率从 ×2 叠到 ×9；爆头、精英和 Boss 给额外分数。
+- **强化签**：26 张，分凡品 / 珍品 / 秘品，最多叠 3–4 层。伤害、射速、装填、精准、生命、护甲、暴击、穿透、爆裂弹、双生弹、吸血、闪避、手雷容量、连杀窗口、得分加成等。
+- **掉落**：敌人会掉「愈」符（回血）、玉片（护甲）、弹匣（备弹）和葫芦（手雷）；精英必掉。
+- **生命与护甲**：初始 120 气血 + 50 护体、3 枚震雷；脱战 5 秒后以每秒 8 点回血。手雷仍会误伤自己，注意距离。
+- **失败与重开**：气血归零后显示本局统计与历史最高；可「再燃岁火」立即重开，或「归返竹林」回到漫游。
+
+### 操作 / Controls
+
+| 键 | 功能 |
+|---|---|
+| 左键 | 开火（半自动枪每按一次一发） |
+| 右键 | 机瞄（缩小视野、降低散布） |
+| `R` | 装填 |
+| `1` / `2` / `3` / `4` | 切换四把兵器 |
+| `G` | 掷出震雷（手雷） |
+| `V` | 近战枪托 |
+| `Q` | 向移动方向闪身（短暂无敌） |
+| `Ctrl` | 蹲下（更稳、更慢） |
+| `Shift` | 奔跑 |
+| `Space` | 跳跃 |
+| `E` | 拾取 / 交互 |
+| `L` | 中 / EN 切换 |
+| `Esc` | 暂停 |
+
+移动端：左下摇杆移动（推到底自动奔跑），右侧拖动环顾；右下「火」按住射击（半自动会按节奏自动补点）、「瞄」切换机瞄、「装」装填、「换」换枪、「雷」手雷、「闪」闪身、「停」暂停。
+
+### 敌人 / Bestiary
+
+| 妖 | 行为 |
+|---|---|
+| 影竹妖 Shade Stalker | 快速贴身，举爪蓄力后挥击 |
+| 竹甲卫 Bamboo Guard | 保持距离、横向走位、发射余烬弹 |
+| 鼓面傀 Drum Brute | 缓慢重甲，蓄力冲撞并震地 |
+| 爆竹鬼 Fuse Imp | 贴身自爆，死亡也会炸 |
+| 灯笼魇 Lantern Wisp | 浮空绕圈、两连发火弹 |
+| 年兽 Nian | 每五波，冲撞 / 踏地 / 喷火 / 唤影，头部弱点 |
+
+### 画面与声音 / Presentation
+
+- 墨竹妖、武器、庭院防线、强化签、HUD 和所有特效都是程序化几何 + Canvas 贴图，没有引入新的外部模型或贴图。
+- 命中：金色/朱红准星反馈、伤害飘字、墨雾与火星；击杀：连杀跳字与击杀条。
+- 枪口火焰、弹壳抛出、弹道曳光、弹孔贴花、爆炸冲击环、Boss 震地环、地面召唤阵均为池化对象，有数量上限。
+- 音效全部 WebAudio 实时合成：四把枪各自的枪声、装填、弹壳、命中、爆头、妖物低语、年兽咆哮、鼓点与五声音阶古琴氛围；不加载音频文件。
+
+### 性能 / Performance
+
+- 实测 1280×720、中画质、9 个敌人交战时约 60fps（Chrome / M 系列，约 50 万三角面、约 490 draw calls，含反射与阴影）。
+- 敌人模型共享骨架/几何缓存，单只约 4–8 个 draw call；特效批处理为约 7 个 draw call。
+- 所有粒子池都有硬上限，离开模式后立即清理，不污染漫游场景。
+
+### 验证 / Verification
+
+```bash
+PORT=8124 node scripts/dev-server.mjs   # 一个终端
+python3 scripts/combat-smoke.py         # 另一个终端（需要 Playwright + 本机 Chrome）
+```
+
+冒烟测试覆盖：开场、开波、命中掉血、三枪击杀、升级三选一、年兽出场/击杀、结算、重开、暂停/继续、退回漫游。
+
+## 空间动线 / Layout
+
+- **凌云阁**：石径 → 前门石阶 → 一层茶室（匾额「凌云阁」、蓝灰暖帘、红灯笼、茶席、柜架、挂轴）→ 室内楼梯 → 二层卧室/阳台。旧的抬高中庭和手工大楼梯已删除，动线改为标准两层木屋。
+- **竹隐居**：两层木屋与凌云阁保持独立；室内楼梯连接一层和二层，楼梯口有木框开口和护栏，二层阳台从室内进入。两层都有木墙裙、地毯、柜子、纸灯、盆栽、卧具和楼梯下储物柜。
+- **竹林**：中央小径连接石灯、古井、石凳、锦鲤池和鞭炮架；石径中央的年兽鼓是彩蛋入口。
+
+## 水面 / Water
+
+水池采用 three.js 官方 `Water` / `Reflector` 的菲涅耳反射与太阳高光模型，加上 `webgl_gpgpu_water` 的 GPU 波纹高度场：256×256 半浮点纹理里用阻尼波动方程传播涟漪，实时梯度扰动反射和镜面高光。池岸改成不规则半径的斜坡土岸，配湿石、卵石、苔藓和草丛，不再是平地挖一个圆洞；锦鲤仍在半透明水体下方可见。
+
+## 家具 / Furniture
+
+床、椅子、餐桌、书架和柜子已经换成 Poly Haven 的免费 CC0 建模（Meshopt 压缩 GLB），从 `assets/models/furniture/` 异步加载，按房间槽位缩放、调色并生成碰撞盒；原来的程序化床/桌/椅子几何已删除。完整来源见 `assets/models/furniture/CREDITS.md`。
+
 ## 说明 / Notes
 
-- 场景使用程序化贴图（Canvas 生成），没有额外图片资源，首次加载很快。
-- 两个动物低模是**占位用的程序化模型**，不是最终美术；导入 GLB 后会 1:1 替换尺寸与落地高度。
-- 互动为轻量状态机：熊猫吃东西 + 爱心；猴子翻跟头后跟随你 10 秒。
-- 语言偏好、画质偏好会存进 `localStorage`。
+- 场景主体使用程序化几何与 Canvas 贴图；地面、木材、瓦片、竹子等 PBR 贴图来自 ambientCG（CC0）。
+- 动物与主景竹使用内置 GLB，导入自定义模型后会等比适配高度并落地。
+- 动物互动：熊猫有青竹、枯竹两截带竹节的竹子，喂食时轮流出现，会咀嚼、眯眼、冒爱心并有呼噜/咀嚼声；猕猴嘴边叼着一根会冒烟、偶尔吸一口的烟，会翻跟头、跟随约 20 秒、绕开墙体和家具，超时后自己回竹林。动物靠近时还会偶尔冒出一句环境台词。
+- 语言偏好、画质偏好、光景偏好、竹简/图鉴进度会存进 `localStorage`；导入的模型存进 IndexedDB。
+- 拍照模式保存的是 WebGL 画面，不含 HUD 和对话气泡。
+- 夜鼓入口：夜晚在石径中央的红鼓处击鼓；岁火守卫与年兽模型按需预载，不增加普通漫游的开销。
 
 ---
 
 ## Credits / 授权
 
-模型版权归原作者，本项目只做场景与交互整合：
+完整清单见 [`CREDITS.md`](CREDITS.md)。最重要的：
 
-- **realistic panda (sitting)** — Akiko.Tomiyoshi — CC BY 4.0 — Sketchfab
-- **Medium Poly Monkey Animal 3d model free** — Sketchfab 免费模型（以原页面许可为准）
-- **CC0 Timber Bamboo, Phyllostachys reticulata** — ffish.asia / floraZia — **CC0**
+- **realistic panda (sitting)** — Akiko.Tomiyoshi — CC BY 4.0 — Sketchfab（已转换为 metallic-roughness 并匹配场景材质）
+- **Medium Poly Monkey Animal** — iRahulRajput — CC BY — Sketchfab
+- **CC0 Timber Bamboo, Phyllostachys reticulata** — ffish.asia / floraZia — CC0（已减面至约 8.3 万三角面）
+- **Day#28: Nian the beast** — JuanG3D — CC BY — Sketchfab（已减面至约 3.2 万三角面）
+- **Classic Weapons Pack** — Stein Games — CC0（岁火铳使用 rifle_03 模型）
+- **Koi Fish** — Mint — CC0（写实锦鲤扫描，代码加游动摆尾）
+- **ambientCG** 贴图 — CC0
 - 代码与程序化场景：本项目原创
 
 商用前请分别核对每个 Sketchfab 页面的 License；CC-BY 需保留作者署名与链接。
