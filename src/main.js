@@ -5,7 +5,7 @@ import { createMaterials, loadHDRI } from "./assets.js";
 import { createWorld, QUALITY, TIME_PRESETS, TIME_ORDER } from "./world.js";
 import { buildHouse, buildPavilion } from "./houses.js";
 import { loadFurnitureTemplates, placeFurniture } from "./furniture.js";
-import { Animal } from "./animals.js";
+import { Animal } from "./animals.js?v=20261208-1";
 import { Player } from "./controls.js";
 import { Interactions } from "./interact.js";
 import { createPostFX } from "./postfx.js";

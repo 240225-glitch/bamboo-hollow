@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { rigBundledMonkey, poseMonkeyLimbs } from "./monkey-motion.js?v=20261208-1";
 
 /* ------------------------------------------------------------------ */
 /*  materials / helpers                                               */
@@ -59,23 +60,6 @@ function getHeartTexture() {
   heartTexture = new THREE.CanvasTexture(c);
   heartTexture.colorSpace = THREE.SRGBColorSpace;
   return heartTexture;
-}
-
-let smokeTexture = null;
-function getSmokeTexture() {
-  if (smokeTexture) return smokeTexture;
-  const c = document.createElement("canvas");
-  c.width = c.height = 64;
-  const ctx = c.getContext("2d");
-  const g = ctx.createRadialGradient(32, 32, 2, 32, 32, 31);
-  g.addColorStop(0, "rgba(214,219,212,.92)");
-  g.addColorStop(0.45, "rgba(200,205,199,.42)");
-  g.addColorStop(1, "rgba(190,196,190,0)");
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, 64, 64);
-  smokeTexture = new THREE.CanvasTexture(c);
-  smokeTexture.colorSpace = THREE.SRGBColorSpace;
-  return smokeTexture;
 }
 
 const culmTexCache = new Map();
@@ -182,12 +166,29 @@ function buildMonkey() {
   }
   addMesh(head, SPHERE_LO, furDark, [0, -0.04, 0.27], [0, 0, 0], [0.045, 0.03, 0.025]);
 
-  // limbs
-  for (const s of [-1, 1]) {
-    addMesh(g, capsule(0.055, 0.4), fur, [s * 0.28, 0.7, 0.02], [0.1, 0, s * -0.42]);
-    addMesh(g, SPHERE_LO, skin, [s * 0.37, 0.44, 0.04], [0, 0, 0], [0.07, 0.09, 0.065]);
-    addMesh(g, capsule(0.06, 0.33), fur, [s * 0.15, 0.27, 0], [0.12, 0, s * -0.1]);
-    addMesh(g, SPHERE_LO, furDark, [s * 0.17, 0.06, 0.06], [0, 0, 0], [0.075, 0.05, 0.11]);
+  // Shoulder/hip and elbow/knee pivots keep hands and feet attached.
+  const limbs = [];
+  for (const side of [-1, 1]) {
+    const arm = new THREE.Group();
+    arm.position.set(side * 0.28, 0.86, 0.02);
+    g.add(arm);
+    addMesh(arm, capsule(0.055, 0.13), fur, [0, -0.10, 0]);
+    const elbow = new THREE.Group();
+    elbow.position.y = -0.21;
+    arm.add(elbow);
+    addMesh(elbow, capsule(0.05, 0.10), fur, [0, -0.09, 0]);
+    addMesh(elbow, SPHERE_LO, skin, [0, -0.21, 0.02], [0, 0, 0], [0.07, 0.09, 0.065]);
+    limbs.push({ upper: arm, lower: elbow, side, kind: "arm" });
+    const hip = new THREE.Group();
+    hip.position.set(side * 0.15, 0.44, 0);
+    g.add(hip);
+    addMesh(hip, capsule(0.065, 0.09), fur, [0, -0.10, 0]);
+    const knee = new THREE.Group();
+    knee.position.y = -0.20;
+    hip.add(knee);
+    addMesh(knee, capsule(0.055, 0.075), fur, [0, -0.08, 0]);
+    addMesh(knee, SPHERE_LO, furDark, [0, -0.18, 0.06], [0, 0, 0], [0.075, 0.05, 0.11]);
+    limbs.push({ upper: hip, lower: knee, side, kind: "leg" });
   }
 
   // tail: chain of spheres, animated
@@ -205,7 +206,7 @@ function buildMonkey() {
   });
 
   g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
-  return { group: g, parts: { head, body: null, tail, tailSegs } };
+  return { group: g, parts: { head, body: null, tail, tailSegs, limbs } };
 }
 
 /* ------------------------------------------------------------------ */
@@ -261,16 +262,9 @@ export class Animal {
     this.snack = this.buildSnack();
     this.snackVariant = this.snackVariants.length - 1;
     this.visual.add(this.snack);
-    this.cigarette = null;
-    this.smokePuffs = [];
-    this.dragUntil = 0;
-    this.dragTimer = 3 + Math.random() * 4;
-    if (type === "monkey") {
-      this.cigarette = this.buildCigarette();
-      // Parent to the visual so the cigarette travels with flips and hops.
-      this.visual.add(this.cigarette);
-      this.buildSmoke();
-    }
+    this.limbRigs = [];
+    this.walkPhase = Math.random() * Math.PI * 2;
+    this.moveBlend = 0;
     this.buildRing();
   }
 
@@ -374,75 +368,6 @@ export class Animal {
     if (fresh) g.scale.setScalar(1);
     else g.scale.setScalar(0.9);
     return g;
-  }
-
-  buildCigarette() {
-    const g = new THREE.Group();
-    // A small hand-rolled cigarette resting in the corner of the macaque's
-    // mouth, angled up and out so the ember and smoke clear the muzzle.
-    g.position.set(-0.015, 0.75, 0.30);
-    g.rotation.set(-0.3, 0.6, 0.08);
-    g.scale.setScalar(0.6);
-    const paper = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.012, 0.17, 8), paint(0xe8e0cc, 0.9));
-    paper.rotation.x = Math.PI / 2;
-    paper.position.z = 0.07;
-    g.add(paper);
-    const filter = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.05, 8), paint(0x8a5a34, 0.9));
-    filter.rotation.x = Math.PI / 2;
-    filter.position.z = -0.015;
-    g.add(filter);
-    const emberMat = new THREE.MeshStandardMaterial({
-      color: 0xff7a2a, emissive: 0xff3a08, emissiveIntensity: 1.6, roughness: 0.35,
-    });
-    const ember = new THREE.Mesh(new THREE.SphereGeometry(0.018, 8, 6), emberMat);
-    ember.position.z = 0.16;
-    g.add(ember);
-    g.userData.ember = ember;
-    return g;
-  }
-
-  buildSmoke() {
-    const tex = getSmokeTexture();
-    const count = 12;
-    for (let i = 0; i < count; i++) {
-      const material = new THREE.SpriteMaterial({
-        map: tex, color: 0x9aa39c, transparent: true, depthWrite: false, depthTest: false, opacity: 0,
-      });
-      const sprite = new THREE.Sprite(material);
-      sprite.scale.setScalar(0.08);
-      sprite.position.set(0, 0.03, 0.17);
-      this.cigarette.add(sprite);
-      const life = 1.6 + Math.random() * 0.8;
-      this.smokePuffs.push({
-        sprite,
-        age: (i / count) * life,
-        life,
-        drift: (Math.random() - 0.5) * 0.18,
-        phase: Math.random() * Math.PI * 2,
-      });
-    }
-  }
-
-  updateSmoke(dt, time) {
-    if (!this.cigarette) return;
-    const ember = this.cigarette.userData.ember;
-    if (ember) ember.material.emissiveIntensity = 1.2 + Math.sin(time * 6.3) * 0.35;
-    for (const puff of this.smokePuffs) {
-      puff.age += dt;
-      if (puff.age > puff.life) {
-        puff.age = 0;
-        puff.life = 1.5 + Math.random() * 1.0;
-        puff.drift = (Math.random() - 0.5) * 0.18;
-      }
-      const t = puff.age / puff.life;
-      puff.sprite.position.set(
-        Math.sin(time * 1.3 + puff.phase) * 0.035 + puff.drift * t,
-        0.03 + t * 0.55,
-        0.17 + t * 0.12,
-      );
-      puff.sprite.scale.set(0.07 + t * 0.13, 0.17 + t * 0.3, 1);
-      puff.sprite.material.opacity = Math.sin(Math.PI * t) * (this.dragUntil > time ? 0.7 : 0.55);
-    }
   }
 
   buildRing() {
@@ -565,6 +490,9 @@ export class Animal {
       this.mixer = new THREE.AnimationMixer(object);
       this.mixer.clipAction(object.userData.animations[0]).play();
     }
+    if (this.type === "monkey" && !this.mixer) {
+      this.limbRigs = rigBundledMonkey(object);
+    }
     return this.triangles;
   }
 
@@ -574,7 +502,10 @@ export class Animal {
       disposeTree(this.modelRoot);
       this.modelRoot = null;
     }
+    this.mixer?.stopAllAction();
     this.mixer = null;
+    for (const rig of this.limbRigs || []) rig.skeleton.dispose();
+    this.limbRigs = [];
     this.triangles = 0;
     this.proxy.group.visible = true;
   }
@@ -620,7 +551,7 @@ export class Animal {
     this.spin = 0;
     this.spawnHearts(4);
     this.audio?.monkeyChirp();
-    const lines = ["line.monkey.1", "line.monkey.2", "line.monkey.smoke", "line.monkey.follow"];
+    const lines = ["line.monkey.1", "line.monkey.2", "line.monkey.3", "line.monkey.follow"];
     return lines[(Math.random() * lines.length) | 0];
   }
 
@@ -650,6 +581,8 @@ export class Animal {
     if (this.mixer) this.mixer.update(dt);
 
     const gp = this.group.position;
+    const startX = gp.x;
+    const startZ = gp.z;
     const dx = player.x - gp.x;
     const dz = player.z - gp.z;
     const dist = Math.hypot(dx, dz);
@@ -813,16 +746,29 @@ export class Animal {
         }
         this.parts.head.rotation.x = Math.sin(time * 1.3) * 0.04;
       }
-      // Every few seconds the macaque takes a drag: a small lean back and a
-      // thicker curl of smoke, instead of a permanently frozen cigarette.
-      this.dragTimer -= dt;
-      if (this.dragTimer <= 0) {
-        this.dragUntil = time + 1.1;
-        this.dragTimer = 5 + Math.random() * 5;
+      // Drive the gait from actual displacement, including collision stops,
+      // wandering and the walk home. Standing followers should not treadmill.
+      const distance = Math.hypot(gp.x - startX, gp.z - startZ);
+      const speed = dt > 0 ? distance / dt : 0;
+      const targetBlend = Math.min(1, speed / 0.75);
+      this.moveBlend = THREE.MathUtils.damp(this.moveBlend, targetBlend, 10, dt);
+      this.walkPhase += dt * (2.8 + Math.min(speed, 3.5) * 3) * this.moveBlend;
+      const playing = this.state === "play";
+      const greeting = this.state === "follow" && this.moveBlend < 0.15
+        ? Math.max(0, 1 - (time - this.stateStarted - 1.5) / 2) : 0;
+      poseMonkeyLimbs(this.parts.limbs || [], this.walkPhase, this.moveBlend, time, playing, greeting);
+      for (const rig of this.limbRigs) {
+        poseMonkeyLimbs(rig.limbs, this.walkPhase, this.moveBlend, time, playing, greeting);
       }
-      const drag = this.dragUntil > time;
-      this.visual.rotation.x += (((drag ? -0.07 : 0)) - this.visual.rotation.x) * Math.min(1, dt * 6);
-      this.updateSmoke(dt, time);
+      this.visual.rotation.x = THREE.MathUtils.damp(
+        this.visual.rotation.x, playing ? -0.08 : this.moveBlend * 0.07, 6, dt,
+      );
+      this.visual.rotation.z = Math.sin(this.walkPhase) * this.moveBlend * 0.025;
+      if (this.moveBlend > 0.05 && this.jumpY === 0) {
+        this.visual.position.y += Math.abs(Math.sin(this.walkPhase)) * 0.025 * this.moveBlend;
+      }
+      this.group.rotation.y = this.facing;
+
     }
 
     // ------------------------------------------------ face detail / idle talk
