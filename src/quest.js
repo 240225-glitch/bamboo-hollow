@@ -1,7 +1,7 @@
 import { t, getLang } from "./i18n.js";
 
 const ENTRY_ORDER = [
-  "bamboo", "panda", "monkey", "koi", "house", "firecracker", "lantern", "lacquer", "nian", "achievement",
+  "bamboo", "panda", "monkey", "koi", "house", "firecracker", "lantern", "lacquer", "cellar", "stars", "nian", "achievement",
 ];
 
 const QUIZ = [

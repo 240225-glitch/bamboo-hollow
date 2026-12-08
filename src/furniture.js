@@ -19,6 +19,10 @@ const FILES = {
   chair: new URL("../assets/models/furniture/chair.glb", import.meta.url).href,
   table: new URL("../assets/models/furniture/table.glb", import.meta.url).href,
   bookshelf: new URL("../assets/models/furniture/bookshelf.glb", import.meta.url).href,
+  teaTable: new URL("../assets/models/chinese_tea_table/chinese_tea_table.gltf", import.meta.url).href,
+  teaSet: new URL("../assets/models/tea_set_01/tea_set_01.gltf", import.meta.url).href,
+  pot: new URL("../assets/models/ceramic_pot/ceramic_pot.gltf", import.meta.url).href,
+  lantern: new URL("../assets/models/wooden_lantern_01/wooden_lantern_01.gltf", import.meta.url).href,
 };
 
 let templatesPromise = null;

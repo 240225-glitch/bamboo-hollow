@@ -26,6 +26,7 @@ export class Player {
 
     this.colliders = [];
     this.obstacles = [];
+    this.groundHoles = [];
     this.bounds = 56;
 
     this.keys = new Set();
@@ -256,12 +257,25 @@ export class Player {
     return [c.x + lx * cos + lz * sin, c.z - lx * sin + lz * cos];
   }
 
+  inGroundHole(x, z) {
+    for (const h of this.groundHoles) {
+      if (h.kind === "circle") {
+        if (Math.hypot(x - h.x, z - h.z) <= h.r) return true;
+      } else if (h.kind === "rect") {
+        if (x >= h.x1 && x <= h.x2 && z >= h.z1 && z <= h.z2) return true;
+      }
+    }
+    return false;
+  }
+
   floorAt(x, z, feetY) {
-    let floor = 0;
+    // The implicit terrain floor is at y=0, but it is absent above the
+    // cellar stair / shaft, and irrelevant once the player is underground.
+    let floor = (feetY > -0.05 && !this.inGroundHole(x, z)) ? 0 : -Infinity;
     for (const c of this.colliders) {
       if (!c.walkable || c.disabled) continue;
       const top = c.y + c.h / 2;
-      if (top > feetY + STEP_UP || top < -0.01) continue;
+      if (top > feetY + STEP_UP) continue;
       const [lx, lz] = Player.toLocal(x, z, c);
       if (Math.abs(lx) <= c.w / 2 + 0.02 && Math.abs(lz) <= c.d / 2 + 0.02) {
         if (top > floor) floor = top;
@@ -377,7 +391,7 @@ export class Player {
 
     // vertical: stairs / floors / gravity
     const floor = this.floorAt(this.position.x, this.position.z, this.position.y);
-    if (this.position.y <= floor + 0.02) {
+    if (floor !== -Infinity && this.position.y <= floor + 0.02) {
       this.position.y = floor;
       this.vy = 0;
       this.grounded = true;
@@ -394,11 +408,12 @@ export class Player {
       this.vy -= 13.5 * dt;
       this.position.y += this.vy * dt;
       const f2 = this.floorAt(this.position.x, this.position.z, this.position.y + 0.4);
-      if (this.position.y <= f2) {
+      if (f2 !== -Infinity && this.position.y <= f2) {
         this.position.y = f2;
         this.vy = 0;
         this.grounded = true;
       }
+      if (this.position.y < -6) this.reset();
     }
 
     // Headroom: a ceiling is a vertical limit, not a horizontal wall.

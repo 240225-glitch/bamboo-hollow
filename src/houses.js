@@ -1363,6 +1363,12 @@ export function buildPavilion(M, ctx) {
 
   h.name = "凌云阁";
 
+  // The pavilion gets a dedicated Chinese tea corner instead of the generic
+  // 1F dining set. Keep the 2F bed/desk/bookshelf.
+  h.furnitureSlots = (h.furnitureSlots || []).filter(
+    (s) => !(s.y < 1.0 && (s.type === "table" || s.type === "chair")),
+  );
+
   // The larger shell outgrows the standard house's four corner washes;
   // two central ceiling fills per floor keep the middle of 凌云阁 readable.
   for (const ly of [wallTop - 0.45, secondTop - 0.45]) {
@@ -1423,12 +1429,12 @@ export function buildPavilion(M, ctx) {
   // Keep the old pavilion's music-box interaction on the tea table.
   const y0 = 0.34;
   const musicBox = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.18, 0.22), M.gold);
-  musicBox.position.set(0.45, y0 + 0.54, 0.2);
+  musicBox.position.set(-2.15, y0 + 0.72, 1.75);
   musicBox.castShadow = true;
   h.group.add(musicBox);
   h.items.push({
     id: "pavilion-music",
-    local: new THREE.Vector3(0.45, y0 + 0.62, 0.2),
+    local: new THREE.Vector3(-2.15, y0 + 0.8, 1.75),
     radius: 1.8,
     label: () => t("int.music"),
     action: () => {
@@ -1436,6 +1442,40 @@ export function buildPavilion(M, ctx) {
       return "line.music";
     },
   });
+
+  // Caisson prototype above the tea corner: three octagonal rings and the
+  // public-domain Suzhou star chart, recessed into the 1F ceiling.
+  {
+    const starTex = new THREE.TextureLoader().load(
+      new URL("../assets/textures/star/suzhou.jpg", import.meta.url).href,
+    );
+    starTex.colorSpace = THREE.SRGBColorSpace;
+    starTex.anisotropy = 8;
+    const cx = -2.75;
+    const cz = 1.35;
+    const ring = (inner, outer, y, mat) => {
+      const m = new THREE.Mesh(new THREE.RingGeometry(inner, outer, 8, 1), mat);
+      m.rotation.x = Math.PI / 2;
+      m.position.set(cx, y, cz);
+      h.group.add(m);
+    };
+    ring(1.28, 1.7, wallTop - 0.26, M.gold);
+    ring(1.72, 2.12, wallTop - 0.34, M.woodDark);
+    ring(2.14, 2.46, wallTop - 0.42, M.gold);
+    const disc = new THREE.Mesh(
+      new THREE.CircleGeometry(1.3, 48),
+      new THREE.MeshStandardMaterial({
+        map: starTex, side: THREE.DoubleSide, roughness: 0.9,
+        emissive: new THREE.Color(0x3a260e), emissiveIntensity: 0.32,
+      }),
+    );
+    disc.rotation.x = Math.PI / 2;
+    disc.position.set(cx, wallTop - 0.24, cz);
+    h.group.add(disc);
+    const glow = new THREE.PointLight(0xffd9a0, 1.8, 5, 2);
+    glow.position.set(cx, wallTop - 0.75, cz);
+    h.group.add(glow);
+  }
 
   return h;
 }

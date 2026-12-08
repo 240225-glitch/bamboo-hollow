@@ -369,7 +369,7 @@ function makeSlip(M, glowTex) {
 /* ------------------------------------------------------------------ */
 
 export function createWorld(scene, renderer, M, {
-  camera, player, interactions, audio, quest, onCollectShoot, onExplosion, onEntry, onFlash,
+  camera, player, interactions, audio, quest, onCollectShoot, onExplosion, onEntry, onFlash, groundHoles = [],
 }) {
   scene.fog = new THREE.FogExp2(0xd8d3b6, 0.016);
 
@@ -513,6 +513,21 @@ export function createWorld(scene, renderer, M, {
   }
   pondHole.closePath();
   groundShape.holes.push(pondHole);
+
+  // Extra openings for the tea cellar stair and its skywell shaft.
+  for (const h of groundHoles) {
+    const p = new THREE.Path();
+    if (h.kind === "rect") {
+      p.moveTo(h.x1, -h.z1);
+      p.lineTo(h.x2, -h.z1);
+      p.lineTo(h.x2, -h.z2);
+      p.lineTo(h.x1, -h.z2);
+      p.closePath();
+    } else {
+      p.absarc(h.x, -h.z, h.r, 0, Math.PI * 2, true);
+    }
+    groundShape.holes.push(p);
+  }
   const groundGeo = new THREE.ShapeGeometry(groundShape, 96);
   {
     // ShapeGeometry UVs are world units; normalise them so the existing

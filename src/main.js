@@ -5,6 +5,7 @@ import { createMaterials, loadHDRI } from "./assets.js";
 import { createWorld, QUALITY, TIME_PRESETS, TIME_ORDER } from "./world.js";
 import { buildHouse, buildPavilion } from "./houses.js";
 import { loadFurnitureTemplates, placeFurniture } from "./furniture.js";
+import { CELLAR, createCellar } from "./cellar.js";
 import { Animal } from "./animals.js?v=20261208-1";
 import { Player } from "./controls.js";
 import { Interactions } from "./interact.js";
@@ -86,6 +87,7 @@ let panda = null;
 let monkey = null;
 let heroBamboo = null;
 let mapView = null;
+let cellar = null;
 let nian = null;
 let combat = null;
 let nianDrumGroup = null;
@@ -800,6 +802,78 @@ function addPavilion() {
   return registerHouse(h, spec);
 }
 
+function setupTeaCorner(templates) {
+  const pav = houses.find((h) => h.name === "凌云阁");
+  if (!pav || !templates || !templates.teaTable || !templates.teaSet) return;
+
+  const tableT = templates.teaTable;
+  const setT = templates.teaSet;
+  const scale = 1.35 / Math.max(tableT.size.x, tableT.size.z);
+  const placed = placeFurniture(tableT, pav.group, {
+    type: "teaTable", x: -2.75, y: 0.34, z: 1.35, ry: 0.35, scale,
+  });
+  if (!placed) return;
+
+  const top = placed.worldBox.max.y;
+  const center = placed.worldBox.getCenter(new THREE.Vector3());
+  const setScale = 0.55 / Math.max(setT.size.x, setT.size.z);
+  placeFurniture(setT, pav.group, {
+    type: "teaSet",
+    x: center.x - pav.group.position.x,
+    y: top - pav.group.position.y,
+    z: center.z - pav.group.position.z,
+    ry: 0.35,
+    scale: setScale,
+  });
+
+  if (templates.pot) {
+    const s = 0.44 / Math.max(templates.pot.size.y, 0.001);
+    placeFurniture(templates.pot, pav.group, {
+      type: "pot", x: -3.55, y: 0.34, z: 2.45, ry: 0.25, scale: s,
+    });
+  }
+
+  if (templates.lantern) {
+    const s = 0.95 / Math.max(templates.lantern.size.y, 0.001);
+    placeFurniture(templates.lantern, pav.group, {
+      type: "lantern", x: -3.6, y: 0.34, z: 0.55, ry: 0.2, scale: s,
+    });
+    const light = new THREE.PointLight(0xffb066, 1.6, 5, 2);
+    light.position.set(-3.6, 1.35, 0.55);
+    pav.group.add(light);
+  }
+
+  // two silk floor cushions on the near side of the low table
+  for (const dx of [-0.78, 0.78]) {
+    const cushion = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.1, 0.55), M.silk);
+    cushion.position.set(-2.75 + dx, 0.39, 2.15);
+    cushion.rotation.y = 0.35;
+    cushion.castShadow = true;
+    cushion.receiveShadow = true;
+    pav.group.add(cushion);
+  }
+
+  const size = placed.worldBox.getSize(new THREE.Vector3());
+  houseColliders.push({
+    x: center.x, y: center.y, z: center.z,
+    w: size.x, h: size.y, d: size.z,
+    ry: 0, solid: true, walkable: false, disabled: false,
+  });
+
+  interactions.add({
+    position: pav.anchorPoint(new THREE.Vector3(-2.75, 1.0, 1.35)),
+    anchor: pav.anchorPoint(new THREE.Vector3(-2.75, 1.45, 1.35)),
+    radius: 2.0,
+    label: () => t("int.tea"),
+    action: () => {
+      const p = pav.anchorPoint(new THREE.Vector3(-2.75, 0.34, 2.25));
+      player.sitAt(p, pav.group.rotation.y, 1.02);
+      audio?.chime?.();
+      return "line.tea";
+    },
+  });
+}
+
 function addAnimalInteractions() {
   const pandaItem = {
     position: panda.group.position,
@@ -975,6 +1049,7 @@ async function boot() {
     interactions,
     audio,
     quest,
+    groundHoles: CELLAR.holes,
     onCollectShoot: () => {
       inventory++;
       ui.setInventory(inventory);
@@ -992,6 +1067,13 @@ async function boot() {
     name: "竹隐居", nameEn: "Bamboo Retreat",
   });
   addPavilion();
+
+  cellar = createCellar(scene, M, {
+    interactions, audio, quest, player, obstacles: world.obstacles,
+  });
+  houseColliders.push(...cellar.colliders);
+  CELLAR.obstacles.forEach((o) => world.obstacles.push(o));
+  player.groundHoles = CELLAR.holes;
 
   panda = new Animal("panda", { position: new THREE.Vector3(-5.8, 0, 0.8) });
   panda.facing = Math.atan2(5.8, 14.2);
@@ -1074,6 +1156,8 @@ async function boot() {
         });
       }
     }
+    setupTeaCorner(templates);
+    cellar?.decorate(templates);
   }).catch((err) => console.warn("[furniture] load failed", err));
 
   const chestItem = houses[0]?.items.find((i) => i.id === "chest");
@@ -1165,6 +1249,19 @@ async function boot() {
   ui.startBtn?.focus?.();
 
   bootLoop();
+  if (params.get("play") === "1") {
+    enterWorld({ lock: false });
+    const p = params.get("pos");
+    if (p) {
+      const [x, z] = p.split(",").map(Number);
+      const y = params.has("y") ? Number(params.get("y")) : 0;
+      if (Number.isFinite(x) && Number.isFinite(z)) {
+        player.position.set(x, Number.isFinite(y) ? y : 0, z);
+      }
+    }
+    if (params.has("yaw")) player.setLook(Number(params.get("yaw")), Number(params.get("pitch") ?? "-0.03"));
+    if (params.get("mode") === "combat") enterCombat();
+  }
   setTimeout(() => combat?.preload?.(), 4200);
 }
 
@@ -1238,6 +1335,7 @@ function tick() {
   }
 
   if (world) world.update(dt, time);
+  if (cellar) cellar.update(dt, time);
   if (mapView) mapView.update(dt);
   if (state.ready && !combatActive) ui.updateBubbles(camera);
 
@@ -1380,18 +1478,12 @@ window.__grove = {
 
 const params = new URLSearchParams(location.search);
 if (params.get("play") === "1") {
-  const tryStart = () => {
-    if (!state.ready) { setTimeout(tryStart, 120); return; }
-    enterWorld();
-    const p = params.get("pos");
-    if (p) {
-      const [x, z] = p.split(",").map(Number);
-      if (Number.isFinite(x) && Number.isFinite(z)) player.position.set(x, 0, z);
-    }
-    if (params.has("yaw")) player.setLook(Number(params.get("yaw")), Number(params.get("pitch") ?? "-0.03"));
-    if (params.get("mode") === "combat") enterCombat();
-  };
-  setTimeout(tryStart, 150);
+  // Debug/screenshot entry: skip the intro overlay even if the ready handshake
+  // is still in flight under a virtual-time budget.
+  const startEl = document.getElementById("start");
+  if (startEl) { startEl.classList.add("gone"); startEl.style.display = "none"; }
+  const loadingEl = document.getElementById("loading");
+  if (loadingEl) loadingEl.style.display = "none";
 }
 
 boot();
