@@ -1,4 +1,4 @@
-import { t } from "./i18n.js?v=20261210-skytea";
+import { t } from "./i18n.js?v=20261210-skytea2";
 
 /*
  * 点茶 / whisking tea.

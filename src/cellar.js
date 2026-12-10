@@ -1,8 +1,8 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { placeFurniture } from "./furniture.js?v=20261210-skytea";
-import { t } from "./i18n.js?v=20261210-skytea";
+import { placeFurniture } from "./furniture.js?v=20261210-skytea2";
+import { t } from "./i18n.js?v=20261210-skytea2";
 
 /*
  * A compact tea cellar under the east garden, built as a prototype for the
@@ -29,6 +29,8 @@ export const CELLAR = {
     // in the cellar: the same circle must not become an invisible wall around
     // the light shaft below.
     { x: 6.4, z: -11.0, r: 1.15, yMin: -0.75 },
+    // Star-atlas desk below ground: keep the player from walking through it.
+    { x: 8.35, z: -12.96, r: 0.58, yMax: -0.2 },
   ],
 };
 
@@ -45,7 +47,7 @@ function scaleBoxUV(geo, w, h, d, tile = 1.2) {
   uv.needsUpdate = true;
 }
 
-export function createCellar(scene, M, { interactions, audio, quest, player, obstacles = [] }) {
+export function createCellar(scene, M, { interactions, audio, quest, player, obstacles = [], onStarAtlas }) {
   const R = CELLAR.room;
   const S = CELLAR.stair;
   const group = new THREE.Group();
@@ -305,6 +307,99 @@ export function createCellar(scene, M, { interactions, audio, quest, player, obs
     }
     box(1.6, 0.07, 0.07, R.x - 0.4, fy + 2.52, R.z - R.d / 2 + 0.08, M.gold, { tile: 0 });
   }
+  /* ---------------- star-atlas desk ---------------- */
+  {
+    const dx = 8.35;
+    const dz = -12.96;
+    const topY = fy + 0.73;
+    box(1.3, 0.09, 0.78, dx, topY, dz, M.woodDark, { tile: 0.8 });
+    for (const [ox, oz] of [[-0.54, -0.28], [0.54, -0.28], [-0.54, 0.28], [0.54, 0.28]]) {
+      box(0.08, 0.7, 0.08, dx + ox, fy + 0.35, dz + oz, M.woodDark, { tile: 0.5 });
+    }
+    // A low rail keeps scrolls from rolling off the back edge.
+    box(1.3, 0.09, 0.05, dx, topY + 0.08, dz - 0.37, M.woodDark, { tile: 0 });
+
+    const chart = document.createElement("canvas");
+    chart.width = 256;
+    chart.height = 148;
+    const ctx = chart.getContext("2d");
+    const soil = ctx.createLinearGradient(0, 0, 256, 148);
+    soil.addColorStop(0, "#ddc795");
+    soil.addColorStop(0.55, "#cbb07a");
+    soil.addColorStop(1, "#b79962");
+    ctx.fillStyle = soil;
+    ctx.fillRect(0, 0, 256, 148);
+    // Alt-azimuth rings and a pale star grid.
+    ctx.strokeStyle = "rgba(84,60,30,.2)";
+    ctx.lineWidth = 1;
+    for (let i = 1; i <= 4; i++) {
+      ctx.beginPath();
+      ctx.arc(108, 76, i * 18, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.beginPath();
+    ctx.moveTo(8, 76); ctx.lineTo(244, 76);
+    ctx.moveTo(108, 12); ctx.lineTo(108, 140);
+    ctx.stroke();
+    for (let i = 0; i < 6; i++) {
+      ctx.beginPath();
+      ctx.moveTo(8, 14 + i * 19);
+      ctx.bezierCurveTo(70, 10 + i * 20, 184, 22 + i * 18, 248, 13 + i * 19);
+      ctx.stroke();
+    }
+    ctx.fillStyle = "rgba(61,45,25,.72)";
+    ctx.font = "bold 17px 'Songti SC', 'STSong', serif";
+    ctx.fillText("星圖", 18, 28);
+    ctx.font = "8px 'Songti SC', serif";
+    ctx.fillStyle = "rgba(61,45,25,.5)";
+    ctx.fillText("觀星 · 三垣", 18, 40);
+    ctx.strokeStyle = "rgba(61,45,25,.78)";
+    ctx.fillStyle = "rgba(48,37,21,.88)";
+    const charts = [
+      [[30, 40], [52, 46], [78, 50], [104, 55], [112, 77], [138, 78], [150, 60]],
+      [[168, 104], [188, 112], [180, 84], [188, 78], [196, 72], [168, 50], [198, 43]],
+      [[202, 118], [214, 102], [226, 86], [238, 68], [250, 60], [246, 84]],
+    ];
+    for (const pts of charts) {
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+      ctx.stroke();
+      for (const [x, y] of pts) {
+        ctx.beginPath();
+        ctx.arc(x, y, 2.4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    // A few red seal marks in the lower corner.
+    ctx.strokeStyle = "rgba(142,42,31,.72)";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(212, 118, 20, 20);
+    ctx.fillStyle = "rgba(142,42,31,.62)";
+    ctx.font = "13px 'Songti SC', serif";
+    ctx.fillText("星", 217, 134);
+    const chartTex = new THREE.CanvasTexture(chart);
+    chartTex.colorSpace = THREE.SRGBColorSpace;
+    chartTex.anisotropy = 4;
+    const sheet = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.02, 0.56),
+      new THREE.MeshStandardMaterial({
+        map: chartTex, color: 0xd8bd8b, roughness: 0.82, side: THREE.DoubleSide,
+        emissive: new THREE.Color(0x5c4724), emissiveIntensity: 0.22,
+      }),
+    );
+    sheet.rotation.x = -Math.PI / 2;
+    sheet.rotation.z = -0.05;
+    sheet.position.set(dx - 0.06, topY + 0.055, dz + 0.01);
+    sheet.receiveShadow = true;
+    group.add(sheet);
+
+    // Two small stone weights hold the chart flat at the corners.
+    for (const [ox, oz] of [[-0.43, 0.2], [0.43, 0.2]]) {
+      box(0.07, 0.045, 0.07, dx + ox, topY + 0.09, dz + oz, M.gold, { tile: 0 });
+    }
+  }
+
   flushStatic();
 
   /* ---------------- lights ---------------- */
@@ -342,7 +437,14 @@ export function createCellar(scene, M, { interactions, audio, quest, player, obs
         const obj = src.clone(true);
         fit(obj, 2.4, 2.0);
         obj.traverse((o) => {
-          if (o.isMesh) { o.castShadow = false; o.receiveShadow = true; }
+          if (!o.isMesh) return;
+          o.castShadow = false;
+          o.receiveShadow = true;
+          // The scan's pale broken edges read as paper on the cellar floor.
+          // Tint the rough stone to the same warm grey as the mosaic walls.
+          o.material = o.material.clone();
+          o.material.color.setHex(0x9a8b74);
+          o.material.roughness = 0.96;
         });
         return obj;
       };
@@ -387,6 +489,14 @@ export function createCellar(scene, M, { interactions, audio, quest, player, obs
   );
 
   item(
+    new THREE.Vector3(8.35, fy + 0.86, -12.34),
+    () => t("int.starAtlas"),
+    () => { onStarAtlas?.(); return null; },
+    new THREE.Vector3(8.35, fy + 1.2, -12.7),
+    2.0,
+  );
+
+  item(
     new THREE.Vector3(sh.x, fy + 1.6, sh.z),
     () => t("int.skywell"),
     () => { quest?.addEntry("stars"); return "line.skywell"; },
@@ -416,7 +526,7 @@ export function createCellar(scene, M, { interactions, audio, quest, player, obs
       const h = 0.55;
       const s = h / Math.max(pot.size.y, 0.001);
       const spots = [
-        [4.4, -12.7, 0.2], [8.5, -12.8, -0.4], [4.0, -9.9, 0.6], [8.9, -9.3, -0.2],
+        [4.4, -12.7, 0.2], [4.0, -9.9, 0.6], [8.9, -9.3, -0.2],
       ];
       for (const [x, z, ry] of spots) {
         placeFurniture(pot, group, { type: "pot", x, y: fy, z, ry, scale: s });
@@ -425,7 +535,7 @@ export function createCellar(scene, M, { interactions, audio, quest, player, obs
     const lantern = templates.lantern;
     if (lantern) {
       const s = 1.45 / Math.max(lantern.size.y, 0.001);
-      for (const [x, z, ry] of [[4.3, -9.2, 0.5], [8.8, -12.8, -0.4]]) {
+      for (const [x, z, ry] of [[4.3, -9.2, 0.5], [9.0, -10.15, -0.4]]) {
         placeFurniture(lantern, group, { type: "lantern", x, y: fy, z, ry, scale: s });
       }
     }

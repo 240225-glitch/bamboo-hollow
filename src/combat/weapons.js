@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { createWeaponModel, WEAPON_MODEL_IDS } from "./weapon-models.js?v=20261210-skytea";
+import { createWeaponModel, WEAPON_MODEL_IDS } from "./weapon-models.js?v=20261210-skytea2";
 
 /* ------------------------------------------------------------------ */
 /*  tuning                                                             */
