@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { t } from "./i18n.js?v=20261210-cellar3";
+import { t } from "./i18n.js?v=20261210-skytea";
 
 /*
  * Two human NPCs for the tea corner and the cellar:

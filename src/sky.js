@@ -7,6 +7,10 @@ import * as THREE from "three";
  * get real reflections), but the visible background is drawn by this shader.
  * That lets the time-of-day presets change the sky independently of the
  * environment, and avoids the heavy HDR appearing as a dark, muddy backdrop.
+ *
+ * On top of the shader live the actual moon, a few hand-drawn constellation
+ * billboards, occasional shooting stars and a faint Milky Way band. They are
+ * all parented to the camera-following sky group, so they stay at infinity.
  */
 
 const VERT = /* glsl */`
@@ -25,6 +29,7 @@ const FRAG = /* glsl */`
   uniform vec3 uSunDir;
   uniform float uSunPower;
   uniform float uTime;
+  uniform float uStars;
   varying vec3 vDir;
 
   float hash(vec2 p) {
@@ -65,6 +70,11 @@ const FRAG = /* glsl */`
     float glow = pow(sd, 18.0) * 0.18 + pow(sd, 4.0) * 0.045;
     col += uSunColor * (disc * 2.2 + glow) * uSunPower;
 
+    // A soft Milky Way band, only after the stars have come out.
+    float mw = exp(-pow(dot(d, normalize(vec3(0.26, 0.34, -0.90))), 2.0) * 24.0);
+    float mwTex = fbm2(vec2(atan(d.z, d.x) * 3.1, d.y * 5.4) * 3.0);
+    col += vec3(0.16, 0.21, 0.33) * mw * uStars * (0.045 + mwTex * 0.055);
+
     // Soft, slowly drifting high cloud; invisible when the sky is dark.
     float cloud = 0.0;
     if (h > 0.02) {
@@ -95,6 +105,108 @@ function makeStarTexture() {
   return tex;
 }
 
+function makeGlowTexture() {
+  const c = document.createElement("canvas");
+  c.width = c.height = 128;
+  const ctx = c.getContext("2d");
+  const g = ctx.createRadialGradient(64, 64, 1, 64, 64, 62);
+  g.addColorStop(0, "rgba(255,247,220,.95)");
+  g.addColorStop(0.18, "rgba(255,226,160,.42)");
+  g.addColorStop(0.55, "rgba(255,196,110,.10)");
+  g.addColorStop(1, "rgba(255,180,80,0)");
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 128, 128);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function makeConstellationTexture(pattern) {
+  const size = 512;
+  const c = document.createElement("canvas");
+  c.width = c.height = size;
+  const ctx = c.getContext("2d");
+  const points = pattern.stars.map(([x, y]) => [x * size, (1 - y) * size]);
+
+  ctx.lineCap = "round";
+  ctx.strokeStyle = "rgba(226, 196, 142, .48)";
+  ctx.lineWidth = 1.6;
+  for (const [a, b] of pattern.lines) {
+    ctx.beginPath();
+    ctx.moveTo(points[a][0], points[a][1]);
+    ctx.lineTo(points[b][0], points[b][1]);
+    ctx.stroke();
+  }
+
+  for (const [x, y] of points) {
+    const g = ctx.createRadialGradient(x, y, 0, x, y, 13);
+    g.addColorStop(0, "rgba(255,255,245,1)");
+    g.addColorStop(0.22, "rgba(230,241,255,.92)");
+    g.addColorStop(0.7, "rgba(170,202,255,.22)");
+    g.addColorStop(1, "rgba(150,180,240,0)");
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(x, y, 13, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "rgba(255,255,255,.98)";
+    ctx.beginPath();
+    ctx.arc(x, y, 3.2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  ctx.textAlign = "center";
+  ctx.fillStyle = "rgba(255,232,188,.78)";
+  ctx.font = "500 34px 'Songti SC', 'STSong', 'Noto Serif SC', serif";
+  ctx.fillText(pattern.zh, size / 2, size - 48);
+  ctx.fillStyle = "rgba(220,229,240,.44)";
+  ctx.font = "500 14px 'Segoe UI', sans-serif";
+  ctx.fillText(pattern.en, size / 2, size - 20);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
+
+const CONSTELLATIONS = [
+  {
+    zh: "北斗",
+    en: "THE DIPPER",
+    az: -1.35,
+    el: 0.48,
+    size: 23,
+    stars: [[0.16, 0.38], [0.28, 0.44], [0.42, 0.46], [0.55, 0.53], [0.62, 0.68], [0.77, 0.71], [0.86, 0.58]],
+    lines: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 6]],
+  },
+  {
+    zh: "参宿",
+    en: "ORION",
+    az: 0.65,
+    el: 0.31,
+    size: 21,
+    stars: [[0.32, 0.76], [0.67, 0.79], [0.43, 0.52], [0.51, 0.49], [0.59, 0.46], [0.35, 0.22], [0.68, 0.19]],
+    lines: [[0, 2], [2, 3], [3, 4], [4, 1], [0, 5], [1, 6]],
+  },
+  {
+    zh: "心宿",
+    en: "THE HEART",
+    az: 2.3,
+    el: 0.26,
+    size: 18,
+    stars: [[0.23, 0.70], [0.37, 0.58], [0.50, 0.45], [0.62, 0.28], [0.76, 0.20], [0.84, 0.31]],
+    lines: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5]],
+  },
+];
+
+function skyDirection(azimuth, elevation, radius) {
+  const c = Math.cos(elevation);
+  return new THREE.Vector3(
+    c * Math.cos(azimuth) * radius,
+    Math.sin(elevation) * radius,
+    c * Math.sin(azimuth) * radius,
+  );
+}
+
 export function createSky(scene) {
   const group = new THREE.Group();
   group.name = "sky";
@@ -108,6 +220,7 @@ export function createSky(scene) {
     uSunDir: { value: new THREE.Vector3(0.4, 0.35, 0.25).normalize() },
     uSunPower: { value: 1.0 },
     uTime: { value: 0 },
+    uStars: { value: 0 },
   };
 
   const sky = new THREE.Mesh(
@@ -161,6 +274,97 @@ export function createSky(scene) {
   stars.visible = false;
   group.add(stars);
 
+  // The moon is a real textured billboard; its small glow makes it read from
+  // inside the fog without adding a light to the scene.
+  const moonTexture = new THREE.TextureLoader().load(
+    new URL("../assets/textures/sky/moon.jpg", import.meta.url).href,
+  );
+  moonTexture.colorSpace = THREE.SRGBColorSpace;
+  moonTexture.anisotropy = 4;
+  const moonDir = new THREE.Vector3(-0.43, 0.55, -0.72).normalize();
+  const moonPos = moonDir.clone().multiplyScalar(128);
+  // The downloaded moon map is an equirectangular surface texture, not a
+  // transparent disc. Put it on a small sky sphere so it reads as a moon
+  // rather than a rectangular patch of grey.
+  const moonMat = new THREE.MeshBasicMaterial({
+    map: moonTexture,
+    color: 0xfff0d0,
+    transparent: true,
+    opacity: 0,
+    depthWrite: false,
+    depthTest: true,
+    fog: false,
+  });
+  const moon = new THREE.Mesh(new THREE.SphereGeometry(5.2, 24, 16), moonMat);
+  moon.position.copy(moonPos);
+  moon.rotation.y = 1.2;
+  moon.renderOrder = -8.4;
+  group.add(moon);
+  const moonGlowMat = new THREE.SpriteMaterial({
+    map: makeGlowTexture(),
+    color: 0xffd59a,
+    transparent: true,
+    opacity: 0,
+    depthWrite: false,
+    depthTest: true,
+    blending: THREE.AdditiveBlending,
+    fog: false,
+  });
+  const moonGlow = new THREE.Sprite(moonGlowMat);
+  moonGlow.position.copy(moonPos);
+  moonGlow.scale.set(18, 18, 1);
+  moonGlow.renderOrder = -8.5;
+  group.add(moonGlow);
+
+  // Hand-drawn constellation billboards; they are far enough away to stay
+  // fixed in the sky while the group follows the player.
+  const constellationGroup = new THREE.Group();
+  constellationGroup.name = "constellations";
+  const constMats = [];
+  for (const pattern of CONSTELLATIONS) {
+    const material = new THREE.SpriteMaterial({
+      map: makeConstellationTexture(pattern),
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+      depthTest: true,
+      fog: false,
+    });
+    const sprite = new THREE.Sprite(material);
+    sprite.position.copy(skyDirection(pattern.az, pattern.el, 124));
+    sprite.scale.set(pattern.size, pattern.size, 1);
+    sprite.renderOrder = -8.3;
+    constellationGroup.add(sprite);
+    constMats.push(material);
+  }
+  group.add(constellationGroup);
+
+  // One pooled shooting-star line. It is invisible until it is needed.
+  const shootGeo = new THREE.BufferGeometry();
+  shootGeo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(6), 3));
+  const shootMat = new THREE.LineBasicMaterial({
+    color: 0xfff3d8,
+    transparent: true,
+    opacity: 0,
+    depthWrite: false,
+    depthTest: true,
+    blending: THREE.AdditiveBlending,
+    fog: false,
+  });
+  const shootingStar = new THREE.Line(shootGeo, shootMat);
+  shootingStar.frustumCulled = false;
+  shootingStar.renderOrder = -8.2;
+  shootingStar.visible = false;
+  group.add(shootingStar);
+  const shooting = {
+    active: false,
+    age: 0,
+    life: 0.85,
+    next: 8 + Math.random() * 10,
+    start: new THREE.Vector3(),
+    end: new THREE.Vector3(),
+  };
+
   let preset = null;
 
   function setPreset(next = {}) {
@@ -171,19 +375,74 @@ export function createSky(scene) {
     if (next.sunColor) uniforms.uSunColor.value.set(next.sunColor);
     if (next.sunDir) uniforms.uSunDir.value.copy(next.sunDir).normalize();
     uniforms.uSunPower.value = next.sunPower ?? 1;
-    starMat.opacity = next.stars ?? 0;
+    uniforms.uStars.value = next.stars ?? 0;
+    const starOpacity = next.stars ?? 0;
+    starMat.opacity = starOpacity;
     starMat.size = next.starSize ?? 0.9;
-    stars.visible = starMat.opacity > 0.002;
+    stars.visible = starOpacity > 0.002;
+
+    const moonOpacity = next.moon ?? 0;
+    moon.visible = moonOpacity > 0.002;
+    moonGlow.visible = moonOpacity > 0.002;
+    moonMat.opacity = moonOpacity;
+    moonGlowMat.opacity = moonOpacity * 0.22;
+
+    const constellationOpacity = next.constellations ?? 0;
+    for (const material of constMats) material.opacity = constellationOpacity;
+    constellationGroup.visible = constellationOpacity > 0.002;
   }
 
-  function update(time, position) {
+  function spawnShootingStar(time) {
+    const az = Math.random() * Math.PI * 2;
+    const el = 0.3 + Math.random() * 0.45;
+    const start = skyDirection(az, el, 126);
+    const end = start.clone().add(new THREE.Vector3(
+      -Math.cos(az) * 20 + (Math.random() - 0.5) * 8,
+      -8 - Math.random() * 7,
+      -Math.sin(az) * 20 + (Math.random() - 0.5) * 8,
+    ));
+    shooting.start.copy(start);
+    shooting.end.copy(end);
+    shooting.active = true;
+    shooting.age = 0;
+    shootingStar.visible = true;
+    shootMat.opacity = 0.9;
+    shooting.next = time + 16 + Math.random() * 22;
+  }
+
+  function update(time, position, dt = 0.016) {
     uniforms.uTime.value = time;
     group.position.copy(position);
     if (stars.visible) {
       // Gentle collective twinkle; per-star variation is baked into the texture.
       starMat.opacity = (preset?.stars ?? 0) * (0.82 + Math.sin(time * 0.9) * 0.1 + Math.sin(time * 2.3) * 0.05);
     }
+
+    if ((preset?.constellations ?? 0) > 0.22) {
+      if (!shooting.active && time > shooting.next) spawnShootingStar(time);
+      if (shooting.active) {
+        shooting.age += dt;
+        const t = shooting.age / shooting.life;
+        if (t >= 1) {
+          shooting.active = false;
+          shootingStar.visible = false;
+        } else {
+          const pos = shootingStar.geometry.attributes.position;
+          const tx = shooting.start.x + (shooting.end.x - shooting.start.x) * t;
+          const ty = shooting.start.y + (shooting.end.y - shooting.start.y) * t;
+          const tz = shooting.start.z + (shooting.end.z - shooting.start.z) * t;
+          const trail = Math.min(0.2, t * 0.8);
+          pos.setXYZ(0, tx, ty, tz);
+          pos.setXYZ(1, tx + (shooting.start.x - shooting.end.x) * trail, ty + (shooting.start.y - shooting.end.y) * trail, tz + (shooting.start.z - shooting.end.z) * trail);
+          pos.needsUpdate = true;
+          shootMat.opacity = Math.sin(Math.PI * t) * 0.8;
+        }
+      }
+    }
   }
 
-  return { group, sky, stars, uniforms, setPreset, update };
+  return {
+    group, sky, stars, moon, constellationGroup, shootingStar,
+    uniforms, setPreset, update,
+  };
 }

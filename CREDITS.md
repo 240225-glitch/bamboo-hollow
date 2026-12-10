@@ -68,6 +68,13 @@ star keeper.
 - Stats: 10,278 triangles, 62-bone humanoid rig, 24 animation clips.
 - Modified: tiny helper `Icosphere` removed at runtime; materials recoloured (deep teal tunic, charcoal trousers); scaled to 1.76 m; only the idle and interact clips are used.
 
+### Night sky / 夜空
+
+- **Sky lantern** — [Grab3D · Sky Lantern](https://grab3d.com/models/props/sky-lantern) — **CC0**. Local file `assets/models/sky-lantern/sky-lantern.glb`; 9.3k triangles, 2K PBR textures. Cloned eight times at night, recoloured warm, scaled and animated upward.
+- **Moon texture** — [Solar System Scope](https://www.solarsystemscope.com/textures/) — **CC BY 4.0**. Local file `assets/textures/sky/moon.jpg`; used as a small sky sphere at night. Attribution: Solar System Scope.
+- **Star maps** — [Suzhou stone star chart](https://commons.wikimedia.org/wiki/File:Suzhou_star_cartography.jpg) and [Dunhuang star map](https://commons.wikimedia.org/wiki/File:Dunhuang_star_map.jpg) — **Public Domain**; local files under `assets/textures/star/`.
+- The constellation line art (北斗 / 参宿 / 心宿), Milky Way haze and shooting-star effect are drawn procedurally in `src/sky.js`; the tea game and sky-lantern release are original code.
+
 ### CC0 Timber Bamboo, Phyllostachys reticulata
 
 - Authors: ffish.asia / floraZia.com

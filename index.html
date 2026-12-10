@@ -6,7 +6,7 @@
 <title>竹影秘境 · Bamboo Hollow</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230d1510'/%3E%3Crect x='8' y='8' width='48' height='48' rx='9' fill='none' stroke='%23d8b25e' stroke-width='2'/%3E%3Ctext x='32' y='43' text-anchor='middle' font-family='serif' font-size='30' fill='%23dfae5e'%3E竹%3C/text%3E%3C/svg%3E" />
 <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230d1510'/%3E%3Ctext x='32' y='44' text-anchor='middle' font-family='serif' font-size='34' fill='%23dfae5e'%3E竹%3C/text%3E%3C/svg%3E" />
-<link rel="stylesheet" href="./styles.css" />
+<link rel="stylesheet" href="./styles.css?v=20261210-skytea" />
 <link rel="stylesheet" href="./src/combat/combat.css" />
 </head>
 <body>
@@ -257,6 +257,35 @@
   <p class="panel-note" data-i18n="ui.quizHint">按 1 / 2 / 3 选择答案。</p>
 </div>
 
+<!-- ================= TEA GAME ================= -->
+<div id="teaPanel" class="panel tea-panel" hidden>
+  <div class="panel-head">
+    <h3 id="teaTitle">点茶</h3>
+    <button class="x" id="teaClose" data-close="teaPanel">✕</button>
+  </div>
+  <div id="teaVisual" class="tea-visual" aria-hidden="true">
+    <div class="tea-steam"><i></i><i></i><i></i></div>
+    <div class="tea-bowl"><span></span></div>
+  </div>
+  <p id="teaIntro" class="panel-desc tea-intro"></p>
+  <div id="teaStageWrap" class="tea-stage" hidden>
+    <div class="tea-stage-head"><span id="teaStageName"></span><span id="teaStageHint"></span></div>
+    <div id="teaMeter" class="tea-meter" role="slider" aria-label="tea timing">
+      <div id="teaZone" class="tea-zone"></div>
+      <div id="teaNeedle" class="tea-needle"></div>
+    </div>
+    <div id="teaReadout" class="tea-readout"></div>
+  </div>
+  <div id="teaSteps" class="tea-steps" aria-hidden="true"></div>
+  <div class="tea-actions">
+    <button id="teaStartBtn" class="tea-btn">开始点茶</button>
+    <button id="teaStopBtn" class="tea-btn tea-btn-gold" hidden>停</button>
+    <button id="teaReplayBtn" class="tea-btn" hidden>再来一盏</button>
+    <button id="teaDoneBtn" class="tea-btn ghost" hidden>收起茶盏</button>
+  </div>
+  <p id="teaResult" class="tea-result" hidden></p>
+</div>
+
 <!-- ================= LOADING ================= -->
 <div id="loading" class="loading" hidden>
   <div class="spinner"></div>
@@ -271,6 +300,6 @@
   }
 }
 </script>
-<script type="module" src="./src/main.js?v=20261210-cellar3"></script>
+<script type="module" src="./src/main.js?v=20261210-skytea"></script>
 </body>
 </html>

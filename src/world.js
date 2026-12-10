@@ -1,10 +1,11 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { makeStoneLantern, makeWell, makeBench, makeSignpost } from "./houses.js?v=20261210-cellar3";
-import { createFirecracker } from "./fireworks.js?v=20261210-cellar3";
-import { createSky } from "./sky.js?v=20261210-cellar3";
-import { createFishSchool } from "./fish-real.js?v=20261210-cellar3";
-import { t } from "./i18n.js?v=20261210-cellar3";
+import { makeStoneLantern, makeWell, makeBench, makeSignpost } from "./houses.js?v=20261210-skytea";
+import { createFirecracker } from "./fireworks.js?v=20261210-skytea";
+import { createSky } from "./sky.js?v=20261210-skytea";
+import { createSkyLanterns } from "./sky-lanterns.js?v=20261210-skytea";
+import { createFishSchool } from "./fish-real.js?v=20261210-skytea";
+import { t } from "./i18n.js?v=20261210-skytea";
 
 export const QUALITY = {
   low:    { dpr: 1.0, renderScale: 0.8, clumps: 160, particles: 70,  shadow: 768,  span: 20, reflection: 0 },
@@ -39,6 +40,8 @@ export const TIME_PRESETS = {
       sunColor: 0xffd0a2,
       sunPower: 0.95,
       stars: 0,
+      moon: 0.08,
+      constellations: 0.12,
     },
   },
   day: {
@@ -65,6 +68,8 @@ export const TIME_PRESETS = {
       sunColor: 0xfff2d2,
       sunPower: 1.15,
       stars: 0,
+      moon: 0,
+      constellations: 0,
     },
   },
   dusk: {
@@ -89,6 +94,8 @@ export const TIME_PRESETS = {
       sunColor: 0xffb06a,
       sunPower: 1.0,
       stars: 0.28,
+      moon: 0.34,
+      constellations: 0.4,
     },
   },
   night: {
@@ -111,8 +118,10 @@ export const TIME_PRESETS = {
       horizon: 0x102131,
       ground: 0x070b0c,
       sunColor: 0xa9c8f2,
-      sunPower: 0.4,
+      sunPower: 0,
       stars: 0.9,
+      moon: 1,
+      constellations: 1,
     },
   },
 };
@@ -380,6 +389,7 @@ export function createWorld(scene, renderer, M, {
   const lanterns = [];
   const pond = { x: 8.6, z: 6.8, r: 3.2 };
   const sky = createSky(scene);
+  const skyLanterns = createSkyLanterns(scene, { count: 8 });
 
   // The pond is not a perfect circle: a low-frequency radius wobble keeps the
   // shoreline organic, and the bank profile below carries the ground down
@@ -506,6 +516,7 @@ export function createWorld(scene, renderer, M, {
 
     const sunDir = new THREE.Vector3(...preset.sunOffset).normalize();
     sky.setPreset({ ...preset.sky, sunDir });
+    skyLanterns.setActive(timeName === "dusk" || timeName === "night");
     for (const fl of floatingLanterns) {
       fl.shadeMat.emissiveIntensity = 0.05 + lanternScale * 0.36;
       fl.light.intensity = 0.18 + lanternScale * 0.55;
@@ -2003,7 +2014,8 @@ export function createWorld(scene, renderer, M, {
     sun.target.updateMatrixWorld();
 
     skyPos.set(player.position.x, player.position.y + 1.64, player.position.z);
-    sky.update(time, skyPos);
+    sky.update(time, skyPos, dt);
+    skyLanterns.update(dt, time);
     renderReflection(time);
 
     // Exterior IBL is deliberately bright, but indoors it reflects a clear
@@ -2141,6 +2153,22 @@ export function createWorld(scene, renderer, M, {
     for (const l of lanterns) l.light.userData.base = l.light.intensity;
   }
 
+  // A bank-side sky-lantern release; it only appears at dusk/night.
+  interactions.add({
+    position: new THREE.Vector3(pond.x, 0.7, pond.z + 3.8),
+    anchor: new THREE.Vector3(pond.x, 1.35, pond.z + 3.8),
+    radius: 2.4,
+    label: () => t("int.skyLantern"),
+    enabled: () => skyLanterns.ready && (timeName === "dusk" || timeName === "night"),
+    action: () => {
+      const ok = skyLanterns.launch(pond.x, pond.z);
+      if (!ok) return null;
+      audio?.chime?.();
+      quest?.addEntry("sky");
+      return "line.skyLantern";
+    },
+  });
+
   setQuality("high");
   applyTime("dusk");
   refreshShadowBases();
@@ -2162,6 +2190,7 @@ export function createWorld(scene, renderer, M, {
     hemi,
     fill,
     sky,
+    skyLanterns,
     fireflies,
     mapData,
     slipData,

@@ -1,27 +1,28 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { createMaterials, loadHDRI } from "./assets.js?v=20261210-cellar3";
-import { createWorld, QUALITY, TIME_PRESETS, TIME_ORDER } from "./world.js?v=20261210-cellar3";
-import { buildHouse, buildPavilion } from "./houses.js?v=20261210-cellar3";
-import { loadFurnitureTemplates, placeFurniture } from "./furniture.js?v=20261210-cellar3";
-import { CELLAR, createCellar } from "./cellar.js?v=20261210-cellar3";
+import { createMaterials, loadHDRI } from "./assets.js?v=20261210-skytea";
+import { createWorld, QUALITY, TIME_PRESETS, TIME_ORDER } from "./world.js?v=20261210-skytea";
+import { buildHouse, buildPavilion } from "./houses.js?v=20261210-skytea";
+import { loadFurnitureTemplates, placeFurniture } from "./furniture.js?v=20261210-skytea";
+import { CELLAR, createCellar } from "./cellar.js?v=20261210-skytea";
 import { Animal } from "./animals.js?v=20261208-1";
-import { createNpcs } from "./npc.js?v=20261210-cellar3";
-import { Player } from "./controls.js?v=20261210-cellar3";
-import { Interactions } from "./interact.js?v=20261210-cellar3";
-import { createPostFX } from "./postfx.js?v=20261210-cellar3";
-import { UI } from "./ui.js?v=20261210-cellar3";
-import { Quest } from "./quest.js?v=20261210-cellar3";
-import { MapView } from "./map.js?v=20261210-cellar3";
-import { AudioFX } from "./audio.js?v=20261210-cellar3";
-import { NianFight } from "./nian.js?v=20261210-cellar3";
-import { CombatMode } from "./combat/combat.js?v=20261210-cellar3";
-import { t } from "./i18n.js?v=20261210-cellar3";
+import { createNpcs } from "./npc.js?v=20261210-skytea";
+import { TeaGame } from "./tea-game.js?v=20261210-skytea";
+import { Player } from "./controls.js?v=20261210-skytea";
+import { Interactions } from "./interact.js?v=20261210-skytea";
+import { createPostFX } from "./postfx.js?v=20261210-skytea";
+import { UI } from "./ui.js?v=20261210-skytea";
+import { Quest } from "./quest.js?v=20261210-skytea";
+import { MapView } from "./map.js?v=20261210-skytea";
+import { AudioFX } from "./audio.js?v=20261210-skytea";
+import { NianFight } from "./nian.js?v=20261210-skytea";
+import { CombatMode } from "./combat/combat.js?v=20261210-skytea";
+import { t } from "./i18n.js?v=20261210-skytea";
 import {
   loadProgress, saveProgress, clearProgress,
   saveModel, loadModels, deleteModel, clearModels,
-} from "./store.js?v=20261210-cellar3";
+} from "./store.js?v=20261210-skytea";
 
 /* ------------------------------------------------------------------ */
 /*  renderer                                                          */
@@ -87,6 +88,7 @@ let postfx = null;
 let panda = null;
 let monkey = null;
 let npcs = [];
+let teaGame = null;
 let heroBamboo = null;
 let mapView = null;
 let cellar = null;
@@ -1257,6 +1259,25 @@ async function boot() {
       label: npc.def.mapLabel,
     });
   }
+  const teaMaster = npcs.find((npc) => npc.id === "npc.teaMaster");
+  teaGame = new TeaGame({
+    ui,
+    quest,
+    audio,
+    onStart: () => teaMaster?.gesture(),
+    onFinish: () => teaMaster?.gesture(),
+    onClose: () => teaMaster?.say("line.teaMaster.tea", 5),
+  });
+  interactions.add({
+    position: new THREE.Vector3(-2.75, 1.28, -12.65),
+    anchor: new THREE.Vector3(-2.75, 1.52, -12.65),
+    radius: 2.2,
+    label: () => t("int.teaCeremony"),
+    action: () => {
+      teaGame.openPanel();
+      return null;
+    },
+  });
 
   // Compile scene and post-process shaders behind the loading screen so the
   // first seconds in the grove do not stutter on material compilation.
@@ -1486,6 +1507,7 @@ window.__grove = {
   get panda() { return panda; },
   get monkey() { return monkey; },
   get npcs() { return npcs; },
+  get teaGame() { return teaGame; },
   get heroBamboo() { return heroBamboo; },
   get state() { return state; },
   get postfx() { return postfx; },

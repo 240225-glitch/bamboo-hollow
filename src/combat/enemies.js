@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { EnemyModelFactory } from "./enemy-models.js?v=20261210-cellar3";
+import { EnemyModelFactory } from "./enemy-models.js?v=20261210-skytea";
 
 /* ------------------------------------------------------------------ */
 /*  balance                                                            */

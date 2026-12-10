@@ -255,6 +255,117 @@ html, body {
 .quiz-opt.wrong { border-color: #e08070; background: rgba(220,90,70,.18); }
 .quiz-feedback { min-height: 18px; margin: 12px 0 0; font-size: 12px; color: #ffd9a0; }
 
+/* ---------- tea game ---------- */
+.tea-panel { width: min(92vw, 540px); }
+.tea-visual {
+  position: relative; height: 96px; display: grid; place-items: center;
+  margin: -6px 0 8px; pointer-events: none;
+}
+.tea-bowl {
+  position: relative; width: 96px; height: 48px; margin-top: 22px;
+  border-radius: 0 0 50% 50% / 0 0 76% 76%;
+  background: linear-gradient(160deg, #f4e5bf, #c79758 52%, #84552d);
+  border: 1px solid rgba(255,238,196,.45);
+  box-shadow: 0 12px 24px rgba(0,0,0,.35), inset 0 4px 0 rgba(255,255,255,.22);
+}
+.tea-bowl::before {
+  content: ""; position: absolute; left: 4px; right: 4px; top: -5px; height: 12px;
+  border-radius: 50%; background: #e7d09f;
+  box-shadow: inset 0 2px 3px rgba(82,50,22,.5);
+}
+.tea-bowl span {
+  position: absolute; left: 14px; right: 14px; top: 3px; height: 8px;
+  border-radius: 50%; background: radial-gradient(ellipse, #8a9a5a, #3f5c38 65%);
+  box-shadow: 0 0 10px rgba(140,170,100,.35);
+  transition: background .6s ease, box-shadow .6s ease;
+}
+.tea-panel .tea-visual.brewing .tea-bowl span {
+  background: radial-gradient(ellipse, #d9e3b2, #779152 62%, #4f693b);
+  box-shadow: 0 0 14px rgba(213,231,170,.55);
+}
+.tea-panel .tea-visual.done .tea-bowl span {
+  background: radial-gradient(ellipse, #f5e9c4, #b7c889 55%, #6d8b52);
+  box-shadow: 0 0 18px rgba(255,239,185,.75);
+}
+.tea-steam {
+  position: absolute; top: 2px; left: 50%; width: 50px; height: 38px;
+  transform: translateX(-50%);
+}
+.tea-steam i {
+  position: absolute; bottom: 0; width: 7px; height: 22px; border-radius: 50%;
+  border-left: 1px solid rgba(255,240,205,.42);
+  filter: blur(1px); opacity: .0; animation: teaSteam 3.4s ease-in-out infinite;
+}
+.tea-steam i:nth-child(1) { left: 10px; animation-delay: -.6s; }
+.tea-steam i:nth-child(2) { left: 22px; height: 28px; animation-delay: -1.9s; }
+.tea-steam i:nth-child(3) { left: 34px; animation-delay: -3.1s; }
+.tea-panel .tea-visual.brewing .tea-steam i,
+.tea-panel .tea-visual.done .tea-steam i { opacity: .55; }
+@keyframes teaSteam {
+  0% { transform: translateY(8px) scaleX(.7); opacity: 0; }
+  35% { opacity: .55; }
+  100% { transform: translateY(-16px) scaleX(1.3); opacity: 0; }
+}
+.tea-intro { min-height: 40px; margin-top: 4px; }
+.tea-stage { margin-top: 12px; }
+.tea-stage-head {
+  display: flex; justify-content: space-between; align-items: baseline; gap: 16px;
+  margin-bottom: 9px; font-size: 12px; letter-spacing: .08em;
+}
+.tea-stage-head span:first-child { color: #ffe6b5; font-family: var(--serif); font-size: 15px; }
+.tea-stage-head span:last-child { color: rgba(247,240,223,.5); text-align: right; }
+.tea-meter {
+  position: relative; height: 20px; overflow: hidden; border-radius: 999px;
+  border: 1px solid rgba(255,255,255,.14);
+  background: linear-gradient(90deg, rgba(255,255,255,.04), rgba(255,255,255,.09), rgba(255,255,255,.04));
+  cursor: pointer; box-shadow: inset 0 2px 8px rgba(0,0,0,.25);
+}
+.tea-zone {
+  position: absolute; top: 0; bottom: 0;
+  background: linear-gradient(90deg, rgba(122,185,125,.22), rgba(184,218,128,.42), rgba(122,185,125,.22));
+  border-left: 1px solid rgba(205,236,161,.65);
+  border-right: 1px solid rgba(205,236,161,.65);
+  box-shadow: inset 0 0 12px rgba(184,230,130,.18);
+}
+.tea-needle {
+  position: absolute; top: -4px; bottom: -4px; width: 3px;
+  border-radius: 2px; transform: translateX(-50%);
+  background: #fff3cf; box-shadow: 0 0 10px rgba(255,222,140,.95), 0 0 22px rgba(255,190,70,.4);
+}
+.tea-readout {
+  height: 20px; padding-top: 8px; text-align: center; font-size: 11px;
+  letter-spacing: .14em; color: rgba(247,240,223,.52);
+}
+.tea-readout.perfect { color: #ffe4a4; text-shadow: 0 0 14px rgba(255,210,120,.5); }
+.tea-readout.good { color: #cddba8; }
+.tea-readout.miss { color: #d7957b; }
+.tea-steps { display: flex; justify-content: center; gap: 7px; margin-top: 4px; }
+.tea-step {
+  width: 26px; height: 3px; border-radius: 999px;
+  background: rgba(255,255,255,.12); transition: background .25s, box-shadow .25s;
+}
+.tea-step.on { background: var(--gold); box-shadow: 0 0 10px rgba(223,174,94,.65); }
+.tea-step.done { background: #8ba371; }
+.tea-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 14px; }
+.tea-btn {
+  height: 38px; padding: 0 18px; border-radius: 999px; cursor: pointer;
+  border: 1px solid rgba(255,255,255,.16); background: rgba(255,255,255,.06);
+  color: var(--cream); font: 600 12px/1 var(--sans); letter-spacing: .08em;
+  transition: background .18s, border-color .18s, transform .12s;
+}
+.tea-btn:hover { background: rgba(223,174,94,.14); border-color: var(--gold-soft); }
+.tea-btn:active { transform: translateY(1px); }
+.tea-btn-gold {
+  border-color: rgba(223,174,94,.58); color: #1b2a1d;
+  background: linear-gradient(145deg, #f3e2b9, var(--gold));
+}
+.tea-btn.ghost { color: rgba(247,240,223,.55); background: transparent; }
+.tea-result {
+  margin: 12px 0 0; text-align: center; font-family: var(--serif);
+  font-size: 20px; letter-spacing: .12em; color: #ffe4a4;
+  text-shadow: 0 0 20px rgba(255,205,110,.24);
+}
+
 /* ---------- toast ---------- */
 .toast {
   position: absolute; left: 50%; top: 84px; transform: translateX(-50%);
