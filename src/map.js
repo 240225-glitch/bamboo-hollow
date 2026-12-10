@@ -1,4 +1,4 @@
-import { getLang } from "./i18n.js?v=20261210-skytea6";
+import { getLang } from "./i18n.js?v=20261210-skytea7";
 
 function hash(n) {
   const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
@@ -166,6 +166,7 @@ export class MapView {
               : l.type === "cellar" ? "#9fc4b0"
                 : l.type === "observatory" ? "#9fd6df"
                   : l.type === "wish" ? "#e7c8ff"
+                    : l.type === "lift" ? "#ffd27a"
                     : l.type === "npc" ? "#e0a96d" : "#c9b279";
       ctx.fillStyle = color;
       ctx.beginPath();

@@ -1,31 +1,32 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { createMaterials, loadHDRI } from "./assets.js?v=20261210-skytea6";
-import { createWorld, QUALITY, TIME_PRESETS, TIME_ORDER } from "./world.js?v=20261210-skytea6";
-import { buildHouse, buildPavilion } from "./houses.js?v=20261210-skytea6";
-import { loadFurnitureTemplates, placeFurniture } from "./furniture.js?v=20261210-skytea6";
-import { CELLAR, createCellar } from "./cellar.js?v=20261210-skytea6";
+import { createMaterials, loadHDRI } from "./assets.js?v=20261210-skytea7";
+import { createWorld, QUALITY, TIME_PRESETS, TIME_ORDER } from "./world.js?v=20261210-skytea7";
+import { buildHouse, buildPavilion } from "./houses.js?v=20261210-skytea7";
+import { loadFurnitureTemplates, placeFurniture } from "./furniture.js?v=20261210-skytea7";
+import { CELLAR, createCellar } from "./cellar.js?v=20261210-skytea7";
 import { Animal } from "./animals.js?v=20261208-1";
-import { createNpcs } from "./npc.js?v=20261210-skytea6";
-import { TeaGame } from "./tea-game.js?v=20261210-skytea6";
-import { StarAtlas } from "./star-atlas.js?v=20261210-skytea6";
-import { createArmillary, SkyObservatory } from "./observatory.js?v=20261210-skytea6";
-import { createWishingStone } from "./wishing-stone.js?v=20261210-skytea6";
-import { Player } from "./controls.js?v=20261210-skytea6";
-import { Interactions } from "./interact.js?v=20261210-skytea6";
-import { createPostFX } from "./postfx.js?v=20261210-skytea6";
-import { UI } from "./ui.js?v=20261210-skytea6";
-import { Quest } from "./quest.js?v=20261210-skytea6";
-import { MapView } from "./map.js?v=20261210-skytea6";
-import { AudioFX } from "./audio.js?v=20261210-skytea6";
-import { NianFight } from "./nian.js?v=20261210-skytea6";
-import { CombatMode } from "./combat/combat.js?v=20261210-skytea6";
-import { t } from "./i18n.js?v=20261210-skytea6";
+import { createNpcs } from "./npc.js?v=20261210-skytea7";
+import { TeaGame } from "./tea-game.js?v=20261210-skytea7";
+import { StarAtlas } from "./star-atlas.js?v=20261210-skytea7";
+import { createArmillary, SkyObservatory } from "./observatory.js?v=20261210-skytea7";
+import { createWishingStone } from "./wishing-stone.js?v=20261210-skytea7";
+import { SkyLift } from "./sky-lift.js?v=20261210-skytea7";
+import { Player } from "./controls.js?v=20261210-skytea7";
+import { Interactions } from "./interact.js?v=20261210-skytea7";
+import { createPostFX } from "./postfx.js?v=20261210-skytea7";
+import { UI } from "./ui.js?v=20261210-skytea7";
+import { Quest } from "./quest.js?v=20261210-skytea7";
+import { MapView } from "./map.js?v=20261210-skytea7";
+import { AudioFX } from "./audio.js?v=20261210-skytea7";
+import { NianFight } from "./nian.js?v=20261210-skytea7";
+import { CombatMode } from "./combat/combat.js?v=20261210-skytea7";
+import { t } from "./i18n.js?v=20261210-skytea7";
 import {
   loadProgress, saveProgress, clearProgress,
   saveModel, loadModels, deleteModel, clearModels,
-} from "./store.js?v=20261210-skytea6";
+} from "./store.js?v=20261210-skytea7";
 
 /* ------------------------------------------------------------------ */
 /*  renderer                                                          */
@@ -100,6 +101,7 @@ let npcs = [];
 let teaGame = null;
 let starAtlas = null;
 let skyObservatory = null;
+let skyLift = null;
 let heroBamboo = null;
 let mapView = null;
 let cellar = null;
@@ -506,6 +508,7 @@ function interact() {
     return;
   }
   if (player.seated) {
+    if (player.riding) return;
     player.stand();
     return;
   }
@@ -1182,6 +1185,15 @@ async function boot() {
     },
   });
 
+  skyLift = new SkyLift({
+    scene, M, player, camera, interactions, audio, quest, ui,
+    houseColliders, obstacles: world.obstacles,
+  });
+  world.mapData.landmarks.push({
+    x: 0, z: -23, type: "lift",
+    label: { zh: "通天梯", en: "Sky Lift" },
+  });
+
   cellar = createCellar(scene, M, {
     interactions, audio, quest, player, obstacles: world.obstacles,
     onStarAtlas: () => starAtlas?.open(),
@@ -1462,6 +1474,7 @@ function tick() {
       if (interactions) interactions.marker.visible = false;
       ui.setPrompt(null);
     } else {
+      skyLift?.update(dt);
       player.update(dt);
       if (state.photo) {
         if (interactions) interactions.marker.visible = false;
@@ -1470,7 +1483,7 @@ function tick() {
         if (interactions) interactions.marker.visible = false;
         ui.setPrompt(coarse ? null : (nian.ready ? t("nian.fire") : null));
       } else if (player.seated) {
-        ui.setPrompt(t("int.stand"));
+        ui.setPrompt(player.riding ? null : t("int.stand"));
         interactions.update(dt, time);
       } else {
         interactions.update(dt, time);
@@ -1621,6 +1634,7 @@ window.__grove = {
   get teaGame() { return teaGame; },
   get starAtlas() { return starAtlas; },
   get skyObservatory() { return skyObservatory; },
+  get skyLift() { return skyLift; },
   get heroBamboo() { return heroBamboo; },
   get state() { return state; },
   get postfx() { return postfx; },

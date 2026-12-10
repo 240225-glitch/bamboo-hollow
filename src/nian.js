@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { t } from "./i18n.js?v=20261210-skytea6";
+import { t } from "./i18n.js?v=20261210-skytea7";
 
 const NIAN_URL = "./assets/models/nian.glb";
 const GUN_URL = "./assets/models/nian_gun.glb";

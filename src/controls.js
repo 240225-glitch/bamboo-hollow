@@ -232,6 +232,7 @@ export class Player {
 
   reset() {
     this.seated = null;
+    this.riding = false;
     this.position.copy(this.start);
     this.velocity.set(0, 0, 0);
     this.vy = 0;

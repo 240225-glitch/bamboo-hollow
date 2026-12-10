@@ -1,11 +1,11 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { makeStoneLantern, makeWell, makeBench, makeSignpost } from "./houses.js?v=20261210-skytea6";
-import { createFirecracker } from "./fireworks.js?v=20261210-skytea6";
-import { createSky, seasonFromDate } from "./sky.js?v=20261210-skytea6";
-import { createSkyLanterns } from "./sky-lanterns.js?v=20261210-skytea6";
-import { createFishSchool } from "./fish-real.js?v=20261210-skytea6";
-import { t } from "./i18n.js?v=20261210-skytea6";
+import { makeStoneLantern, makeWell, makeBench, makeSignpost } from "./houses.js?v=20261210-skytea7";
+import { createFirecracker } from "./fireworks.js?v=20261210-skytea7";
+import { createSky, seasonFromDate } from "./sky.js?v=20261210-skytea7";
+import { createSkyLanterns } from "./sky-lanterns.js?v=20261210-skytea7";
+import { createFishSchool } from "./fish-real.js?v=20261210-skytea7";
+import { t } from "./i18n.js?v=20261210-skytea7";
 
 export const QUALITY = {
   low:    { dpr: 1.0, renderScale: 0.8, clumps: 160, particles: 70,  shadow: 768,  span: 20, reflection: 0 },
@@ -487,6 +487,7 @@ export function createWorld(scene, renderer, M, {
   let fireflyTarget = 0;
   let baseEnv = 1;
   let baseHemi = 1;
+  let baseFogDensity = 0.0155;
   let baseFill = 0.38;
 
   /* ---------------- time of day ---------------- */
@@ -508,6 +509,7 @@ export function createWorld(scene, renderer, M, {
     if (scene.fog) {
       scene.fog.color.set(preset.fog);
       scene.fog.density = preset.fogDensity;
+      baseFogDensity = preset.fogDensity;
     }
     scene.environmentIntensity = preset.env;
     baseEnv = preset.env;
@@ -2016,6 +2018,12 @@ export function createWorld(scene, renderer, M, {
     sun.target.position.set(0, 0, 0);
     sun.target.updateMatrixWorld();
 
+    // Thin the fog above the treetops so the lift's high deck can still see
+    // the roofs and pond below.
+    if (scene.fog) {
+      const altitude = Math.max(0, player.position.y - 6);
+      scene.fog.density = baseFogDensity * Math.max(0.3, 1 - altitude / 100);
+    }
     skyPos.set(player.position.x, player.position.y + 1.64, player.position.z);
     sky.update(time, skyPos, dt, player.yaw);
     skyLanterns.update(dt, time);
