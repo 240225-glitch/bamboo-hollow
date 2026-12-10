@@ -226,7 +226,7 @@ export function createCellar(scene, M, { interactions, audio, quest, player, obs
     const beam = new THREE.Mesh(
       new THREE.CylinderGeometry(sh.r, sh.r * 1.55, 2.65, 24, 1, true),
       new THREE.MeshBasicMaterial({
-        map: tex, transparent: true, opacity: 0.16,
+        map: tex, transparent: true, opacity: 0.055,
         blending: THREE.AdditiveBlending, depthWrite: false,
         side: THREE.DoubleSide, color: 0xffe6c0, fog: false,
       }),
@@ -272,7 +272,7 @@ export function createCellar(scene, M, { interactions, audio, quest, player, obs
   shaftLight.position.set(sh.x, cy - 0.55, sh.z);
   group.add(shaftLight);
 
-  const skySpot = new THREE.SpotLight(0xffe0b0, 6, 8, 0.28, 0.9, 1.4);
+  const skySpot = new THREE.SpotLight(0xffe0b0, 3.5, 8, 0.28, 0.9, 1.4);
   skySpot.position.set(sh.x, 2.6, sh.z);
   skySpot.target.position.set(sh.x, fy, sh.z);
   group.add(skySpot, skySpot.target);
@@ -446,7 +446,7 @@ export function createCellar(scene, M, { interactions, audio, quest, player, obs
     lamps.forEach((l) => { l.intensity = near && lit ? 7.5 * flicker : 0; });
     fill.intensity = near && lit ? 2.0 : 0;
     shaftLight.intensity = near ? 1.6 : 0;
-    skySpot.intensity = near ? 6 : 0;
+    skySpot.intensity = near ? 3.5 : 0;
     skySpot.visible = near;
     group.visible = player.position.y < -0.2 || dist < 22;
   }
