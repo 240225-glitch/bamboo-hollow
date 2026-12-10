@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { t } from "./i18n.js?v=20261210-skytea3";
+import { t } from "./i18n.js?v=20261210-skytea4";
 
 /*
  * 观星台 / The star observatory.
@@ -234,30 +234,110 @@ function drawSeasonWheel(canvas, season) {
 }
 
 /* ------------------------------------------------------------------ */
+/*  moon phase wheel                                                  */
+/* ------------------------------------------------------------------ */
+
+const MOON_KEYS = [
+  "new", "waxingCrescent", "firstQuarter", "waxingGibbous",
+  "full", "waningGibbous", "lastQuarter", "waningCrescent",
+];
+
+function smoothstep(a, b, x) {
+  const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+}
+
+function drawMoonWheel(canvas, phase) {
+  const ctx = canvas.getContext("2d");
+  const w = canvas.width;
+  const h = canvas.height;
+  const cx = w / 2;
+  const cy = h / 2;
+  const r = Math.min(w, h) * 0.4;
+  ctx.clearRect(0, 0, w, h);
+
+  // Soft reflected halo around the disc.
+  const halo = ctx.createRadialGradient(cx, cy, r * 0.7, cx, cy, r * 1.5);
+  halo.addColorStop(0, "rgba(255,224,160,.10)");
+  halo.addColorStop(0.55, "rgba(255,210,140,.035)");
+  halo.addColorStop(1, "rgba(255,200,120,0)");
+  ctx.fillStyle = halo;
+  ctx.fillRect(0, 0, w, h);
+
+  const img = ctx.createImageData(w, h);
+  const data = img.data;
+  const lx = Math.sin((phase - 0.5) * Math.PI * 2);
+  const lz = Math.cos((phase - 0.5) * Math.PI * 2);
+  const litCol = [242, 229, 196];
+  const darkCol = [9, 18, 22];
+  const earthshine = 0.055;
+
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const dx = (x + 0.5 - cx) / r;
+      const dy = (y + 0.5 - cy) / r;
+      const d2 = dx * dx + dy * dy;
+      if (d2 > 1) continue;
+      const nz = Math.sqrt(1 - d2);
+      const lit = dx * lx + nz * lz;
+      const shade = smoothstep(-0.06, 0.1, lit);
+      const light = earthshine + shade * (1 - earthshine);
+      // A little mottling keeps the disc from reading as a flat coin.
+      const mottle = 0.92 + 0.08 * Math.sin(dx * 19 + dy * 13) * Math.sin(dy * 17 - dx * 7);
+      const k = light * mottle;
+      const i = (y * w + x) * 4;
+      data[i] = Math.round(darkCol[0] + (litCol[0] - darkCol[0]) * k);
+      data[i + 1] = Math.round(darkCol[1] + (litCol[1] - darkCol[1]) * k);
+      data[i + 2] = Math.round(darkCol[2] + (litCol[2] - darkCol[2]) * k);
+      data[i + 3] = 255;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+
+  ctx.strokeStyle = "rgba(223,174,94,.26)";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.arc(cx, cy, r + 0.5, 0, Math.PI * 2);
+  ctx.stroke();
+}
+
+/* ------------------------------------------------------------------ */
 /*  panel                                                             */
 /* ------------------------------------------------------------------ */
 
 export class SkyObservatory {
-  constructor({ ui, quest, audio, onSeason, getSeason }) {
+  constructor({ ui, quest, audio, onSeason, getSeason, onMoonPhase, getMoonPhase }) {
     this.ui = ui;
     this.quest = quest;
     this.audio = audio;
     this.onSeason = onSeason;
     this.getSeason = getSeason;
-    this.visited = new Set();
+    this.onMoonPhase = onMoonPhase;
+    this.getMoonPhase = getMoonPhase;
+    this.visited = new Set(quest?.entries?.has("seasons") ? SEASONS : []);
+    this.moonVisited = new Set(
+      quest?.entries?.has("moon") ? MOON_KEYS.map((_, index) => index) : [],
+    );
     this.current = "spring";
+    this.moonPhase = 0.5;
     this.panel = document.getElementById("skyPanel");
     this.canvas = document.getElementById("skyWheel");
+    this.moonCanvas = document.getElementById("moonWheel");
     this.el = {
       tabs: [...this.panel.querySelectorAll("[data-season]")],
       name: document.getElementById("skySeasonName"),
       text: document.getElementById("skySeasonText"),
       look: document.getElementById("skySeasonLook"),
       note: document.getElementById("skyNote"),
+      moonName: document.getElementById("moonPhaseName"),
+      moonPct: document.getElementById("moonPhasePct"),
+      moonText: document.getElementById("moonPhaseText"),
+      moonNote: document.getElementById("moonNote"),
     };
     for (const tab of this.el.tabs) {
       tab.addEventListener("click", () => this.select(tab.getAttribute("data-season")));
     }
+    document.getElementById("moonTurnBtn").addEventListener("click", () => this.turnMoon());
   }
 
   setTabLabels() {
@@ -271,11 +351,47 @@ export class SkyObservatory {
     this.ui.openPanel(this.panel);
     document.exitPointerLock?.();
     this.select(this.getSeason?.() || "spring");
+    this.syncMoon(true);
   }
 
   refresh() {
     this.setTabLabels();
-    if (!this.panel.hidden) this.select(this.current);
+    if (!this.panel.hidden) {
+      this.select(this.current);
+      this.syncMoon(false);
+    }
+  }
+
+  turnMoon() {
+    // Advance to the next eighth of the cycle, starting from the nearest one.
+    const next = (Math.round(this.moonPhase * 8) / 8 + 0.125) % 1;
+    this.onMoonPhase?.(next);
+    this.audio?.click?.();
+    this.syncMoon(true);
+  }
+
+  syncMoon(addVisited = false) {
+    const data = this.getMoonPhase?.() || { phase: this.moonPhase, illumination: (1 - Math.cos(this.moonPhase * Math.PI * 2)) / 2 };
+    this.moonPhase = data.phase;
+    const illumination = data.illumination;
+    const index = Math.round(data.phase * 8) % 8;
+    if (addVisited) this.moonVisited.add(index);
+    drawMoonWheel(this.moonCanvas, data.phase);
+    const key = MOON_KEYS[index];
+    this.el.moonName.textContent = t(`moon.phase.${key}.name`);
+    this.el.moonText.textContent = t(`moon.phase.${key}.text`);
+    this.el.moonPct.textContent = t("moon.illum", { n: Math.round(illumination * 100) });
+
+    if (this.moonVisited.size === 8) {
+      const isNew = this.quest?.addEntry("moon");
+      if (isNew) {
+        this.audio?.chime?.();
+        this.ui.toast(t("moon.toast"), 4.2);
+      }
+      this.el.moonNote.textContent = t("moon.unlocked");
+    } else {
+      this.el.moonNote.textContent = t("moon.progress", { n: this.moonVisited.size });
+    }
   }
 
   select(season) {

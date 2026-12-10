@@ -395,6 +395,24 @@ html, body {
   box-shadow: inset 0 0 30px rgba(0,0,0,.6), 0 8px 24px rgba(0,0,0,.25);
 }
 .sky-note { margin: 14px 0 0; font-size: 11.5px; line-height: 1.7; color: rgba(247,240,223,.46); }
+.moon-row {
+  display: grid; grid-template-columns: 86px 1fr auto; gap: 14px; align-items: center;
+  margin-top: 14px; padding-top: 14px; border-top: 1px solid rgba(255,255,255,.09);
+}
+#moonWheel { width: 86px; height: 86px; display: block; }
+.moon-head { display: flex; align-items: baseline; gap: 7px; flex-wrap: wrap; }
+.moon-label {
+  font-size: 9.5px; letter-spacing: .18em; text-transform: uppercase;
+  color: rgba(247,240,223,.36);
+}
+#moonPhaseName {
+  font-family: var(--serif); font-weight: 500; font-size: 16px;
+  letter-spacing: .06em; color: #ffe4a4;
+}
+#moonPhasePct { font-size: 10px; letter-spacing: .08em; color: rgba(247,240,223,.42); }
+.moon-copy p { margin: 4px 0 0; font-size: 11px; line-height: 1.65; color: rgba(247,240,223,.6); }
+.moon-note { display: block; margin-top: 3px; font-size: 10.5px; color: rgba(247,240,223,.4); }
+.moon-turn { align-self: center; white-space: nowrap; }
 .star-sheet {
   display: block; width: 100%; height: 56px; margin-top: 15px;
   object-fit: cover; object-position: center 42%; opacity: .58;
@@ -407,6 +425,9 @@ html, body {
   .star-copy h4, .sky-copy h4 { font-size: 15px; }
   .star-copy p, .sky-copy p { font-size: 11.5px; line-height: 1.7; }
   #starCanvas, #skyWheel { max-height: 210px; object-fit: contain; }
+  .moon-row { grid-template-columns: 72px 1fr; gap: 10px; }
+  #moonWheel { width: 72px; height: 72px; }
+  .moon-turn { grid-column: 2; justify-self: start; }
   .star-sheet { height: 36px; margin-top: 10px; }
 }
 

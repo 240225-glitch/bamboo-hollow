@@ -1,30 +1,30 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { createMaterials, loadHDRI } from "./assets.js?v=20261210-skytea3";
-import { createWorld, QUALITY, TIME_PRESETS, TIME_ORDER } from "./world.js?v=20261210-skytea3";
-import { buildHouse, buildPavilion } from "./houses.js?v=20261210-skytea3";
-import { loadFurnitureTemplates, placeFurniture } from "./furniture.js?v=20261210-skytea3";
-import { CELLAR, createCellar } from "./cellar.js?v=20261210-skytea3";
+import { createMaterials, loadHDRI } from "./assets.js?v=20261210-skytea4";
+import { createWorld, QUALITY, TIME_PRESETS, TIME_ORDER } from "./world.js?v=20261210-skytea4";
+import { buildHouse, buildPavilion } from "./houses.js?v=20261210-skytea4";
+import { loadFurnitureTemplates, placeFurniture } from "./furniture.js?v=20261210-skytea4";
+import { CELLAR, createCellar } from "./cellar.js?v=20261210-skytea4";
 import { Animal } from "./animals.js?v=20261208-1";
-import { createNpcs } from "./npc.js?v=20261210-skytea3";
-import { TeaGame } from "./tea-game.js?v=20261210-skytea3";
-import { StarAtlas } from "./star-atlas.js?v=20261210-skytea3";
-import { createArmillary, SkyObservatory } from "./observatory.js?v=20261210-skytea3";
-import { Player } from "./controls.js?v=20261210-skytea3";
-import { Interactions } from "./interact.js?v=20261210-skytea3";
-import { createPostFX } from "./postfx.js?v=20261210-skytea3";
-import { UI } from "./ui.js?v=20261210-skytea3";
-import { Quest } from "./quest.js?v=20261210-skytea3";
-import { MapView } from "./map.js?v=20261210-skytea3";
-import { AudioFX } from "./audio.js?v=20261210-skytea3";
-import { NianFight } from "./nian.js?v=20261210-skytea3";
-import { CombatMode } from "./combat/combat.js?v=20261210-skytea3";
-import { t } from "./i18n.js?v=20261210-skytea3";
+import { createNpcs } from "./npc.js?v=20261210-skytea4";
+import { TeaGame } from "./tea-game.js?v=20261210-skytea4";
+import { StarAtlas } from "./star-atlas.js?v=20261210-skytea4";
+import { createArmillary, SkyObservatory } from "./observatory.js?v=20261210-skytea4";
+import { Player } from "./controls.js?v=20261210-skytea4";
+import { Interactions } from "./interact.js?v=20261210-skytea4";
+import { createPostFX } from "./postfx.js?v=20261210-skytea4";
+import { UI } from "./ui.js?v=20261210-skytea4";
+import { Quest } from "./quest.js?v=20261210-skytea4";
+import { MapView } from "./map.js?v=20261210-skytea4";
+import { AudioFX } from "./audio.js?v=20261210-skytea4";
+import { NianFight } from "./nian.js?v=20261210-skytea4";
+import { CombatMode } from "./combat/combat.js?v=20261210-skytea4";
+import { t } from "./i18n.js?v=20261210-skytea4";
 import {
   loadProgress, saveProgress, clearProgress,
   saveModel, loadModels, deleteModel, clearModels,
-} from "./store.js?v=20261210-skytea3";
+} from "./store.js?v=20261210-skytea4";
 
 /* ------------------------------------------------------------------ */
 /*  renderer                                                          */
@@ -66,6 +66,7 @@ const storedTime = savedProgress?.time || localStorage.getItem("bh-time");
 const storedSeason = ["spring", "summer", "autumn", "winter"].includes(savedProgress?.season)
   ? savedProgress.season
   : null;
+const storedMoonPhase = Number.isFinite(savedProgress?.moonPhase) ? savedProgress.moonPhase : null;
 
 const QUALITY_KEY = "bh-quality-v3";
 
@@ -77,6 +78,7 @@ const state = {
     : "medium",
   time: TIME_PRESETS[storedTime] ? storedTime : "dusk",
   season: storedSeason,
+  moonPhase: storedMoonPhase,
   photo: false,
   importing: false,
   everLocked: false,
@@ -156,13 +158,20 @@ skyObservatory = new SkyObservatory({
     saveAll();
   },
   getSeason: () => world?.getSkySeason?.() ?? "spring",
+  onMoonPhase: (phase) => {
+    if (!world) return;
+    world.setMoonPhase(phase);
+    state.moonPhase = phase;
+    saveAll();
+  },
+  getMoonPhase: () => world?.getMoonPhase?.() ?? { phase: 0.5, illumination: 1 },
 });
 
 const TIME_ICONS = { dawn: "◐", day: "☀", dusk: "◑", night: "☾" };
 
 function saveAll() {
   if (!quest) return;
-  saveProgress({ ...quest.snapshot(), inventory, time: state.time, season: world?.getSkySeason?.() ?? state.season });
+  saveProgress({ ...quest.snapshot(), inventory, time: state.time, season: world?.getSkySeason?.() ?? state.season, moonPhase: world?.getMoonPhase?.().phase ?? state.moonPhase });
 }
 
 function applyTime(name, notify = false) {
@@ -1086,6 +1095,7 @@ async function boot() {
   });
 
   if (state.season) world.setSkySeason(state.season);
+  if (Number.isFinite(state.moonPhase)) world.setMoonPhase(state.moonPhase);
 
   addHouse({
     M,

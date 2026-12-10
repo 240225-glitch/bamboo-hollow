@@ -336,6 +336,8 @@ export function createSky(scene) {
   moonTexture.anisotropy = 4;
   const moonDir = new THREE.Vector3(-0.43, 0.55, -0.72).normalize();
   const moonPos = moonDir.clone().multiplyScalar(128);
+  const moonLight = moonDir.clone().negate();
+  const moonState = { shader: null };
   // The downloaded moon map is an equirectangular surface texture, not a
   // transparent disc. Put it on a small sky sphere so it reads as a moon
   // rather than a rectangular patch of grey.
@@ -348,6 +350,19 @@ export function createSky(scene) {
     depthTest: true,
     fog: false,
   });
+  // Inject a soft terminator into the standard basic material so the moon
+  // keeps its texture, tone mapping and colour space while showing phases.
+  moonMat.onBeforeCompile = (shader) => {
+    shader.uniforms.uMoonLight = { value: moonLight.clone() };
+    shader.vertexShader = shader.vertexShader
+      .replace("#include <common>", "#include <common>\nvarying vec3 vMoonNormalW;")
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvMoonNormalW = normalize(mat3(modelMatrix) * normal);");
+    shader.fragmentShader = shader.fragmentShader
+      .replace("#include <common>", "#include <common>\nuniform vec3 uMoonLight;\nvarying vec3 vMoonNormalW;")
+      .replace("#include <tonemapping_fragment>", "float moonLit = smoothstep(-0.05, 0.10, dot(normalize(vMoonNormalW), normalize(uMoonLight)));\ngl_FragColor.rgb *= mix(0.035, 1.0, moonLit);\n#include <tonemapping_fragment>");
+    moonState.shader = shader;
+  };
+  moonMat.customProgramCacheKey = () => "moon-phase-v1";
   const moon = new THREE.Mesh(new THREE.SphereGeometry(5.2, 24, 16), moonMat);
   moon.position.copy(moonPos);
   moon.rotation.y = 1.2;
@@ -435,8 +450,32 @@ export function createSky(scene) {
 
   let preset = null;
   let season = "spring";
+  let presetMoon = 0;
+  let moonPhase = 0.5;
+  let moonIllumination = 1;
   const mwBase = uniforms.uMwDir.value.clone();
   const Y_AXIS = new THREE.Vector3(0, 1, 0);
+
+  function updateMoonVisibility() {
+    const visible = presetMoon > 0.002 && moonIllumination > 0.035;
+    moon.visible = visible;
+    moonGlow.visible = visible && moonIllumination > 0.08;
+    moonHalo.visible = visible && moonIllumination > 0.12;
+    const k = 0.3 + moonIllumination * 0.7;
+    moonGlowMat.opacity = presetMoon * 0.22 * k;
+    moonHaloMat.opacity = presetMoon * 0.18 * k;
+  }
+
+  function setMoonPhase(next) {
+    const phase = ((Number(next) || 0) % 1 + 1) % 1;
+    moonPhase = phase;
+    const angle = (phase - 0.5) * Math.PI * 2;
+    moonLight.copy(moonDir).negate().applyAxisAngle(Y_AXIS, angle).normalize();
+    if (moonState.shader) moonState.shader.uniforms.uMoonLight.value.copy(moonLight);
+    moonIllumination = (1 - Math.cos(phase * Math.PI * 2)) / 2;
+    updateMoonVisibility();
+    return { phase, illumination: moonIllumination };
+  }
 
   function setSeason(name) {
     if (!(name in SEASON_ANGLES)) return false;
@@ -462,13 +501,9 @@ export function createSky(scene) {
     starMat.size = next.starSize ?? 0.9;
     stars.visible = starOpacity > 0.002;
 
-    const moonOpacity = next.moon ?? 0;
-    moon.visible = moonOpacity > 0.002;
-    moonGlow.visible = moonOpacity > 0.002;
-    moonMat.opacity = moonOpacity;
-    moonGlowMat.opacity = moonOpacity * 0.22;
-    moonHalo.visible = moonOpacity > 0.002;
-    moonHaloMat.opacity = moonOpacity * 0.18;
+    presetMoon = next.moon ?? 0;
+    moonMat.opacity = presetMoon;
+    updateMoonVisibility();
 
     const constellationOpacity = next.constellations ?? 0;
     for (const material of constMats) material.opacity = constellationOpacity;
@@ -526,6 +561,8 @@ export function createSky(scene) {
 
   return {
     group, sky, stars, moon, moonHalo, constellationGroup, shootingStar,
-    uniforms, setPreset, setSeason, getSeason: () => season, update,
+    uniforms, setPreset, setSeason, getSeason: () => season,
+    setMoonPhase, getMoonPhase: () => ({ phase: moonPhase, illumination: moonIllumination }),
+    update,
   };
 }

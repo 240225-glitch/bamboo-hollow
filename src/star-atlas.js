@@ -1,4 +1,4 @@
-import { t } from "./i18n.js?v=20261210-skytea3";
+import { t } from "./i18n.js?v=20261210-skytea4";
 
 /*
  * 星图 / Star Atlas.
@@ -129,6 +129,8 @@ export class StarAtlas {
     this.quest = quest;
     this.audio = audio;
     this.visited = new Set();
+    if (quest?.entries?.has("constellations")) this.visited.add("dipper").add("orion").add("heart");
+    if (quest?.entries?.has("qixi")) this.visited.add("qixi");
     this.current = "dipper";
     this.panel = document.getElementById("starPanel");
     this.canvas = document.getElementById("starCanvas");
