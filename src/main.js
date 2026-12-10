@@ -1,30 +1,31 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { createMaterials, loadHDRI } from "./assets.js?v=20261210-skytea4";
-import { createWorld, QUALITY, TIME_PRESETS, TIME_ORDER } from "./world.js?v=20261210-skytea4";
-import { buildHouse, buildPavilion } from "./houses.js?v=20261210-skytea4";
-import { loadFurnitureTemplates, placeFurniture } from "./furniture.js?v=20261210-skytea4";
-import { CELLAR, createCellar } from "./cellar.js?v=20261210-skytea4";
+import { createMaterials, loadHDRI } from "./assets.js?v=20261210-skytea6";
+import { createWorld, QUALITY, TIME_PRESETS, TIME_ORDER } from "./world.js?v=20261210-skytea6";
+import { buildHouse, buildPavilion } from "./houses.js?v=20261210-skytea6";
+import { loadFurnitureTemplates, placeFurniture } from "./furniture.js?v=20261210-skytea6";
+import { CELLAR, createCellar } from "./cellar.js?v=20261210-skytea6";
 import { Animal } from "./animals.js?v=20261208-1";
-import { createNpcs } from "./npc.js?v=20261210-skytea4";
-import { TeaGame } from "./tea-game.js?v=20261210-skytea4";
-import { StarAtlas } from "./star-atlas.js?v=20261210-skytea4";
-import { createArmillary, SkyObservatory } from "./observatory.js?v=20261210-skytea4";
-import { Player } from "./controls.js?v=20261210-skytea4";
-import { Interactions } from "./interact.js?v=20261210-skytea4";
-import { createPostFX } from "./postfx.js?v=20261210-skytea4";
-import { UI } from "./ui.js?v=20261210-skytea4";
-import { Quest } from "./quest.js?v=20261210-skytea4";
-import { MapView } from "./map.js?v=20261210-skytea4";
-import { AudioFX } from "./audio.js?v=20261210-skytea4";
-import { NianFight } from "./nian.js?v=20261210-skytea4";
-import { CombatMode } from "./combat/combat.js?v=20261210-skytea4";
-import { t } from "./i18n.js?v=20261210-skytea4";
+import { createNpcs } from "./npc.js?v=20261210-skytea6";
+import { TeaGame } from "./tea-game.js?v=20261210-skytea6";
+import { StarAtlas } from "./star-atlas.js?v=20261210-skytea6";
+import { createArmillary, SkyObservatory } from "./observatory.js?v=20261210-skytea6";
+import { createWishingStone } from "./wishing-stone.js?v=20261210-skytea6";
+import { Player } from "./controls.js?v=20261210-skytea6";
+import { Interactions } from "./interact.js?v=20261210-skytea6";
+import { createPostFX } from "./postfx.js?v=20261210-skytea6";
+import { UI } from "./ui.js?v=20261210-skytea6";
+import { Quest } from "./quest.js?v=20261210-skytea6";
+import { MapView } from "./map.js?v=20261210-skytea6";
+import { AudioFX } from "./audio.js?v=20261210-skytea6";
+import { NianFight } from "./nian.js?v=20261210-skytea6";
+import { CombatMode } from "./combat/combat.js?v=20261210-skytea6";
+import { t } from "./i18n.js?v=20261210-skytea6";
 import {
   loadProgress, saveProgress, clearProgress,
   saveModel, loadModels, deleteModel, clearModels,
-} from "./store.js?v=20261210-skytea4";
+} from "./store.js?v=20261210-skytea6";
 
 /* ------------------------------------------------------------------ */
 /*  renderer                                                          */
@@ -165,6 +166,19 @@ skyObservatory = new SkyObservatory({
     saveAll();
   },
   getMoonPhase: () => world?.getMoonPhase?.() ?? { phase: 0.5, illumination: 1 },
+  onMeteorShower: () => {
+    if (!world) return;
+    const skyTime = world.getTimeName();
+    if (skyTime !== "dusk" && skyTime !== "night") {
+      ui.toast(t("meteor.day"), 4.2);
+      return;
+    }
+    if (!world.isMeteorShower()) {
+      world.startMeteorShower(180);
+      audio.chime?.();
+      ui.toast(t("meteor.toast"), 5);
+    }
+  },
 });
 
 const TIME_ICONS = { dawn: "◐", day: "☀", dusk: "◑", night: "☾" };
@@ -1127,6 +1141,46 @@ async function boot() {
       },
     });
   }
+
+  const wishStone = createWishingStone(M);
+  wishStone.position.set(5.2, 0, 11.6);
+  scene.add(wishStone);
+  world.obstacles.push({ x: 5.2, z: 11.6, r: 0.5 });
+  world.mapData.landmarks.push({
+    x: 5.2, z: 11.6, type: "wish",
+    label: { zh: "许愿石", en: "Wishing Stone" },
+  });
+  interactions.add({
+    position: new THREE.Vector3(5.2, 0.9, 11.6),
+    anchor: new THREE.Vector3(5.2, 1.6, 11.6),
+    radius: 2.4,
+    label: () => t("int.wish"),
+    action: () => {
+      const skyTime = world.getTimeName();
+      if (skyTime !== "dusk" && skyTime !== "night") return "line.wish.day";
+      if (!world.isMeteorShower()) return "line.wish.noMeteor";
+      const isNew = quest.addEntry("wish");
+      if (isNew) audio.chime?.();
+      return "line.wish.made";
+    },
+  });
+
+  interactions.add({
+    position: new THREE.Vector3(4.2, 0.85, 10.6),
+    anchor: new THREE.Vector3(4.8, 1.45, 9.9),
+    radius: 2.0,
+    label: () => t("int.moonView"),
+    action: () => {
+      const skyTime = world.getTimeName();
+      if (skyTime !== "dusk" && skyTime !== "night") return "line.moonView.day";
+      const seat = new THREE.Vector3(4.2, 0.48, 10.6);
+      player.sitAt(seat, -0.86, 1.02);
+      audio.chime?.();
+      const { illumination } = world.getMoonPhase();
+      if (illumination < 0.12) return "line.moonView.new";
+      return illumination > 0.85 ? "line.moonView.full" : "line.moonView.moon";
+    },
+  });
 
   cellar = createCellar(scene, M, {
     interactions, audio, quest, player, obstacles: world.obstacles,

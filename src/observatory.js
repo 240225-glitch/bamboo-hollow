@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { t } from "./i18n.js?v=20261210-skytea4";
+import { t } from "./i18n.js?v=20261210-skytea6";
 
 /*
  * 观星台 / The star observatory.
@@ -306,7 +306,7 @@ function drawMoonWheel(canvas, phase) {
 /* ------------------------------------------------------------------ */
 
 export class SkyObservatory {
-  constructor({ ui, quest, audio, onSeason, getSeason, onMoonPhase, getMoonPhase }) {
+  constructor({ ui, quest, audio, onSeason, getSeason, onMoonPhase, getMoonPhase, onMeteorShower }) {
     this.ui = ui;
     this.quest = quest;
     this.audio = audio;
@@ -314,6 +314,7 @@ export class SkyObservatory {
     this.getSeason = getSeason;
     this.onMoonPhase = onMoonPhase;
     this.getMoonPhase = getMoonPhase;
+    this.onMeteorShower = onMeteorShower;
     this.visited = new Set(quest?.entries?.has("seasons") ? SEASONS : []);
     this.moonVisited = new Set(
       quest?.entries?.has("moon") ? MOON_KEYS.map((_, index) => index) : [],
@@ -335,7 +336,7 @@ export class SkyObservatory {
       moonNote: document.getElementById("moonNote"),
     };
     for (const tab of this.el.tabs) {
-      tab.addEventListener("click", () => this.select(tab.getAttribute("data-season")));
+      tab.addEventListener("click", () => this.select(tab.getAttribute("data-season"), true));
     }
     document.getElementById("moonTurnBtn").addEventListener("click", () => this.turnMoon());
   }
@@ -394,11 +395,12 @@ export class SkyObservatory {
     }
   }
 
-  select(season) {
+  select(season, interactive = false) {
     if (!SEASONS.includes(season)) return;
     this.current = season;
     this.visited.add(season);
     this.onSeason?.(season);
+    if (interactive && season === "summer") this.onMeteorShower?.();
     this.setTabLabels();
     for (const tab of this.el.tabs) {
       tab.classList.toggle("on", tab.getAttribute("data-season") === season);

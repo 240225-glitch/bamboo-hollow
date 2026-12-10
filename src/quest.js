@@ -1,7 +1,7 @@
-import { t, getLang } from "./i18n.js?v=20261210-skytea4";
+import { t, getLang } from "./i18n.js?v=20261210-skytea6";
 
 const ENTRY_ORDER = [
-  "bamboo", "panda", "monkey", "koi", "house", "firecracker", "lantern", "lacquer", "cellar", "stars", "constellations", "qixi", "tea", "sky", "seasons", "moon", "teaMaster", "starKeeper", "nian", "achievement",
+  "bamboo", "panda", "monkey", "koi", "house", "firecracker", "lantern", "lacquer", "cellar", "stars", "constellations", "qixi", "tea", "sky", "seasons", "moon", "wish", "teaMaster", "starKeeper", "nian", "achievement",
 ];
 
 const QUIZ = [

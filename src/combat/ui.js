@@ -1,4 +1,4 @@
-import { ct, setCombatLang, getCombatLang } from "./i18n.js?v=20261210-skytea4";
+import { ct, setCombatLang, getCombatLang } from "./i18n.js?v=20261210-skytea6";
 
 /**
  * Ember Watch / 岁火守卫 — combat UI.

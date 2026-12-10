@@ -426,7 +426,7 @@ export function createSky(scene) {
   const shootGeo = new THREE.BufferGeometry();
   shootGeo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(6), 3));
   const shootMat = new THREE.LineBasicMaterial({
-    color: 0xfff3d8,
+    color: 0xfff9e8,
     transparent: true,
     opacity: 0,
     depthWrite: false,
@@ -453,6 +453,7 @@ export function createSky(scene) {
   let presetMoon = 0;
   let moonPhase = 0.5;
   let moonIllumination = 1;
+  let showerRemaining = 0;
   const mwBase = uniforms.uMwDir.value.clone();
   const Y_AXIS = new THREE.Vector3(0, 1, 0);
 
@@ -475,6 +476,12 @@ export function createSky(scene) {
     moonIllumination = (1 - Math.cos(phase * Math.PI * 2)) / 2;
     updateMoonVisibility();
     return { phase, illumination: moonIllumination };
+  }
+
+  function startMeteorShower(seconds = 180) {
+    showerRemaining = Math.max(showerRemaining, seconds);
+    shooting.next = 0;
+    return showerRemaining;
   }
 
   function setSeason(name) {
@@ -510,8 +517,12 @@ export function createSky(scene) {
     constellationGroup.visible = constellationOpacity > 0.002;
   }
 
-  function spawnShootingStar(time) {
-    const az = Math.random() * Math.PI * 2;
+  function spawnShootingStar(time, viewYaw = 0) {
+    // A shower should happen where the player is looking, not always behind
+    // their back. Ordinary single meteors still use the whole sky.
+    const az = showerRemaining > 0
+      ? -viewYaw - Math.PI / 2 + (Math.random() - 0.5) * 1.7
+      : Math.random() * Math.PI * 2;
     const el = 0.3 + Math.random() * 0.45;
     const start = skyDirection(az, el, 126);
     const end = start.clone().add(new THREE.Vector3(
@@ -525,10 +536,11 @@ export function createSky(scene) {
     shooting.age = 0;
     shootingStar.visible = true;
     shootMat.opacity = 0.9;
-    shooting.next = time + 16 + Math.random() * 22;
+    shooting.next = time + (showerRemaining > 0 ? 1.2 + Math.random() * 2.2 : 16 + Math.random() * 22);
   }
 
-  function update(time, position, dt = 0.016) {
+  function update(time, position, dt = 0.016, viewYaw = 0) {
+    if (showerRemaining > 0) showerRemaining = Math.max(0, showerRemaining - dt);
     uniforms.uTime.value = time;
     group.position.copy(position);
     if (stars.visible) {
@@ -537,7 +549,7 @@ export function createSky(scene) {
     }
 
     if ((preset?.constellations ?? 0) > 0.22) {
-      if (!shooting.active && time > shooting.next) spawnShootingStar(time);
+      if (!shooting.active && time > shooting.next) spawnShootingStar(time, viewYaw);
       if (shooting.active) {
         shooting.age += dt;
         const t = shooting.age / shooting.life;
@@ -549,11 +561,11 @@ export function createSky(scene) {
           const tx = shooting.start.x + (shooting.end.x - shooting.start.x) * t;
           const ty = shooting.start.y + (shooting.end.y - shooting.start.y) * t;
           const tz = shooting.start.z + (shooting.end.z - shooting.start.z) * t;
-          const trail = Math.min(0.2, t * 0.8);
+          const trail = Math.min(0.28, t * 0.95);
           pos.setXYZ(0, tx, ty, tz);
           pos.setXYZ(1, tx + (shooting.start.x - shooting.end.x) * trail, ty + (shooting.start.y - shooting.end.y) * trail, tz + (shooting.start.z - shooting.end.z) * trail);
           pos.needsUpdate = true;
-          shootMat.opacity = Math.sin(Math.PI * t) * 0.8;
+          shootMat.opacity = Math.sin(Math.PI * t);
         }
       }
     }
@@ -563,6 +575,7 @@ export function createSky(scene) {
     group, sky, stars, moon, moonHalo, constellationGroup, shootingStar,
     uniforms, setPreset, setSeason, getSeason: () => season,
     setMoonPhase, getMoonPhase: () => ({ phase: moonPhase, illumination: moonIllumination }),
+    startMeteorShower, isMeteorShower: () => showerRemaining > 0,
     update,
   };
 }

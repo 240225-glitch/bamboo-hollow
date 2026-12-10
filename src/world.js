@@ -1,11 +1,11 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { makeStoneLantern, makeWell, makeBench, makeSignpost } from "./houses.js?v=20261210-skytea4";
-import { createFirecracker } from "./fireworks.js?v=20261210-skytea4";
-import { createSky, seasonFromDate } from "./sky.js?v=20261210-skytea4";
-import { createSkyLanterns } from "./sky-lanterns.js?v=20261210-skytea4";
-import { createFishSchool } from "./fish-real.js?v=20261210-skytea4";
-import { t } from "./i18n.js?v=20261210-skytea4";
+import { makeStoneLantern, makeWell, makeBench, makeSignpost } from "./houses.js?v=20261210-skytea6";
+import { createFirecracker } from "./fireworks.js?v=20261210-skytea6";
+import { createSky, seasonFromDate } from "./sky.js?v=20261210-skytea6";
+import { createSkyLanterns } from "./sky-lanterns.js?v=20261210-skytea6";
+import { createFishSchool } from "./fish-real.js?v=20261210-skytea6";
+import { t } from "./i18n.js?v=20261210-skytea6";
 
 export const QUALITY = {
   low:    { dpr: 1.0, renderScale: 0.8, clumps: 160, particles: 70,  shadow: 768,  span: 20, reflection: 0 },
@@ -2017,7 +2017,7 @@ export function createWorld(scene, renderer, M, {
     sun.target.updateMatrixWorld();
 
     skyPos.set(player.position.x, player.position.y + 1.64, player.position.z);
-    sky.update(time, skyPos, dt);
+    sky.update(time, skyPos, dt, player.yaw);
     skyLanterns.update(dt, time);
     renderReflection(time);
 
@@ -2185,6 +2185,8 @@ export function createWorld(scene, renderer, M, {
     getSkySeason: () => sky.getSeason(),
     setMoonPhase: (phase) => sky.setMoonPhase(phase),
     getMoonPhase: () => sky.getMoonPhase(),
+    startMeteorShower: (seconds) => sky.startMeteorShower(seconds),
+    isMeteorShower: () => sky.isMeteorShower(),
     restoreProgress,
     obstacles,
     pond,

@@ -1,4 +1,4 @@
-import { t, getLang, setLang as setI18nLang, detectLang } from "./i18n.js?v=20261210-skytea4";
+import { t, getLang, setLang as setI18nLang, detectLang } from "./i18n.js?v=20261210-skytea6";
 
 const $ = (sel) => document.querySelector(sel);
 

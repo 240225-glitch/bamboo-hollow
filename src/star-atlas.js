@@ -1,4 +1,4 @@
-import { t } from "./i18n.js?v=20261210-skytea4";
+import { t } from "./i18n.js?v=20261210-skytea6";
 
 /*
  * 星图 / Star Atlas.
