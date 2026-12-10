@@ -172,7 +172,6 @@ export function createCellar(scene, M, { interactions, audio, quest, player, obs
   // low surface curbs around the stair hole (south side left open)
   box(0.22, 0.34, 3.15, 5.28, 0.17, -6.925, rimMat, { tile: 1.0, collider: {} });
   box(0.22, 0.34, 3.15, 7.52, 0.17, -6.925, rimMat, { tile: 1.0, collider: {} });
-  box(2.46, 0.34, 0.22, 6.4, 0.17, -8.58, rimMat, { tile: 1.0, collider: {} });
 
   // entrance posts + plaque
   for (const s of [-1, 1]) {
