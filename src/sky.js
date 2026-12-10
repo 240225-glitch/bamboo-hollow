@@ -30,6 +30,7 @@ const FRAG = /* glsl */`
   uniform float uSunPower;
   uniform float uTime;
   uniform float uStars;
+  uniform float uOvercast;
   uniform vec3 uMwDir;
   varying vec3 vDir;
 
@@ -59,6 +60,9 @@ const FRAG = /* glsl */`
     // Sky gradient: horizon haze -> zenith -> darker ground below the line.
     vec3 col = mix(uHorizon, uTop, pow(clamp(h, 0.0, 1.0), 0.58));
     col = mix(col, uGround, smoothstep(0.0, -0.42, h));
+    float skyLum = max(max(uTop.r, uTop.g), uTop.b);
+    vec3 rainSky = mix(vec3(0.035, 0.05, 0.065), vec3(0.30, 0.34, 0.37), clamp(skyLum * 2.2, 0.0, 1.0));
+    col = mix(col, rainSky, uOvercast * 0.62);
 
     // Warm band just above the horizon, strongest toward the sun.
     float towardSun = max(dot(normalize(vec3(d.x, 0.0, d.z)), normalize(vec3(uSunDir.x, 0.0, uSunDir.z))), 0.0);
@@ -82,9 +86,10 @@ const FRAG = /* glsl */`
       vec2 cuv = vec2(atan(d.z, d.x) * 1.15, h * 3.2);
       float n = fbm2(cuv * 2.8 + vec2(uTime * 0.003, 0.0));
       float daylight = smoothstep(0.06, 0.34, max(max(uTop.r, uTop.g), uTop.b));
-      cloud = smoothstep(0.58, 0.92, n) * smoothstep(0.02, 0.2, h) * smoothstep(0.92, 0.5, h) * daylight;
+      float cloudLight = max(daylight, uOvercast * 0.9);
+      cloud = smoothstep(0.58, 0.92, n) * smoothstep(0.02, 0.2, h) * smoothstep(0.92, 0.5, h) * cloudLight;
     }
-    col += cloud * 0.028;
+    col += vec3(0.55, 0.60, 0.65) * cloud * (0.028 + uOvercast * 0.10);
 
     gl_FragColor = vec4(col, 1.0);
   }
@@ -273,6 +278,7 @@ export function createSky(scene) {
     uSunPower: { value: 1.0 },
     uTime: { value: 0 },
     uStars: { value: 0 },
+    uOvercast: { value: 0 },
     uMwDir: { value: new THREE.Vector3(0.26, 0.34, -0.90).normalize() },
   };
 
@@ -451,6 +457,7 @@ export function createSky(scene) {
   let preset = null;
   let season = "spring";
   let presetMoon = 0;
+  let overcast = 0;
   let moonPhase = 0.5;
   let moonIllumination = 1;
   let showerRemaining = 0;
@@ -501,20 +508,26 @@ export function createSky(scene) {
     if (next.ground) uniforms.uGround.value.set(next.ground);
     if (next.sunColor) uniforms.uSunColor.value.set(next.sunColor);
     if (next.sunDir) uniforms.uSunDir.value.copy(next.sunDir).normalize();
-    uniforms.uSunPower.value = next.sunPower ?? 1;
-    uniforms.uStars.value = next.stars ?? 0;
-    const starOpacity = next.stars ?? 0;
-    starMat.opacity = starOpacity;
+    uniforms.uSunPower.value = (next.sunPower ?? 1) * (1 - overcast * 0.95);
+    const starPower = (next.stars ?? 0) * (1 - overcast);
+    uniforms.uStars.value = starPower;
+    starMat.opacity = starPower;
     starMat.size = next.starSize ?? 0.9;
-    stars.visible = starOpacity > 0.002;
+    stars.visible = starPower > 0.002;
 
-    presetMoon = next.moon ?? 0;
+    presetMoon = (next.moon ?? 0) * (1 - overcast);
     moonMat.opacity = presetMoon;
     updateMoonVisibility();
 
-    const constellationOpacity = next.constellations ?? 0;
+    const constellationOpacity = (next.constellations ?? 0) * (1 - overcast);
     for (const material of constMats) material.opacity = constellationOpacity;
     constellationGroup.visible = constellationOpacity > 0.002;
+  }
+
+  function setOvercast(value) {
+    overcast = Math.max(0, Math.min(1, value));
+    uniforms.uOvercast.value = overcast;
+    if (preset) setPreset(preset);
   }
 
   function spawnShootingStar(time, viewYaw = 0) {
@@ -545,10 +558,10 @@ export function createSky(scene) {
     group.position.copy(position);
     if (stars.visible) {
       // Gentle collective twinkle; per-star variation is baked into the texture.
-      starMat.opacity = (preset?.stars ?? 0) * (0.82 + Math.sin(time * 0.9) * 0.1 + Math.sin(time * 2.3) * 0.05);
+      starMat.opacity = uniforms.uStars.value * (0.82 + Math.sin(time * 0.9) * 0.1 + Math.sin(time * 2.3) * 0.05);
     }
 
-    if ((preset?.constellations ?? 0) > 0.22) {
+    if ((preset?.constellations ?? 0) * (1 - overcast) > 0.22) {
       if (!shooting.active && time > shooting.next) spawnShootingStar(time, viewYaw);
       if (shooting.active) {
         shooting.age += dt;
@@ -573,7 +586,7 @@ export function createSky(scene) {
 
   return {
     group, sky, stars, moon, moonHalo, constellationGroup, shootingStar,
-    uniforms, setPreset, setSeason, getSeason: () => season,
+    uniforms, setPreset, setSeason, getSeason: () => season, setOvercast,
     setMoonPhase, getMoonPhase: () => ({ phase: moonPhase, illumination: moonIllumination }),
     startMeteorShower, isMeteorShower: () => showerRemaining > 0,
     update,

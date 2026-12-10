@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { t } from "./i18n.js?v=20261210-skytea8";
+import { t } from "./i18n.js?v=20261210-skytea9";
 
 function makeMarkerTexture() {
   const c = document.createElement("canvas");

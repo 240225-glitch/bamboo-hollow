@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { t } from "./i18n.js?v=20261210-skytea8";
+import { t } from "./i18n.js?v=20261210-skytea9";
 
 /*
  * 天庭 / The Heavenly Court.
@@ -145,8 +145,12 @@ export function createHeaven({
   }
 
   // A pale stone underside and a skirt of cloud.
-  const underside = new THREE.Mesh(new THREE.CylinderGeometry(8.8, 2.4, 4.4, 10), cloud);
-  underside.position.y = -2.65;
+  const underside = new THREE.Mesh(
+    new THREE.CylinderGeometry(13.2, 2.4, 5.0, 4),
+    new THREE.MeshStandardMaterial({ color: 0xd8e1e0, roughness: 0.9, metalness: 0.02 }),
+  );
+  underside.rotation.y = Math.PI / 4;
+  underside.position.y = -2.8;
   group.add(underside);
   const cloudMat = new THREE.SpriteMaterial({
     map: makeCloudTexture(), color: 0xf0f3f0,
@@ -160,6 +164,7 @@ export function createHeaven({
     const puff = new THREE.Sprite(cloudMat);
     puff.position.set(x, y, z);
     puff.scale.set(size, size * 0.45, 1);
+    puff.visible = false;
     group.add(puff);
   }
 

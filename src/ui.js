@@ -1,4 +1,4 @@
-import { t, getLang, setLang as setI18nLang, detectLang } from "./i18n.js?v=20261210-skytea8";
+import { t, getLang, setLang as setI18nLang, detectLang } from "./i18n.js?v=20261210-skytea9";
 
 const $ = (sel) => document.querySelector(sel);
 
@@ -45,7 +45,10 @@ export class UI {
       touchInteract: $("#touchInteract"),
       photoBar: $("#photoBar"),
       photoBtn: $("#photoBtn"),
+      weatherLabel: $("#weatherLabel"),
+      weatherIcon: $("#weatherIcon"),
     };
+    this.weatherName = "clear";
 
     this.bind();
     this.refreshLang();
@@ -60,7 +63,8 @@ export class UI {
     $("#langBtn").addEventListener("click", () => {
       this.lang = setI18nLang(this.lang === "zh" ? "en" : "zh");
       this.refreshLang();
-      this.cb.onLangChange?.(this.lang);
+      this.setWeatherLabel(this.weatherName);
+    this.cb.onLangChange?.(this.lang);
     });
 
     $("#qualityBtn").addEventListener("click", () => {
@@ -69,6 +73,7 @@ export class UI {
     });
 
     $("#timeBtn").addEventListener("click", () => this.cb.onCycleTime?.());
+    $("#weatherBtn").addEventListener("click", () => this.cb.onCycleWeather?.());
     $("#photoBtn").addEventListener("click", () => this.cb.onTogglePhoto?.());
     $("#photoShoot").addEventListener("click", () => this.cb.onShootPhoto?.());
     $("#photoExit").addEventListener("click", () => this.cb.onTogglePhoto?.(false));
@@ -143,6 +148,14 @@ export class UI {
     this.el.langLabel.textContent = this.lang === "zh" ? "中文" : "EN";
     if (this.qualityName) this.setQualityLabel(this.qualityName);
     if (this.timeName) this.setTimeLabel(this.timeName, this.timeIconValue);
+    this.setWeatherLabel(this.weatherName);
+  }
+
+  setWeatherLabel(name) {
+    this.weatherName = name === "rain" ? "rain" : "clear";
+    const rain = this.weatherName === "rain";
+    if (this.el.weatherIcon) this.el.weatherIcon.textContent = rain ? "☂" : "☀";
+    if (this.el.weatherLabel) this.el.weatherLabel.textContent = t(rain ? "ui.weatherRain" : "ui.weatherClear");
   }
 
   start() {

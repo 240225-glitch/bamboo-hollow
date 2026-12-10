@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { t } from "./i18n.js?v=20261210-skytea8";
+import { t } from "./i18n.js?v=20261210-skytea9";
 
 /*
  * 通天梯 / Sky Lift.
@@ -119,6 +119,9 @@ function buildLiftModel(M) {
     cloud.scale.set(size, size * 0.48, 1);
     clouds.add(cloud);
   }
+  // The old floating cloud puffs read as glowing blobs from the grove at
+  // night; keep the object in the model for future use but do not render it.
+  clouds.visible = false;
   group.add(clouds);
 
   // A small sign at the foot, to the right of the car.

@@ -25,6 +25,7 @@ export function loadProgress() {
       time: typeof data.time === "string" ? data.time : null,
       season: ["spring", "summer", "autumn", "winter"].includes(data.season) ? data.season : null,
       moonPhase: Number.isFinite(data.moonPhase) && data.moonPhase >= 0 && data.moonPhase < 1 ? data.moonPhase : null,
+      weather: data.weather === "rain" ? "rain" : "clear",
       savedAt: Number.isFinite(data.savedAt) ? data.savedAt : null,
     };
   } catch {
@@ -43,6 +44,7 @@ export function saveProgress(progress) {
       time: progress.time || null,
       season: ["spring", "summer", "autumn", "winter"].includes(progress.season) ? progress.season : null,
       moonPhase: Number.isFinite(progress.moonPhase) && progress.moonPhase >= 0 && progress.moonPhase < 1 ? progress.moonPhase : null,
+      weather: progress.weather === "rain" ? "rain" : "clear",
       savedAt: Date.now(),
     }));
     return true;

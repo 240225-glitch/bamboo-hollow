@@ -1,11 +1,11 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { makeStoneLantern, makeWell, makeBench, makeSignpost } from "./houses.js?v=20261210-skytea8";
-import { createFirecracker } from "./fireworks.js?v=20261210-skytea8";
-import { createSky, seasonFromDate } from "./sky.js?v=20261210-skytea8";
-import { createSkyLanterns } from "./sky-lanterns.js?v=20261210-skytea8";
-import { createFishSchool } from "./fish-real.js?v=20261210-skytea8";
-import { t } from "./i18n.js?v=20261210-skytea8";
+import { makeStoneLantern, makeWell, makeBench, makeSignpost } from "./houses.js?v=20261210-skytea9";
+import { createFirecracker } from "./fireworks.js?v=20261210-skytea9";
+import { createSky, seasonFromDate } from "./sky.js?v=20261210-skytea9";
+import { createSkyLanterns } from "./sky-lanterns.js?v=20261210-skytea9";
+import { createFishSchool } from "./fish-real.js?v=20261210-skytea9";
+import { t } from "./i18n.js?v=20261210-skytea9";
 
 export const QUALITY = {
   low:    { dpr: 1.0, renderScale: 0.8, clumps: 160, particles: 70,  shadow: 768,  span: 20, reflection: 0 },
@@ -489,6 +489,27 @@ export function createWorld(scene, renderer, M, {
   let baseHemi = 1;
   let baseFogDensity = 0.0155;
   let baseFill = 0.38;
+  let raining = false;
+
+  function applyRain(preset) {
+    sun.intensity = preset.sunIntensity * 0.32;
+    hemi.intensity = preset.hemiIntensity * 0.78;
+    fill.intensity = preset.fillIntensity * 0.8;
+    scene.environmentIntensity = preset.env * 0.64;
+    if (scene.fog) {
+      scene.fog.color.copy(new THREE.Color(preset.fog)).lerp(new THREE.Color(0x76838a), 0.38);
+      scene.fog.density = baseFogDensity * 1.55;
+    }
+    sky.setOvercast(1);
+    skyLanterns.setActive(false);
+    fireflyTarget = 0;
+  }
+
+  function setRain(on) {
+    raining = !!on;
+    if (raining) applyRain(TIME_PRESETS[timeName] || TIME_PRESETS.dusk);
+    else applyTime(timeName);
+  }
 
   /* ---------------- time of day ---------------- */
   function applyTime(name) {
@@ -521,11 +542,13 @@ export function createWorld(scene, renderer, M, {
 
     const sunDir = new THREE.Vector3(...preset.sunOffset).normalize();
     sky.setPreset({ ...preset.sky, sunDir });
-    skyLanterns.setActive(timeName === "dusk" || timeName === "night");
+    sky.setOvercast(raining ? 1 : 0);
+    skyLanterns.setActive(!raining && (timeName === "dusk" || timeName === "night"));
     for (const fl of floatingLanterns) {
       fl.shadeMat.emissiveIntensity = 0.05 + lanternScale * 0.36;
       fl.light.intensity = 0.18 + lanternScale * 0.55;
     }
+    if (raining) applyRain(preset);
     return preset;
   }
 
@@ -2022,7 +2045,7 @@ export function createWorld(scene, renderer, M, {
     // the roofs and pond below.
     if (scene.fog) {
       const altitude = Math.max(0, player.position.y - 6);
-      scene.fog.density = baseFogDensity * Math.max(0.3, 1 - altitude / 100);
+      scene.fog.density = baseFogDensity * (raining ? 1.55 : 1) * Math.max(0.3, 1 - altitude / 100);
     }
     skyPos.set(player.position.x, player.position.y + 1.64, player.position.z);
     sky.update(time, skyPos, dt, player.yaw);
@@ -2195,6 +2218,8 @@ export function createWorld(scene, renderer, M, {
     getMoonPhase: () => sky.getMoonPhase(),
     startMeteorShower: (seconds) => sky.startMeteorShower(seconds),
     isMeteorShower: () => sky.isMeteorShower(),
+    setRain,
+    isRaining: () => raining,
     restoreProgress,
     obstacles,
     pond,

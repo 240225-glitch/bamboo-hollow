@@ -1,8 +1,8 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { placeFurniture } from "./furniture.js?v=20261210-skytea8";
-import { t } from "./i18n.js?v=20261210-skytea8";
+import { placeFurniture } from "./furniture.js?v=20261210-skytea9";
+import { t } from "./i18n.js?v=20261210-skytea9";
 
 /*
  * A compact tea cellar under the east garden, built as a prototype for the
