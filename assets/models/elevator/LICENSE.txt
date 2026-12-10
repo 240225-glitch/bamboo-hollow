@@ -1,0 +1,7 @@
+Elevator by Grab3D
+Source: https://grab3d.com/models/buildings/elevator/
+License: CC0 1.0 Universal (CC0 1.0) Public Domain Dedication
+https://creativecommons.org/publicdomain/zero/1.0/legalcode
+
+Local file: assets/models/elevator/elevator.glb
+Used as the moving elevator cabin in Bamboo Hollow.

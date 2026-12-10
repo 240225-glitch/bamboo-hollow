@@ -1,14 +1,14 @@
 import * as THREE from "three";
-import { CombatEffects } from "./effects.js?v=20261210-skytea7";
-import { CombatAudio } from "./audio.js?v=20261210-skytea7";
-import { WeaponSystem, WEAPONS } from "./weapons.js?v=20261210-skytea7";
-import { EnemyManager } from "./enemies.js?v=20261210-skytea7";
-import { NianBoss } from "./boss.js?v=20261210-skytea7";
-import { PickupManager } from "./pickups.js?v=20261210-skytea7";
-import { CombatUI } from "./ui.js?v=20261210-skytea7";
-import { createCombatArena } from "./arena.js?v=20261210-skytea7";
-import { createRunStats, rollUpgrades } from "./upgrades.js?v=20261210-skytea7";
-import { raycastWorld } from "./world-hit.js?v=20261210-skytea7";
+import { CombatEffects } from "./effects.js?v=20261210-skytea8";
+import { CombatAudio } from "./audio.js?v=20261210-skytea8";
+import { WeaponSystem, WEAPONS } from "./weapons.js?v=20261210-skytea8";
+import { EnemyManager } from "./enemies.js?v=20261210-skytea8";
+import { NianBoss } from "./boss.js?v=20261210-skytea8";
+import { PickupManager } from "./pickups.js?v=20261210-skytea8";
+import { CombatUI } from "./ui.js?v=20261210-skytea8";
+import { createCombatArena } from "./arena.js?v=20261210-skytea8";
+import { createRunStats, rollUpgrades } from "./upgrades.js?v=20261210-skytea8";
+import { raycastWorld } from "./world-hit.js?v=20261210-skytea8";
 
 const SAVE_KEY = "bh-ember-watch-v1";
 const TEMP = new THREE.Vector3();

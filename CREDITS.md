@@ -68,6 +68,11 @@ star keeper.
 - Stats: 10,278 triangles, 62-bone humanoid rig, 24 animation clips.
 - Modified: tiny helper `Icosphere` removed at runtime; materials recoloured (deep teal tunic, charcoal trousers); scaled to 1.76 m; only the idle and interact clips are used.
 
+### Elevator / 通天梯
+
+- **Elevator cabin** — [Grab3D · Elevator](https://grab3d.com/models/buildings/elevator/) — **CC0 1.0**. Local file `assets/models/elevator/elevator.glb`; 3,748 triangles and PBR 2K textures. The glass cabin is used as the moving car and the matching landing module as its base portal inside the bamboo/brass tower.
+- The tower, heavenly court, gate, star pool, stele and cloud terrace are original procedural code.
+
 ### Night sky / 夜空
 
 - **Sky lantern** — [Grab3D · Sky Lantern](https://grab3d.com/models/props/sky-lantern) — **CC0**. Local file `assets/models/sky-lantern/sky-lantern.glb`; 9.3k triangles, 2K PBR textures. Cloned eight times at night, recoloured warm, scaled and animated upward.
