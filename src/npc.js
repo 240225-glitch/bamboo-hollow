@@ -214,7 +214,12 @@ class HumanNpc {
 
   update(dt, time, player, combatActive) {
     this.now = time;
-    this.group.visible = !combatActive;
+    // A cellar NPC seen from the garden stairwell otherwise shows only a pair
+    // of floating legs under the ground plane. Reveal them once the player is
+    // actually below grade.
+    const undergroundNpc = this.def.position.y < -1;
+    const playerBelowGrade = (player.y || 0) < -0.4;
+    this.group.visible = !combatActive && (!undergroundNpc || playerBelowGrade);
     if (combatActive) return;
 
     this.mixer.update(dt);
