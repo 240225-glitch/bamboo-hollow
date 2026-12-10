@@ -1,11 +1,13 @@
 # 竹影秘境 · Bamboo Hollow
 
-一个可漫步的写实竹林场景：第一人称移动、与熊猫/猕猴互动、中英双语 UI、面向性能优化；外加一个完整的波次生存枪战模式「岁火守卫」。
+一个可漫步的写实竹林场景：第一人称移动、与熊猫/猕猴和两位人类 NPC 互动、中英双语 UI、面向性能优化；外加一个完整的波次生存枪战模式「岁火守卫」。
 
-A walkable bamboo grove: first-person movement, panda & macaque interactions, bilingual UI, built with performance in mind — plus **Ember Watch**, a full wave-survival FPS mode.
+A walkable bamboo grove: first-person movement, panda & macaque interactions, two human NPCs, bilingual UI, built with performance in mind — plus **Ember Watch**, a full wave-survival FPS mode.
 
 **本轮完善 / Recent pass**
 
+- **两位人类 NPC**：凌云阁茶席旁来了茶博士，茶窖星图前守着守星人；两人都用 CC0 低模，带 idle / 打招呼动画，会转身看向玩家，有中英双语对白和独立图鉴条目。
+- **茶窖 / 天井 / 星图**：东园新增下沉茶窖、天井光柱、藻井星图、陶坛与挂灯；茶窖里可以点灯、看星图、仰望天井，星图来自苏州石刻天文图与敦煌星图。
 - **新增完整枪战模式「岁火守卫 / Ember Watch」**：夜晚到石径中央的红鼓前按 `E` 击鼓，鼓声会直接把庭院变成战场：打波次、捡岁火签、打年兽 Boss。四把程序化枪械（岁火铳 / 烬散铳 / 竹风铳 / 雷鼓炮）、五类墨竹妖敌人、随机三选一强化、连杀倍率、手雷、近战、闪避、命中反馈、夜晚 HUD、移动端触控和全程序化音效全部实装；不依赖任何新增外部素材。条目见下方专门章节。
 - 水面升级为 three.js 官方 `Water` / `Reflector` 的菲涅耳反射与太阳高光模型，加上 `webgl_gpgpu_water` 的 GPU 波纹高度场；高画质每帧更新镜面，低画质保留波纹/高光 fallback，鱼和池底仍然可见。
 - **凌云阁整体重建**：删除旧的抬高中庭、悬浮后廊和手工大楼梯，改用经过验证的两层木屋结构重做。新楼有白墙 + 深木框、二层阳台、室内楼梯、前门石阶和直通主径的石板路；保留「凌云阁」匾额、蓝灰暖帘、红灯笼、凌云主题挂轴、茶席和音乐盒。楼梯、两扇门和二层阳台都实际走通。
@@ -50,12 +52,16 @@ A walkable bamboo grove: first-person movement, panda & macaque interactions, bi
 | 年兽 Nian（彩蛋） | Day#28: Nian the beast | JuanG3D · CC BY | `assets/models/nian.glb` |
 | 岁火铳 | Classic Weapons Pack | Stein Games · CC0 | `assets/models/nian_gun.glb` |
 | 锦鲤 | Koi Fish（写实扫描） | Mint · CC0 | `assets/models/fish-real/koi-mint.glb` |
+| 茶博士 Tea Master | Woman in Dress | Quaternius · CC0 | `assets/models/npc/woman-dress.glb` |
+| 守星人 Star Keeper | Adventurer | Quaternius · CC0 | `assets/models/npc/adventurer.glb` |
 
 原始链接：
 
 - https://sketchfab.com/3d-models/realistic-pandasitting-15a85ff13ce242318af466c9a1caadde
 - https://sketchfab.com/3d-models/medium-poly-monkey-animal-3d-model-free-ecce14d37e1648a49da3e7aede028889
 - https://sketchfab.com/3d-models/cc0-timber-bamboo-phyllostachys-reticulata-30165f27b4164481baf475bc9b664518
+- https://poly.pizza/m/zMyPlQXBzq （茶博士 · Woman in Dress）
+- https://poly.pizza/m/5EGWBMpuXq （守星人 · Adventurer）
 
 也可以用自己的模型替换：
 
@@ -68,6 +74,14 @@ A walkable bamboo grove: first-person movement, panda & macaque interactions, bi
 > 内置竹子来自约 197 万三角面的原始扫描模型，已减面到约 8.3 万三角面并只作为主景竹使用。
 
 ---
+
+## 茶窖与人类 NPC / Tea Cellar & Human NPCs
+
+东园石阶通往下沉茶窖：石壁、陶坛、挂灯、星图卷轴和一口不取水、只引天光的天井。天井上方是石井栏，地窖顶部是带苏州星图的藻井；点灯后可以看清敦煌星图卷轴。
+
+- **茶博士**：凌云阁一层茶席后方，讲茶窖里的老茶与头顶藻井。
+- **守星人**：茶窖天井旁，讲苏州图、敦煌图和天井的星光。
+- 两位 NPC 的模型来自 Quaternius（Poly Pizza，CC0），运行时做了材质调色与落地缩放；完整来源见 `assets/models/npc/README.md`。
 
 ## 操作 / Controls
 
@@ -127,6 +141,8 @@ bamboo-grove/
    ├─ world.js         天空/地面/竹林/水塘/灯笼/粒子/光景预设
    ├─ sky.js           程序化天空穹顶 + 星空
    ├─ animals.js       动物占位低模、模型替换、互动动画
+   ├─ monkey-motion.js 猕猴程序化四肢 / 轻量骨骼
+   ├─ npc.js           茶博士 / 守星人模型、动画与对话
    ├─ houses.js        木屋 / 凌云阁 / 庭园小物件
    ├─ controls.js      第一人称 / 触摸 / 碰撞
    ├─ interact.js      准星互动与标记
@@ -272,7 +288,8 @@ python3 scripts/combat-smoke.py         # 另一个终端（需要 Playwright + 
 
 - 场景主体使用程序化几何与 Canvas 贴图；地面、木材、瓦片、竹子等 PBR 贴图来自 ambientCG（CC0）。
 - 动物与主景竹使用内置 GLB，导入自定义模型后会等比适配高度并落地。
-- 动物互动：熊猫有青竹、枯竹两截带竹节的竹子，喂食时轮流出现，会咀嚼、眯眼、冒爱心并有呼噜/咀嚼声；猕猴嘴边叼着一根会冒烟、偶尔吸一口的烟，会翻跟头、跟随约 20 秒、绕开墙体和家具，超时后自己回竹林。动物靠近时还会偶尔冒出一句环境台词。
+- 动物互动：熊猫有青竹、枯竹两截带竹节的竹子，喂食时轮流出现，会咀嚼、眯眼、冒爱心并有呼噜/咀嚼声；猕猴有轻量程序化四肢动画，会翻跟头、跟随约 20 秒、绕开墙体和家具，超时后自己回竹林。动物靠近时还会偶尔冒出一句环境台词。
+- 人类 NPC：凌云阁茶席的茶博士、茶窖星图前的守星人；走近会转身看你，按 `E` 对话会做打招呼动作，对白会进入中英图鉴。
 - 语言偏好、画质偏好、光景偏好、竹简/图鉴进度会存进 `localStorage`；导入的模型存进 IndexedDB。
 - 拍照模式保存的是 WebGL 画面，不含 HUD 和对话气泡。
 - 夜鼓入口：夜晚在石径中央的红鼓处击鼓；岁火守卫与年兽模型按需预载，不增加普通漫游的开销。

@@ -44,6 +44,30 @@
 - Local file: `assets/models/fish-real/koi-mint.glb`
 - Modified: recentred and scaled in code to 0.52-0.68 m; cloned eight times with subtle material tints; a vertex-shader body/tail wave adds swimming motion because the scan has no rig or animation. Textures untouched. Full details: `assets/models/fish-real/CREDITS.md`.
 
+### Quaternius · Human NPCs
+
+Two CC0 low-poly characters from the Quaternius packs, mirrored on Poly Pizza.
+Both were downloaded on 2026-12-10 and are used as the tea master and the
+star keeper.
+
+**Woman in Dress — 茶博士 / Tea Master**
+
+- Author: Quaternius
+- Source: https://poly.pizza/m/zMyPlQXBzq
+- License: CC0 1.0 — public domain
+- Local file: `assets/models/npc/woman-dress.glb`
+- Stats: 1,866 triangles, 31-bone humanoid rig, 11 animation clips.
+- Modified: tiny helper `Icosphere` removed at runtime; materials recoloured (plum dress, dark hair); scaled to 1.66 m; only the idle and clapping clips are used.
+
+**Adventurer — 守星人 / Star Keeper**
+
+- Author: Quaternius
+- Source: https://poly.pizza/m/5EGWBMpuXq
+- License: CC0 1.0 — public domain
+- Local file: `assets/models/npc/adventurer.glb`
+- Stats: 10,278 triangles, 62-bone humanoid rig, 24 animation clips.
+- Modified: tiny helper `Icosphere` removed at runtime; materials recoloured (deep teal tunic, charcoal trousers); scaled to 1.76 m; only the idle and interact clips are used.
+
 ### CC0 Timber Bamboo, Phyllostachys reticulata
 
 - Authors: ffish.asia / floraZia.com
@@ -81,7 +105,6 @@ The indoor bed, chairs, table, bookshelf and cabinet are free CC0 assets from Po
 ### Animal props
 
 - Panda snacks: two low-poly bamboo sprigs built in code (fresh green and sun-dried) with node rings, cut ends and leaf blades.
-- Monkey cigarette and smoke: procedural geometry/canvas textures, no external asset.
 
 Full derivative notes: `assets/models/furniture/CREDITS.md`.
 The Meshopt decoder is part of [meshoptimizer](https://github.com/zeux/meshoptimizer), MIT.

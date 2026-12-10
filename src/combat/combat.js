@@ -1,14 +1,14 @@
 import * as THREE from "three";
-import { CombatEffects } from "./effects.js";
-import { CombatAudio } from "./audio.js";
-import { WeaponSystem, WEAPONS } from "./weapons.js";
-import { EnemyManager } from "./enemies.js";
-import { NianBoss } from "./boss.js";
-import { PickupManager } from "./pickups.js";
-import { CombatUI } from "./ui.js";
-import { createCombatArena } from "./arena.js";
-import { createRunStats, rollUpgrades } from "./upgrades.js";
-import { raycastWorld } from "./world-hit.js";
+import { CombatEffects } from "./effects.js?v=20261210-npc";
+import { CombatAudio } from "./audio.js?v=20261210-npc";
+import { WeaponSystem, WEAPONS } from "./weapons.js?v=20261210-npc";
+import { EnemyManager } from "./enemies.js?v=20261210-npc";
+import { NianBoss } from "./boss.js?v=20261210-npc";
+import { PickupManager } from "./pickups.js?v=20261210-npc";
+import { CombatUI } from "./ui.js?v=20261210-npc";
+import { createCombatArena } from "./arena.js?v=20261210-npc";
+import { createRunStats, rollUpgrades } from "./upgrades.js?v=20261210-npc";
+import { raycastWorld } from "./world-hit.js?v=20261210-npc";
 
 const SAVE_KEY = "bh-ember-watch-v1";
 const TEMP = new THREE.Vector3();

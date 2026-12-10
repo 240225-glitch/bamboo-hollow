@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { t } from "./i18n.js";
+import { t } from "./i18n.js?v=20261210-npc";
 
 /* ------------------------------------------------------------------ */
 /*  helpers                                                           */

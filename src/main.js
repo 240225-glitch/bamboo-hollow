@@ -1,26 +1,27 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { createMaterials, loadHDRI } from "./assets.js";
-import { createWorld, QUALITY, TIME_PRESETS, TIME_ORDER } from "./world.js";
-import { buildHouse, buildPavilion } from "./houses.js";
-import { loadFurnitureTemplates, placeFurniture } from "./furniture.js";
-import { CELLAR, createCellar } from "./cellar.js";
+import { createMaterials, loadHDRI } from "./assets.js?v=20261210-npc";
+import { createWorld, QUALITY, TIME_PRESETS, TIME_ORDER } from "./world.js?v=20261210-npc";
+import { buildHouse, buildPavilion } from "./houses.js?v=20261210-npc";
+import { loadFurnitureTemplates, placeFurniture } from "./furniture.js?v=20261210-npc";
+import { CELLAR, createCellar } from "./cellar.js?v=20261210-npc";
 import { Animal } from "./animals.js?v=20261208-1";
-import { Player } from "./controls.js";
-import { Interactions } from "./interact.js";
-import { createPostFX } from "./postfx.js";
-import { UI } from "./ui.js";
-import { Quest } from "./quest.js";
-import { MapView } from "./map.js";
-import { AudioFX } from "./audio.js";
-import { NianFight } from "./nian.js";
-import { CombatMode } from "./combat/combat.js";
-import { t } from "./i18n.js";
+import { createNpcs } from "./npc.js?v=20261210-npc";
+import { Player } from "./controls.js?v=20261210-npc";
+import { Interactions } from "./interact.js?v=20261210-npc";
+import { createPostFX } from "./postfx.js?v=20261210-npc";
+import { UI } from "./ui.js?v=20261210-npc";
+import { Quest } from "./quest.js?v=20261210-npc";
+import { MapView } from "./map.js?v=20261210-npc";
+import { AudioFX } from "./audio.js?v=20261210-npc";
+import { NianFight } from "./nian.js?v=20261210-npc";
+import { CombatMode } from "./combat/combat.js?v=20261210-npc";
+import { t } from "./i18n.js?v=20261210-npc";
 import {
   loadProgress, saveProgress, clearProgress,
   saveModel, loadModels, deleteModel, clearModels,
-} from "./store.js";
+} from "./store.js?v=20261210-npc";
 
 /* ------------------------------------------------------------------ */
 /*  renderer                                                          */
@@ -85,6 +86,7 @@ let interactions = null;
 let postfx = null;
 let panda = null;
 let monkey = null;
+let npcs = [];
 let heroBamboo = null;
 let mapView = null;
 let cellar = null;
@@ -1074,6 +1076,12 @@ async function boot() {
   houseColliders.push(...cellar.colliders);
   CELLAR.obstacles.forEach((o) => world.obstacles.push(o));
   player.groundHoles = CELLAR.holes;
+  world.mapData.landmarks.push({
+    x: CELLAR.stair.x,
+    z: CELLAR.stair.z0 + 1.0,
+    type: "cellar",
+    label: { zh: "茶窖", en: "Tea Cellar" },
+  });
 
   panda = new Animal("panda", { position: new THREE.Vector3(-5.8, 0, 0.8) });
   panda.facing = Math.atan2(5.8, 14.2);
@@ -1233,7 +1241,22 @@ async function boot() {
   }
 
   await restoreSavedModels();
-  await loadBundledModels();
+  const [, loadedNpcs] = await Promise.all([
+    loadBundledModels(),
+    createNpcs({ scene, interactions, ui, quest, player }).catch((err) => {
+      console.warn("[npc] load failed", err);
+      return [];
+    }),
+  ]);
+  npcs = loadedNpcs;
+  for (const npc of npcs) {
+    world.mapData.landmarks.push({
+      x: npc.group.position.x,
+      z: npc.group.position.z,
+      type: "npc",
+      label: npc.def.mapLabel,
+    });
+  }
 
   // Compile scene and post-process shaders behind the loading screen so the
   // first seconds in the grove do not stutter on material compilation.
@@ -1326,6 +1349,7 @@ function tick() {
     for (const a of [panda, monkey]) {
       if (a) a.update(dt, time, player.position, ui.langCode);
     }
+    for (const npc of npcs) npc.update(dt, time, player.position, combatActive);
   }
 
   if (combatActive) {
@@ -1461,6 +1485,7 @@ window.__grove = {
   get ui() { return ui; },
   get panda() { return panda; },
   get monkey() { return monkey; },
+  get npcs() { return npcs; },
   get heroBamboo() { return heroBamboo; },
   get state() { return state; },
   get postfx() { return postfx; },
