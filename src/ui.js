@@ -1,4 +1,4 @@
-import { t, getLang, setLang as setI18nLang, detectLang } from "./i18n.js?v=20261210-cellar";
+import { t, getLang, setLang as setI18nLang, detectLang } from "./i18n.js?v=20261210-cellar2";
 
 const $ = (sel) => document.querySelector(sel);
 

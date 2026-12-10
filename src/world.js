@@ -1,10 +1,10 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { makeStoneLantern, makeWell, makeBench, makeSignpost } from "./houses.js?v=20261210-cellar";
-import { createFirecracker } from "./fireworks.js?v=20261210-cellar";
-import { createSky } from "./sky.js?v=20261210-cellar";
-import { createFishSchool } from "./fish-real.js?v=20261210-cellar";
-import { t } from "./i18n.js?v=20261210-cellar";
+import { makeStoneLantern, makeWell, makeBench, makeSignpost } from "./houses.js?v=20261210-cellar2";
+import { createFirecracker } from "./fireworks.js?v=20261210-cellar2";
+import { createSky } from "./sky.js?v=20261210-cellar2";
+import { createFishSchool } from "./fish-real.js?v=20261210-cellar2";
+import { t } from "./i18n.js?v=20261210-cellar2";
 
 export const QUALITY = {
   low:    { dpr: 1.0, renderScale: 0.8, clumps: 160, particles: 70,  shadow: 768,  span: 20, reflection: 0 },

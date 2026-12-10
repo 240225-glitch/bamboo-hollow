@@ -1,4 +1,4 @@
-import { ct, setCombatLang, getCombatLang } from "./i18n.js?v=20261210-cellar";
+import { ct, setCombatLang, getCombatLang } from "./i18n.js?v=20261210-cellar2";
 
 /**
  * Ember Watch / 岁火守卫 — combat UI.

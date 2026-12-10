@@ -1,8 +1,8 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { placeFurniture } from "./furniture.js?v=20261210-cellar";
-import { t } from "./i18n.js?v=20261210-cellar";
+import { placeFurniture } from "./furniture.js?v=20261210-cellar2";
+import { t } from "./i18n.js?v=20261210-cellar2";
 
 /*
  * A compact tea cellar under the east garden, built as a prototype for the
@@ -21,7 +21,7 @@ export const CELLAR = {
   stair: { x: 6.4, z0: -5.4, w: 1.9, steps: 12, rise: 0.25, run: 0.283 },
   shaft: { x: 6.4, z: -11.0, r: 0.72, top: 0.55 },
   holes: [
-    { kind: "rect", x1: 5.35, z1: -5.35, x2: 7.45, z2: -9.25 },
+    { kind: "rect", x1: 5.35, z1: -5.35, x2: 7.45, z2: -8.5 },
     { kind: "circle", x: 6.4, z: -11.0, r: 0.86 },
   ],
   obstacles: [
@@ -170,9 +170,9 @@ export function createCellar(scene, M, { interactions, audio, quest, player, obs
   box(0.22, 3.0, 3.1, 5.28, -1.5, -6.95, rimMat, { tile: 1.0, collider: {} });
   box(0.22, 3.0, 3.1, 7.52, -1.5, -6.95, rimMat, { tile: 1.0, collider: {} });
   // low surface curbs around the stair hole (south side left open)
-  box(0.22, 0.34, 4.0, 5.28, 0.17, -7.3, rimMat, { tile: 1.0, collider: {} });
-  box(0.22, 0.34, 4.0, 7.52, 0.17, -7.3, rimMat, { tile: 1.0, collider: {} });
-  box(2.46, 0.34, 0.22, 6.4, 0.17, -9.28, rimMat, { tile: 1.0, collider: {} });
+  box(0.22, 0.34, 3.15, 5.28, 0.17, -6.925, rimMat, { tile: 1.0, collider: {} });
+  box(0.22, 0.34, 3.15, 7.52, 0.17, -6.925, rimMat, { tile: 1.0, collider: {} });
+  box(2.46, 0.34, 0.22, 6.4, 0.17, -8.58, rimMat, { tile: 1.0, collider: {} });
 
   // entrance posts + plaque
   for (const s of [-1, 1]) {

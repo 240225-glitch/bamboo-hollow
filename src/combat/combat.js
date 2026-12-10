@@ -1,14 +1,14 @@
 import * as THREE from "three";
-import { CombatEffects } from "./effects.js?v=20261210-cellar";
-import { CombatAudio } from "./audio.js?v=20261210-cellar";
-import { WeaponSystem, WEAPONS } from "./weapons.js?v=20261210-cellar";
-import { EnemyManager } from "./enemies.js?v=20261210-cellar";
-import { NianBoss } from "./boss.js?v=20261210-cellar";
-import { PickupManager } from "./pickups.js?v=20261210-cellar";
-import { CombatUI } from "./ui.js?v=20261210-cellar";
-import { createCombatArena } from "./arena.js?v=20261210-cellar";
-import { createRunStats, rollUpgrades } from "./upgrades.js?v=20261210-cellar";
-import { raycastWorld } from "./world-hit.js?v=20261210-cellar";
+import { CombatEffects } from "./effects.js?v=20261210-cellar2";
+import { CombatAudio } from "./audio.js?v=20261210-cellar2";
+import { WeaponSystem, WEAPONS } from "./weapons.js?v=20261210-cellar2";
+import { EnemyManager } from "./enemies.js?v=20261210-cellar2";
+import { NianBoss } from "./boss.js?v=20261210-cellar2";
+import { PickupManager } from "./pickups.js?v=20261210-cellar2";
+import { CombatUI } from "./ui.js?v=20261210-cellar2";
+import { createCombatArena } from "./arena.js?v=20261210-cellar2";
+import { createRunStats, rollUpgrades } from "./upgrades.js?v=20261210-cellar2";
+import { raycastWorld } from "./world-hit.js?v=20261210-cellar2";
 
 const SAVE_KEY = "bh-ember-watch-v1";
 const TEMP = new THREE.Vector3();

@@ -1,4 +1,4 @@
-import { getLang } from "./i18n.js?v=20261210-cellar";
+import { getLang } from "./i18n.js?v=20261210-cellar2";
 
 function hash(n) {
   const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
