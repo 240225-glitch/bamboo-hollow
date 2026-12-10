@@ -1,8 +1,8 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { placeFurniture } from "./furniture.js?v=20261210-cellar2";
-import { t } from "./i18n.js?v=20261210-cellar2";
+import { placeFurniture } from "./furniture.js?v=20261210-cellar3";
+import { t } from "./i18n.js?v=20261210-cellar3";
 
 /*
  * A compact tea cellar under the east garden, built as a prototype for the
@@ -123,7 +123,6 @@ export function createCellar(scene, M, { interactions, audio, quest, player, obs
   // A slim header closes the strip between the raised cellar ceiling and
   // grade. Without it the stairwell looked up at the underside of the
   // garden plane; the old low lintel was a different bug (it hit the head).
-  box(S.w + 0.3, 0.18, 0.34, S.x, -0.06, southZ, M.stoneDark, { tile: 1.0 });
 
   // ceiling with a circular shaft opening
   {
