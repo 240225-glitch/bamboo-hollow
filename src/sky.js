@@ -30,6 +30,7 @@ const FRAG = /* glsl */`
   uniform float uSunPower;
   uniform float uTime;
   uniform float uStars;
+  uniform vec3 uMwDir;
   varying vec3 vDir;
 
   float hash(vec2 p) {
@@ -71,7 +72,7 @@ const FRAG = /* glsl */`
     col += uSunColor * (disc * 2.2 + glow) * uSunPower;
 
     // A soft Milky Way band, only after the stars have come out.
-    float mw = exp(-pow(dot(d, normalize(vec3(0.26, 0.34, -0.90))), 2.0) * 24.0);
+    float mw = exp(-pow(dot(d, normalize(uMwDir)), 2.0) * 24.0);
     float mwTex = fbm2(vec2(atan(d.z, d.x) * 3.1, d.y * 5.4) * 3.0);
     col += vec3(0.16, 0.21, 0.33) * mw * uStars * (0.045 + mwTex * 0.055);
 
@@ -116,6 +117,24 @@ function makeGlowTexture() {
   g.addColorStop(1, "rgba(255,180,80,0)");
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, 128, 128);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function makeHaloTexture() {
+  const c = document.createElement("canvas");
+  c.width = c.height = 256;
+  const ctx = c.getContext("2d");
+  const g = ctx.createRadialGradient(128, 128, 40, 128, 128, 126);
+  g.addColorStop(0, "rgba(255,242,216,0)");
+  g.addColorStop(0.44, "rgba(255,242,216,0)");
+  g.addColorStop(0.54, "rgba(255,242,216,.075)");
+  g.addColorStop(0.62, "rgba(255,238,208,.05)");
+  g.addColorStop(0.74, "rgba(255,232,196,.018)");
+  g.addColorStop(1, "rgba(255,230,190,0)");
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 256, 256);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
@@ -196,7 +215,40 @@ const CONSTELLATIONS = [
     stars: [[0.23, 0.70], [0.37, 0.58], [0.50, 0.45], [0.62, 0.28], [0.76, 0.20], [0.84, 0.31]],
     lines: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5]],
   },
+  {
+    zh: "织女",
+    en: "WEAVER GIRL",
+    az: -0.25,
+    el: 0.62,
+    size: 16,
+    stars: [[0.22, 0.62], [0.41, 0.34], [0.58, 0.30], [0.76, 0.50], [0.58, 0.72]],
+    lines: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 0], [2, 4]],
+  },
+  {
+    zh: "牵牛",
+    en: "HERD BOY",
+    az: 0.28,
+    el: 0.46,
+    size: 16,
+    stars: [[0.24, 0.58], [0.40, 0.44], [0.57, 0.35], [0.74, 0.42], [0.66, 0.64]],
+    lines: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 1]],
+  },
 ];
+
+const SEASON_ANGLES = {
+  spring: 0,
+  summer: Math.PI / 2,
+  autumn: Math.PI,
+  winter: -Math.PI / 2,
+};
+
+export function seasonFromDate(date = new Date()) {
+  const m = date.getMonth();
+  if (m >= 2 && m <= 4) return "spring";
+  if (m >= 5 && m <= 7) return "summer";
+  if (m >= 8 && m <= 10) return "autumn";
+  return "winter";
+}
 
 function skyDirection(azimuth, elevation, radius) {
   const c = Math.cos(elevation);
@@ -221,6 +273,7 @@ export function createSky(scene) {
     uSunPower: { value: 1.0 },
     uTime: { value: 0 },
     uStars: { value: 0 },
+    uMwDir: { value: new THREE.Vector3(0.26, 0.34, -0.90).normalize() },
   };
 
   const sky = new THREE.Mesh(
@@ -315,6 +368,21 @@ export function createSky(scene) {
   moonGlow.scale.set(18, 18, 1);
   moonGlow.renderOrder = -8.5;
   group.add(moonGlow);
+  const moonHaloMat = new THREE.SpriteMaterial({
+    map: makeHaloTexture(),
+    color: 0xffeed0,
+    transparent: true,
+    opacity: 0,
+    depthWrite: false,
+    depthTest: true,
+    blending: THREE.AdditiveBlending,
+    fog: false,
+  });
+  const moonHalo = new THREE.Sprite(moonHaloMat);
+  moonHalo.position.copy(moonPos);
+  moonHalo.scale.set(30, 30, 1);
+  moonHalo.renderOrder = -8.45;
+  group.add(moonHalo);
 
   // Hand-drawn constellation billboards; they are far enough away to stay
   // fixed in the sky while the group follows the player.
@@ -366,6 +434,19 @@ export function createSky(scene) {
   };
 
   let preset = null;
+  let season = "spring";
+  const mwBase = uniforms.uMwDir.value.clone();
+  const Y_AXIS = new THREE.Vector3(0, 1, 0);
+
+  function setSeason(name) {
+    if (!(name in SEASON_ANGLES)) return false;
+    season = name;
+    const angle = SEASON_ANGLES[name];
+    constellationGroup.rotation.y = angle;
+    stars.rotation.y = angle;
+    uniforms.uMwDir.value.copy(mwBase).applyAxisAngle(Y_AXIS, angle).normalize();
+    return true;
+  }
 
   function setPreset(next = {}) {
     preset = next;
@@ -386,6 +467,8 @@ export function createSky(scene) {
     moonGlow.visible = moonOpacity > 0.002;
     moonMat.opacity = moonOpacity;
     moonGlowMat.opacity = moonOpacity * 0.22;
+    moonHalo.visible = moonOpacity > 0.002;
+    moonHaloMat.opacity = moonOpacity * 0.18;
 
     const constellationOpacity = next.constellations ?? 0;
     for (const material of constMats) material.opacity = constellationOpacity;
@@ -442,7 +525,7 @@ export function createSky(scene) {
   }
 
   return {
-    group, sky, stars, moon, constellationGroup, shootingStar,
-    uniforms, setPreset, update,
+    group, sky, stars, moon, moonHalo, constellationGroup, shootingStar,
+    uniforms, setPreset, setSeason, getSeason: () => season, update,
   };
 }

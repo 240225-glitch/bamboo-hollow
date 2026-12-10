@@ -73,7 +73,7 @@ star keeper.
 - **Sky lantern** — [Grab3D · Sky Lantern](https://grab3d.com/models/props/sky-lantern) — **CC0**. Local file `assets/models/sky-lantern/sky-lantern.glb`; 9.3k triangles, 2K PBR textures. Cloned eight times at night, recoloured warm, scaled and animated upward.
 - **Moon texture** — [Solar System Scope](https://www.solarsystemscope.com/textures/) — **CC BY 4.0**. Local file `assets/textures/sky/moon.jpg`; used as a small sky sphere at night. Attribution: Solar System Scope.
 - **Star maps** — [Suzhou stone star chart](https://commons.wikimedia.org/wiki/File:Suzhou_star_cartography.jpg) and [Dunhuang star map](https://commons.wikimedia.org/wiki/File:Dunhuang_star_map.jpg) — **Public Domain**; local files under `assets/textures/star/`.
-- The constellation line art (北斗 / 参宿 / 心宿), Milky Way haze and shooting-star effect are drawn procedurally in `src/sky.js`; the Star Atlas reading table reuses the public-domain charts above. The tea game, star-atlas panel and sky-lantern release are original code.
+- The constellation line art (北斗 / 参宿 / 心宿), Milky Way haze and shooting-star effect are drawn procedurally in `src/sky.js`; the Star Atlas reading table reuses the public-domain charts above. The tea game, star-atlas panel, armillary sphere, seasonal star wheel and sky-lantern release are original code; the armillary is built from primitives, with no new model or texture assets.
 
 ### CC0 Timber Bamboo, Phyllostachys reticulata
 

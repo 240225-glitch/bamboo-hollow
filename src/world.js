@@ -1,11 +1,11 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { makeStoneLantern, makeWell, makeBench, makeSignpost } from "./houses.js?v=20261210-skytea2";
-import { createFirecracker } from "./fireworks.js?v=20261210-skytea2";
-import { createSky } from "./sky.js?v=20261210-skytea2";
-import { createSkyLanterns } from "./sky-lanterns.js?v=20261210-skytea2";
-import { createFishSchool } from "./fish-real.js?v=20261210-skytea2";
-import { t } from "./i18n.js?v=20261210-skytea2";
+import { makeStoneLantern, makeWell, makeBench, makeSignpost } from "./houses.js?v=20261210-skytea3";
+import { createFirecracker } from "./fireworks.js?v=20261210-skytea3";
+import { createSky, seasonFromDate } from "./sky.js?v=20261210-skytea3";
+import { createSkyLanterns } from "./sky-lanterns.js?v=20261210-skytea3";
+import { createFishSchool } from "./fish-real.js?v=20261210-skytea3";
+import { t } from "./i18n.js?v=20261210-skytea3";
 
 export const QUALITY = {
   low:    { dpr: 1.0, renderScale: 0.8, clumps: 160, particles: 70,  shadow: 768,  span: 20, reflection: 0 },
@@ -389,6 +389,9 @@ export function createWorld(scene, renderer, M, {
   const lanterns = [];
   const pond = { x: 8.6, z: 6.8, r: 3.2 };
   const sky = createSky(scene);
+  // The visible sky opens on the current season; the armillary sphere can
+  // turn it to any other quarter of the year.
+  sky.setSeason(seasonFromDate());
   const skyLanterns = createSkyLanterns(scene, { count: 8 });
 
   // The pond is not a perfect circle: a low-frequency radius wobble keeps the
@@ -2178,6 +2181,8 @@ export function createWorld(scene, renderer, M, {
     setQuality,
     setTimeOfDay: applyTime,
     getTimeName: () => timeName,
+    setSkySeason: (name) => sky.setSeason(name),
+    getSkySeason: () => sky.getSeason(),
     restoreProgress,
     obstacles,
     pond,

@@ -6,7 +6,7 @@
 <title>竹影秘境 · Bamboo Hollow</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230d1510'/%3E%3Crect x='8' y='8' width='48' height='48' rx='9' fill='none' stroke='%23d8b25e' stroke-width='2'/%3E%3Ctext x='32' y='43' text-anchor='middle' font-family='serif' font-size='30' fill='%23dfae5e'%3E竹%3C/text%3E%3C/svg%3E" />
 <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230d1510'/%3E%3Ctext x='32' y='44' text-anchor='middle' font-family='serif' font-size='34' fill='%23dfae5e'%3E竹%3C/text%3E%3C/svg%3E" />
-<link rel="stylesheet" href="./styles.css?v=20261210-skytea2" />
+<link rel="stylesheet" href="./styles.css?v=20261210-skytea3" />
 <link rel="stylesheet" href="./src/combat/combat.css" />
 </head>
 <body>
@@ -296,6 +296,7 @@
     <button class="star-tab" data-star="dipper">北斗</button>
     <button class="star-tab" data-star="orion">参宿</button>
     <button class="star-tab" data-star="heart">心宿</button>
+    <button class="star-tab" data-star="qixi">银河</button>
   </div>
   <div class="star-layout">
     <div class="star-copy">
@@ -307,6 +308,30 @@
   </div>
   <img class="star-sheet" src="./assets/textures/star/suzhou.jpg" alt="Suzhou stone star chart" loading="lazy" />
   <p id="starNote" class="panel-note"></p>
+</div>
+
+<!-- ================= SEASONAL SKY ================= -->
+<div id="skyPanel" class="panel sky-panel" hidden>
+  <div class="panel-head">
+    <h3 data-i18n="ui.skyTitle">四时星空</h3>
+    <button class="x" data-close="skyPanel">✕</button>
+  </div>
+  <div class="season-tabs">
+    <button class="season-tab" data-season="spring">春</button>
+    <button class="season-tab" data-season="summer">夏</button>
+    <button class="season-tab" data-season="autumn">秋</button>
+    <button class="season-tab" data-season="winter">冬</button>
+  </div>
+  <div class="sky-layout">
+    <div class="sky-copy">
+      <h4 id="skySeasonName"></h4>
+      <p id="skySeasonText"></p>
+      <p id="skySeasonLook" class="sky-look"></p>
+    </div>
+    <canvas id="skyWheel" width="360" height="280" aria-label="seasonal star wheel"></canvas>
+  </div>
+  <p class="sky-note" data-i18n="sky.note"></p>
+  <p id="skyNote" class="panel-note"></p>
 </div>
 
 <!-- ================= LOADING ================= -->
@@ -323,6 +348,6 @@
   }
 }
 </script>
-<script type="module" src="./src/main.js?v=20261210-skytea2"></script>
+<script type="module" src="./src/main.js?v=20261210-skytea3"></script>
 </body>
 </html>

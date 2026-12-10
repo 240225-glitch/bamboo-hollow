@@ -23,6 +23,7 @@ export function loadProgress() {
       inventory: Number.isFinite(data.inventory) ? Math.max(0, data.inventory | 0) : 0,
       solved: !!data.solved,
       time: typeof data.time === "string" ? data.time : null,
+      season: ["spring", "summer", "autumn", "winter"].includes(data.season) ? data.season : null,
       savedAt: Number.isFinite(data.savedAt) ? data.savedAt : null,
     };
   } catch {
@@ -39,6 +40,7 @@ export function saveProgress(progress) {
       inventory: Math.max(0, progress.inventory | 0),
       solved: !!progress.solved,
       time: progress.time || null,
+      season: ["spring", "summer", "autumn", "winter"].includes(progress.season) ? progress.season : null,
       savedAt: Date.now(),
     }));
     return true;

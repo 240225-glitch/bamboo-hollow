@@ -1,29 +1,30 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { createMaterials, loadHDRI } from "./assets.js?v=20261210-skytea2";
-import { createWorld, QUALITY, TIME_PRESETS, TIME_ORDER } from "./world.js?v=20261210-skytea2";
-import { buildHouse, buildPavilion } from "./houses.js?v=20261210-skytea2";
-import { loadFurnitureTemplates, placeFurniture } from "./furniture.js?v=20261210-skytea2";
-import { CELLAR, createCellar } from "./cellar.js?v=20261210-skytea2";
+import { createMaterials, loadHDRI } from "./assets.js?v=20261210-skytea3";
+import { createWorld, QUALITY, TIME_PRESETS, TIME_ORDER } from "./world.js?v=20261210-skytea3";
+import { buildHouse, buildPavilion } from "./houses.js?v=20261210-skytea3";
+import { loadFurnitureTemplates, placeFurniture } from "./furniture.js?v=20261210-skytea3";
+import { CELLAR, createCellar } from "./cellar.js?v=20261210-skytea3";
 import { Animal } from "./animals.js?v=20261208-1";
-import { createNpcs } from "./npc.js?v=20261210-skytea2";
-import { TeaGame } from "./tea-game.js?v=20261210-skytea2";
-import { StarAtlas } from "./star-atlas.js?v=20261210-skytea2";
-import { Player } from "./controls.js?v=20261210-skytea2";
-import { Interactions } from "./interact.js?v=20261210-skytea2";
-import { createPostFX } from "./postfx.js?v=20261210-skytea2";
-import { UI } from "./ui.js?v=20261210-skytea2";
-import { Quest } from "./quest.js?v=20261210-skytea2";
-import { MapView } from "./map.js?v=20261210-skytea2";
-import { AudioFX } from "./audio.js?v=20261210-skytea2";
-import { NianFight } from "./nian.js?v=20261210-skytea2";
-import { CombatMode } from "./combat/combat.js?v=20261210-skytea2";
-import { t } from "./i18n.js?v=20261210-skytea2";
+import { createNpcs } from "./npc.js?v=20261210-skytea3";
+import { TeaGame } from "./tea-game.js?v=20261210-skytea3";
+import { StarAtlas } from "./star-atlas.js?v=20261210-skytea3";
+import { createArmillary, SkyObservatory } from "./observatory.js?v=20261210-skytea3";
+import { Player } from "./controls.js?v=20261210-skytea3";
+import { Interactions } from "./interact.js?v=20261210-skytea3";
+import { createPostFX } from "./postfx.js?v=20261210-skytea3";
+import { UI } from "./ui.js?v=20261210-skytea3";
+import { Quest } from "./quest.js?v=20261210-skytea3";
+import { MapView } from "./map.js?v=20261210-skytea3";
+import { AudioFX } from "./audio.js?v=20261210-skytea3";
+import { NianFight } from "./nian.js?v=20261210-skytea3";
+import { CombatMode } from "./combat/combat.js?v=20261210-skytea3";
+import { t } from "./i18n.js?v=20261210-skytea3";
 import {
   loadProgress, saveProgress, clearProgress,
   saveModel, loadModels, deleteModel, clearModels,
-} from "./store.js?v=20261210-skytea2";
+} from "./store.js?v=20261210-skytea3";
 
 /* ------------------------------------------------------------------ */
 /*  renderer                                                          */
@@ -62,6 +63,9 @@ camera.layers.enable(1);
 
 const savedProgress = loadProgress();
 const storedTime = savedProgress?.time || localStorage.getItem("bh-time");
+const storedSeason = ["spring", "summer", "autumn", "winter"].includes(savedProgress?.season)
+  ? savedProgress.season
+  : null;
 
 const QUALITY_KEY = "bh-quality-v3";
 
@@ -72,6 +76,7 @@ const state = {
     ? localStorage.getItem(QUALITY_KEY)
     : "medium",
   time: TIME_PRESETS[storedTime] ? storedTime : "dusk",
+  season: storedSeason,
   photo: false,
   importing: false,
   everLocked: false,
@@ -91,6 +96,7 @@ let monkey = null;
 let npcs = [];
 let teaGame = null;
 let starAtlas = null;
+let skyObservatory = null;
 let heroBamboo = null;
 let mapView = null;
 let cellar = null;
@@ -119,7 +125,7 @@ const ui = new UI({
   onCycleTime: cycleTime,
   onTogglePhoto: (force) => togglePhoto(force),
   onShootPhoto: () => shootPhoto(),
-  onLangChange: () => { quest?.setLang(); starAtlas?.refresh(); },
+  onLangChange: () => { quest?.setLang(); starAtlas?.refresh(); skyObservatory?.refresh(); },
   onFile: (slot, file) => loadModelFile(slot, file),
   onDrop: handleDrop,
   onClear: (slot) => resetSlot(slot),
@@ -139,12 +145,24 @@ const quest = new Quest({
 
 quest.restore(savedProgress);
 starAtlas = new StarAtlas({ ui, quest, audio });
+skyObservatory = new SkyObservatory({
+  ui,
+  quest,
+  audio,
+  onSeason: (season) => {
+    if (!world) return;
+    world.setSkySeason(season);
+    state.season = season;
+    saveAll();
+  },
+  getSeason: () => world?.getSkySeason?.() ?? "spring",
+});
 
 const TIME_ICONS = { dawn: "◐", day: "☀", dusk: "◑", night: "☾" };
 
 function saveAll() {
   if (!quest) return;
-  saveProgress({ ...quest.snapshot(), inventory, time: state.time });
+  saveProgress({ ...quest.snapshot(), inventory, time: state.time, season: world?.getSkySeason?.() ?? state.season });
 }
 
 function applyTime(name, notify = false) {
@@ -1067,6 +1085,8 @@ async function boot() {
     onEntry: (id) => quest.addEntry(id),
   });
 
+  if (state.season) world.setSkySeason(state.season);
+
   addHouse({
     M,
     x: -13.0, z: -2.5, rotY: Math.PI / 2,
@@ -1074,6 +1094,29 @@ async function boot() {
     name: "竹隐居", nameEn: "Bamboo Retreat",
   });
   addPavilion();
+
+  const pavilion = houses.find((h) => h.name === "凌云阁");
+  if (pavilion) {
+    const armillary = createArmillary(M);
+    armillary.group.position.set(-3.2, 3.4, 4.28);
+    pavilion.group.add(armillary.group);
+    world.obstacles.push({ x: -3.2, z: -9.72, r: 0.5, yMin: 3.2, yMax: 4.1 });
+    world.mapData.landmarks.push({
+      x: -3.2, z: -9.72, type: "observatory",
+      label: { zh: "观星台", en: "Star Observatory" },
+    });
+    interactions.add({
+      position: new THREE.Vector3(-3.2, 3.95, -9.9),
+      anchor: new THREE.Vector3(-3.2, 4.72, -9.72),
+      radius: 2.0,
+      label: () => (world.getTimeName() === "day" ? t("int.armillaryDay") : t("int.armillary")),
+      action: () => {
+        if (world.getTimeName() === "day") return "line.armillary.day";
+        skyObservatory.open();
+        return null;
+      },
+    });
+  }
 
   cellar = createCellar(scene, M, {
     interactions, audio, quest, player, obstacles: world.obstacles,
@@ -1513,6 +1556,7 @@ window.__grove = {
   get npcs() { return npcs; },
   get teaGame() { return teaGame; },
   get starAtlas() { return starAtlas; },
+  get skyObservatory() { return skyObservatory; },
   get heroBamboo() { return heroBamboo; },
   get state() { return state; },
   get postfx() { return postfx; },
