@@ -375,6 +375,10 @@ export class Player {
 
     // circles (bamboo clumps, pond, props)
     for (const o of this.obstacles) {
+      // Some obstacles are surface-only (e.g. the skywell rim): their light
+      // shaft or stairwell continues below ground and must stay walkable.
+      if (o.yMin !== undefined && this.position.y < o.yMin) continue;
+      if (o.yMax !== undefined && this.position.y > o.yMax) continue;
       const dx = this.position.x - o.x;
       const dz = this.position.z - o.z;
       const d = Math.hypot(dx, dz);

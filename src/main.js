@@ -1,27 +1,27 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { createMaterials, loadHDRI } from "./assets.js?v=20261210-npc";
-import { createWorld, QUALITY, TIME_PRESETS, TIME_ORDER } from "./world.js?v=20261210-npc";
-import { buildHouse, buildPavilion } from "./houses.js?v=20261210-npc";
-import { loadFurnitureTemplates, placeFurniture } from "./furniture.js?v=20261210-npc";
-import { CELLAR, createCellar } from "./cellar.js?v=20261210-npc";
+import { createMaterials, loadHDRI } from "./assets.js?v=20261210-cellar";
+import { createWorld, QUALITY, TIME_PRESETS, TIME_ORDER } from "./world.js?v=20261210-cellar";
+import { buildHouse, buildPavilion } from "./houses.js?v=20261210-cellar";
+import { loadFurnitureTemplates, placeFurniture } from "./furniture.js?v=20261210-cellar";
+import { CELLAR, createCellar } from "./cellar.js?v=20261210-cellar";
 import { Animal } from "./animals.js?v=20261208-1";
-import { createNpcs } from "./npc.js?v=20261210-npc";
-import { Player } from "./controls.js?v=20261210-npc";
-import { Interactions } from "./interact.js?v=20261210-npc";
-import { createPostFX } from "./postfx.js?v=20261210-npc";
-import { UI } from "./ui.js?v=20261210-npc";
-import { Quest } from "./quest.js?v=20261210-npc";
-import { MapView } from "./map.js?v=20261210-npc";
-import { AudioFX } from "./audio.js?v=20261210-npc";
-import { NianFight } from "./nian.js?v=20261210-npc";
-import { CombatMode } from "./combat/combat.js?v=20261210-npc";
-import { t } from "./i18n.js?v=20261210-npc";
+import { createNpcs } from "./npc.js?v=20261210-cellar";
+import { Player } from "./controls.js?v=20261210-cellar";
+import { Interactions } from "./interact.js?v=20261210-cellar";
+import { createPostFX } from "./postfx.js?v=20261210-cellar";
+import { UI } from "./ui.js?v=20261210-cellar";
+import { Quest } from "./quest.js?v=20261210-cellar";
+import { MapView } from "./map.js?v=20261210-cellar";
+import { AudioFX } from "./audio.js?v=20261210-cellar";
+import { NianFight } from "./nian.js?v=20261210-cellar";
+import { CombatMode } from "./combat/combat.js?v=20261210-cellar";
+import { t } from "./i18n.js?v=20261210-cellar";
 import {
   loadProgress, saveProgress, clearProgress,
   saveModel, loadModels, deleteModel, clearModels,
-} from "./store.js?v=20261210-npc";
+} from "./store.js?v=20261210-cellar";
 
 /* ------------------------------------------------------------------ */
 /*  renderer                                                          */

@@ -1,8 +1,8 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { placeFurniture } from "./furniture.js?v=20261210-npc";
-import { t } from "./i18n.js?v=20261210-npc";
+import { placeFurniture } from "./furniture.js?v=20261210-cellar";
+import { t } from "./i18n.js?v=20261210-cellar";
 
 /*
  * A compact tea cellar under the east garden, built as a prototype for the
@@ -17,7 +17,7 @@ import { t } from "./i18n.js?v=20261210-npc";
  */
 
 export const CELLAR = {
-  room: { x: 6.4, z: -11.0, w: 6.4, d: 5.0, floor: -3.0, ceil: -0.35 },
+  room: { x: 6.4, z: -11.0, w: 6.4, d: 5.0, floor: -3.0, ceil: -0.15 },
   stair: { x: 6.4, z0: -5.4, w: 1.9, steps: 12, rise: 0.25, run: 0.283 },
   shaft: { x: 6.4, z: -11.0, r: 0.72, top: 0.55 },
   holes: [
@@ -25,7 +25,10 @@ export const CELLAR = {
     { kind: "circle", x: 6.4, z: -11.0, r: 0.86 },
   ],
   obstacles: [
-    { x: 6.4, z: -11.0, r: 1.15 },
+    // The wellhead blocks walking at ground level, but the shaft is overhead
+    // in the cellar: the same circle must not become an invisible wall around
+    // the light shaft below.
+    { x: 6.4, z: -11.0, r: 1.15, yMin: -0.75 },
   ],
 };
 
@@ -117,8 +120,10 @@ export function createCellar(scene, M, { interactions, audio, quest, player, obs
   box(southLeft, roomH, 0.32, R.x + openHalf + southLeft / 2, midY, southZ, M.stoneDark, {
     tile: 1.3, collider: {},
   });
-  // lintel over the stair opening
-  box(S.w + 0.2, 0.9, 0.32, S.x, cy - 0.45, southZ, M.stoneDark, { tile: 1.0 });
+  // A slim header closes the strip between the raised cellar ceiling and
+  // grade. Without it the stairwell looked up at the underside of the
+  // garden plane; the old low lintel was a different bug (it hit the head).
+  box(S.w + 0.3, 0.18, 0.34, S.x, -0.06, southZ, M.stoneDark, { tile: 1.0 });
 
   // ceiling with a circular shaft opening
   {
@@ -139,7 +144,7 @@ export function createCellar(scene, M, { interactions, audio, quest, player, obs
     mesh.receiveShadow = true;
     group.add(mesh);
     colliders.push({
-      x: R.x, y: cy, z: R.z, w: R.w, h: 0.3, d: R.d, ry: 0,
+      x: R.x, y: cy, z: R.z, w: R.w, h: 0.1, d: R.d, ry: 0,
       solid: false, walkable: false, ceiling: true, disabled: false,
     });
   }
@@ -158,8 +163,13 @@ export function createCellar(scene, M, { interactions, audio, quest, player, obs
     });
   }
 
-  // low stone curbs around the stair hole (south side left open)
+  // Stone side walls line the open stairwell from the garden down to the
+  // cellar; without them the cut in the terrain exposed the empty underside
+  // of the ground plane.
   const rimMat = M.stoneDark;
+  box(0.22, 3.0, 3.1, 5.28, -1.5, -6.95, rimMat, { tile: 1.0, collider: {} });
+  box(0.22, 3.0, 3.1, 7.52, -1.5, -6.95, rimMat, { tile: 1.0, collider: {} });
+  // low surface curbs around the stair hole (south side left open)
   box(0.22, 0.34, 4.0, 5.28, 0.17, -7.3, rimMat, { tile: 1.0, collider: {} });
   box(0.22, 0.34, 4.0, 7.52, 0.17, -7.3, rimMat, { tile: 1.0, collider: {} });
   box(2.46, 0.34, 0.22, 6.4, 0.17, -9.28, rimMat, { tile: 1.0, collider: {} });

@@ -1,10 +1,10 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { makeStoneLantern, makeWell, makeBench, makeSignpost } from "./houses.js?v=20261210-npc";
-import { createFirecracker } from "./fireworks.js?v=20261210-npc";
-import { createSky } from "./sky.js?v=20261210-npc";
-import { createFishSchool } from "./fish-real.js?v=20261210-npc";
-import { t } from "./i18n.js?v=20261210-npc";
+import { makeStoneLantern, makeWell, makeBench, makeSignpost } from "./houses.js?v=20261210-cellar";
+import { createFirecracker } from "./fireworks.js?v=20261210-cellar";
+import { createSky } from "./sky.js?v=20261210-cellar";
+import { createFishSchool } from "./fish-real.js?v=20261210-cellar";
+import { t } from "./i18n.js?v=20261210-cellar";
 
 export const QUALITY = {
   low:    { dpr: 1.0, renderScale: 0.8, clumps: 160, particles: 70,  shadow: 768,  span: 20, reflection: 0 },
@@ -423,6 +423,23 @@ export function createWorld(scene, renderer, M, {
     return false;
   }
 
+  // The tea cellar cuts a stairwell and a skywell out of the terrain. Ground
+  // cover has no business floating over either opening.
+  function insideGroundHole(x, z, pad = 0) {
+    for (const h of groundHoles) {
+      if (h.kind === "circle") {
+        if (Math.hypot(x - h.x, z - h.z) < h.r + pad) return true;
+      } else {
+        const x1 = Math.min(h.x1, h.x2) - pad;
+        const x2 = Math.max(h.x1, h.x2) + pad;
+        const z1 = Math.min(h.z1, h.z2) - pad;
+        const z2 = Math.max(h.z1, h.z2) + pad;
+        if (x >= x1 && x <= x2 && z >= z1 && z <= z2) return true;
+      }
+    }
+    return false;
+  }
+
   // Stricter test for lighting/ambience: balconies and the open gallery are
   // outdoors even though they sit inside the generous vegetation footprint.
   function insideRoom(x, z) {
@@ -606,7 +623,7 @@ export function createWorld(scene, renderer, M, {
     const r = 4 + Math.pow(Math.random(), 0.7) * 42;
     const x = Math.cos(a) * r;
     const z = Math.sin(a) * r;
-    if (insideBuilding(x, z) || insidePond(x, z)) continue;
+    if (insideBuilding(x, z) || insidePond(x, z) || insideGroundHole(x, z, 0.65)) continue;
     dummy.position.set(x, 0, z);
     dummy.rotation.set(0, Math.random() * Math.PI, 0);
     const s = 0.6 + Math.random() * 0.9;
@@ -635,7 +652,7 @@ export function createWorld(scene, renderer, M, {
     const r = 6 + Math.pow(Math.random(), 0.65) * 40;
     const x = Math.cos(a) * r;
     const z = Math.sin(a) * r;
-    if (insideBuilding(x, z) || insidePond(x, z)) continue;
+    if (insideBuilding(x, z) || insidePond(x, z) || insideGroundHole(x, z, 0.65)) continue;
     dummy.position.set(x, 0, z);
     dummy.rotation.set(0, Math.random() * Math.PI, 0);
     const s = 0.55 + Math.random() * 0.8;
@@ -660,7 +677,7 @@ export function createWorld(scene, renderer, M, {
     const r = 2 + Math.pow(Math.random(), 0.6) * 44;
     const x = Math.cos(a) * r;
     const z = Math.sin(a) * r;
-    if (insideBuilding(x, z) || insidePond(x, z)) continue;
+    if (insideBuilding(x, z) || insidePond(x, z) || insideGroundHole(x, z, 0.6)) continue;
     dummy.position.set(x, 0.012, z);
     dummy.rotation.set(-Math.PI / 2, 0, Math.random() * Math.PI * 2);
     dummy.scale.setScalar(0.7 + Math.random() * 0.9);
@@ -689,6 +706,7 @@ export function createWorld(scene, renderer, M, {
     const z = pondSide ? pond.z + Math.sin(a) * r : Math.sin(a) * r;
     if (insideBuilding(x, z)) continue;
     if (!pondSide && insidePond(x, z, 0.4)) continue;
+    if (insideGroundHole(x, z, 0.8)) continue;
     const nearPond = Math.hypot(x - pond.x, z - pond.z) < pond.r + 2.8;
     const s = pondSide ? 0.12 + Math.random() * 0.18 : (nearPond ? 0.18 + Math.random() * 0.22 : 0.2 + Math.random() * 0.55);
     dummy.position.set(x, s * 0.3, z);
@@ -1520,7 +1538,7 @@ export function createWorld(scene, renderer, M, {
       const cx = Math.cos(a) * r;
       const cz = Math.sin(a) * r;
       if (Math.hypot(cx - pond.x, cz - pond.z) < pond.r + 2.5) continue;
-      if (insideBuilding(cx, cz)) continue;
+      if (insideBuilding(cx, cz) || insideGroundHole(cx, cz, 2.2)) continue;
       if (r < 40) {
         const obstacle = { x: cx, z: cz, r: 0.5 };
         obstacles.push(obstacle);

@@ -1,4 +1,4 @@
-import { t, getLang } from "./i18n.js?v=20261210-npc";
+import { t, getLang } from "./i18n.js?v=20261210-cellar";
 
 const ENTRY_ORDER = [
   "bamboo", "panda", "monkey", "koi", "house", "firecracker", "lantern", "lacquer", "cellar", "stars", "teaMaster", "starKeeper", "nian", "achievement",
