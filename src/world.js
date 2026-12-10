@@ -8,8 +8,8 @@ import { t } from "./i18n.js";
 
 export const QUALITY = {
   low:    { dpr: 1.0, renderScale: 0.8, clumps: 160, particles: 70,  shadow: 768,  span: 20, reflection: 0 },
-  medium: { dpr: 1.0, renderScale: 0.9, clumps: 280, particles: 150, shadow: 768, span: 26, reflection: 0.42 },
-  high:   { dpr: 1.0, renderScale: 1.0, clumps: 320, particles: 220, shadow: 2048, span: 32, reflection: 0.72, reflectEvery: 1 },
+  medium: { dpr: 1.0, renderScale: 0.9, clumps: 280, particles: 150, shadow: 768, span: 24, reflection: 0.32, reflectEvery: 3 },
+  high:   { dpr: 1.0, renderScale: 1.0, clumps: 320, particles: 220, shadow: 2048, span: 30, reflection: 0.55, reflectEvery: 2 },
 };
 
 /*
@@ -1431,7 +1431,7 @@ export function createWorld(scene, renderer, M, {
   }
 
   /* ---------------- koi / fish ---------------- */
-  const fishSchool = createFishSchool({ scene, M, pond, count: 8 });
+  const fishSchool = createFishSchool({ scene, M, pond, count: 5 });
   fishSchool.group.traverse((o) => o.layers.set(1));
   // The GLTF clones are created asynchronously, so layer them again once
   // the school is ready; otherwise the planar reflection sees ghost koi.

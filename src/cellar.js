@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { placeFurniture } from "./furniture.js";
 import { t } from "./i18n.js";
 
@@ -49,16 +50,18 @@ export function createCellar(scene, M, { interactions, audio, quest, player, obs
   scene.add(group);
 
   const colliders = [];
+  const buckets = new Map();
 
   const box = (w, h, d, x, y, z, mat, { tile = 1.2, collider = null, ry = 0, cast = true } = {}) => {
     const geo = new THREE.BoxGeometry(w, h, d);
     if (tile > 0) scaleBoxUV(geo, w, h, d, tile);
-    const mesh = new THREE.Mesh(geo, mat);
-    mesh.position.set(x, y, z);
-    mesh.rotation.y = ry;
-    mesh.castShadow = cast;
-    mesh.receiveShadow = true;
-    group.add(mesh);
+    geo.applyMatrix4(new THREE.Matrix4().compose(
+      new THREE.Vector3(x, y, z),
+      new THREE.Quaternion().setFromEuler(new THREE.Euler(0, ry, 0)),
+      new THREE.Vector3(1, 1, 1),
+    ));
+    if (!buckets.has(mat)) buckets.set(mat, []);
+    buckets.get(mat).push(geo);
     if (collider) {
       colliders.push({
         x, y, z, w, h, d, ry,
@@ -68,7 +71,19 @@ export function createCellar(scene, M, { interactions, audio, quest, player, obs
         disabled: false,
       });
     }
-    return mesh;
+  };
+
+  const flushStatic = () => {
+    for (const [mat, geos] of buckets) {
+      const merged = mergeGeometries(geos, false);
+      geos.forEach((g) => g.dispose());
+      if (!merged) continue;
+      const mesh = new THREE.Mesh(merged, mat);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      group.add(mesh);
+    }
+    buckets.clear();
   };
 
   /* ---------------- floor / walls / ceiling ---------------- */
@@ -193,6 +208,34 @@ export function createCellar(scene, M, { interactions, audio, quest, player, obs
   rimTop.position.set(sh.x, 0.38, sh.z);
   group.add(rimTop);
 
+  // A soft visible shaft under the skywell. The old beam was as wide as the
+  // room and read as a dome; this one follows the narrower shaft and fades out
+  // before it reaches the floor.
+  {
+    const c = document.createElement("canvas");
+    c.width = 64; c.height = 256;
+    const ctx = c.getContext("2d");
+    const g = ctx.createLinearGradient(0, 0, 0, 256);
+    g.addColorStop(0, "rgba(255,238,200,.85)");
+    g.addColorStop(0.55, "rgba(255,225,170,.28)");
+    g.addColorStop(1, "rgba(255,220,160,0)");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 64, 256);
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    const beam = new THREE.Mesh(
+      new THREE.CylinderGeometry(sh.r, sh.r * 1.55, 2.65, 24, 1, true),
+      new THREE.MeshBasicMaterial({
+        map: tex, transparent: true, opacity: 0.16,
+        blending: THREE.AdditiveBlending, depthWrite: false,
+        side: THREE.DoubleSide, color: 0xffe6c0, fog: false,
+      }),
+    );
+    beam.position.set(sh.x, -1.675, sh.z);
+    beam.renderOrder = 3;
+    group.add(beam);
+  }
+
   // octagonal caisson rings around the shaft
   const ring = (inner, outer, y, mat, seg = 8) => {
     const g = new THREE.RingGeometry(inner, outer, seg, 1);
@@ -254,6 +297,7 @@ export function createCellar(scene, M, { interactions, audio, quest, player, obs
     }
     box(1.6, 0.07, 0.07, R.x - 0.4, fy + 2.52, R.z - R.d / 2 + 0.08, M.gold, { tile: 0 });
   }
+  flushStatic();
 
   /* ---------------- lights ---------------- */
   const lampPositions = [
@@ -396,9 +440,15 @@ export function createCellar(scene, M, { interactions, audio, quest, player, obs
   }
 
   function update(dt, time) {
+    const dist = Math.hypot(player.position.x - R.x, player.position.z - R.z);
+    const near = player.position.y < 0.2 || dist < 24;
     const flicker = 0.94 + Math.sin(time * 6.3) * 0.04 + Math.sin(time * 11.7) * 0.02;
-    lamps.forEach((l) => { if (lit) l.intensity = 7.5 * flicker; });
-    if (audio) { /* no loop audio here */ }
+    lamps.forEach((l) => { l.intensity = near && lit ? 7.5 * flicker : 0; });
+    fill.intensity = near && lit ? 2.0 : 0;
+    shaftLight.intensity = near ? 1.6 : 0;
+    skySpot.intensity = near ? 6 : 0;
+    skySpot.visible = near;
+    group.visible = player.position.y < -0.2 || dist < 22;
   }
 
   return {

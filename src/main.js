@@ -1260,6 +1260,11 @@ async function boot() {
       }
     }
     if (params.has("yaw")) player.setLook(Number(params.get("yaw")), Number(params.get("pitch") ?? "-0.03"));
+    if (params.has("q")) {
+      const q = params.get("q");
+      if (["low", "medium", "high"].includes(q)) applyQuality(q, false, false);
+    }
+    if (params.has("time")) applyTime(params.get("time"), false);
     if (params.get("mode") === "combat") enterCombat();
   }
   setTimeout(() => combat?.preload?.(), 4200);

@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { MeshoptDecoder } from "../vendor/meshopt_decoder.module.js";
 
 /*
@@ -97,5 +98,74 @@ export function placeFurniture(template, parent, slot) {
   // World AABB is enough for the player collider and avoids recomputing a
   // rotated house matrix by hand.
   const worldBox = new THREE.Box3().setFromObject(object);
-  return { object, worldBox };
+
+  // Collapse the static GLB into one mesh per material. Poly Haven furniture
+  // often ships as a dozen small parts; keeping them separate costs draw calls
+  // for no benefit once the piece is placed.
+  const merged = mergeStaticObject(object, parent);
+  return { object: merged || object, worldBox };
+}
+
+function mergeStaticObject(object, parent) {
+  parent.updateMatrixWorld(true);
+  const invParent = new THREE.Matrix4().copy(parent.matrixWorld).invert();
+  const buckets = new Map();
+  let bail = false;
+
+  object.updateMatrixWorld(true);
+  object.traverse((child) => {
+    if (!child.isMesh || child.isSkinnedMesh) return;
+    if (Array.isArray(child.material)) { bail = true; return; }
+    const material = child.material;
+    if (!material) { bail = true; return; }
+    const src = child.geometry;
+    if (!src?.attributes?.position) { bail = true; return; }
+
+    let geo = src.index ? src.toNonIndexed() : src.clone();
+    if (!geo.attributes.normal) geo.computeVertexNormals();
+    if (!geo.attributes.uv) {
+      const count = geo.attributes.position.count;
+      geo.setAttribute("uv", new THREE.BufferAttribute(new Float32Array(count * 2), 2));
+    }
+    // Keep the attribute signature explicit so mergeGeometries never sees a
+    // mismatched set between two parts of the same material.
+    for (const name of Object.keys(geo.attributes)) {
+      if (!["position", "normal", "uv"].includes(name)) geo.deleteAttribute(name);
+    }
+    const relative = new THREE.Matrix4().multiplyMatrices(invParent, child.matrixWorld);
+    geo.applyMatrix4(relative);
+
+    const key = material.uuid + "|" + Object.keys(geo.attributes).sort().join(",");
+    if (!buckets.has(key)) buckets.set(key, { material, geos: [] });
+    buckets.get(key).geos.push(geo);
+  });
+
+  if (bail || buckets.size === 0) {
+    for (const { geos } of buckets.values()) geos.forEach((g) => g.dispose());
+    return null;
+  }
+
+  const mergedGroup = new THREE.Group();
+  mergedGroup.name = object.name;
+  for (const { material, geos } of buckets.values()) {
+    if (geos.length === 1) {
+      const mesh = new THREE.Mesh(geos[0], material);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      mergedGroup.add(mesh);
+      continue;
+    }
+    const geo = mergeGeometries(geos, false);
+    geos.forEach((g) => g.dispose());
+    if (!geo) continue;
+    const mesh = new THREE.Mesh(geo, material);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    mergedGroup.add(mesh);
+  }
+
+  parent.remove(object);
+  parent.add(mergedGroup);
+  mergedGroup.updateMatrixWorld(true);
+  return mergedGroup;
 }

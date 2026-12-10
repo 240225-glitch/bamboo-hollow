@@ -262,7 +262,11 @@ export class Player {
       if (h.kind === "circle") {
         if (Math.hypot(x - h.x, z - h.z) <= h.r) return true;
       } else if (h.kind === "rect") {
-        if (x >= h.x1 && x <= h.x2 && z >= h.z1 && z <= h.z2) return true;
+        const x1 = Math.min(h.x1, h.x2);
+        const x2 = Math.max(h.x1, h.x2);
+        const z1 = Math.min(h.z1, h.z2);
+        const z2 = Math.max(h.z1, h.z2);
+        if (x >= x1 && x <= x2 && z >= z1 && z <= z2) return true;
       }
     }
     return false;
