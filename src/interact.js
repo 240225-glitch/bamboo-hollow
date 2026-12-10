@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { t } from "./i18n.js";
+import { t } from "./i18n.js?v=20261210-skytea9";
 
 function makeMarkerTexture() {
   const c = document.createElement("canvas");
@@ -169,7 +169,7 @@ export class Interactions {
     const key = it.action();
     if (key) {
       const anchor = typeof it.anchor === "function" ? it.anchor() : (it.anchor || it.position);
-      this.ui.sayAt(anchor, it.whoKey ? t(it.whoKey) : "", t(key), 3.6, it.animal?.type || it.whoKey);
+      this.ui.sayAt(anchor, it.whoKey ? t(it.whoKey) : "", t(key), 3.6, it.id || it.animal?.type || it.whoKey);
     }
     // labels may have changed (open -> close)
     if (this.current === it) {

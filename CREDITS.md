@@ -44,6 +44,42 @@
 - Local file: `assets/models/fish-real/koi-mint.glb`
 - Modified: recentred and scaled in code to 0.52-0.68 m; cloned eight times with subtle material tints; a vertex-shader body/tail wave adds swimming motion because the scan has no rig or animation. Textures untouched. Full details: `assets/models/fish-real/CREDITS.md`.
 
+### Quaternius · Human NPCs
+
+Two CC0 low-poly characters from the Quaternius packs, mirrored on Poly Pizza.
+Both were downloaded on 2026-12-10 and are used as the tea master and the
+star keeper.
+
+**Woman in Dress — 茶博士 / Tea Master**
+
+- Author: Quaternius
+- Source: https://poly.pizza/m/zMyPlQXBzq
+- License: CC0 1.0 — public domain
+- Local file: `assets/models/npc/woman-dress.glb`
+- Stats: 1,866 triangles, 31-bone humanoid rig, 11 animation clips.
+- Modified: tiny helper `Icosphere` removed at runtime; materials recoloured (plum dress, dark hair); scaled to 1.66 m; only the idle and clapping clips are used.
+
+**Adventurer — 守星人 / Star Keeper**
+
+- Author: Quaternius
+- Source: https://poly.pizza/m/5EGWBMpuXq
+- License: CC0 1.0 — public domain
+- Local file: `assets/models/npc/adventurer.glb`
+- Stats: 10,278 triangles, 62-bone humanoid rig, 24 animation clips.
+- Modified: tiny helper `Icosphere` removed at runtime; materials recoloured (deep teal tunic, charcoal trousers); scaled to 1.76 m; only the idle and interact clips are used.
+
+### Elevator / 通天梯
+
+- **Elevator cabin** — [Grab3D · Elevator](https://grab3d.com/models/buildings/elevator/) — **CC0 1.0**. Local file `assets/models/elevator/elevator.glb`; 3,748 triangles and PBR 2K textures. The glass cabin is used as the moving car and the matching landing module as its base portal inside the bamboo/brass tower.
+- The tower, heavenly court, gate, star pool, stele and cloud terrace are original procedural code.
+
+### Night sky / 夜空
+
+- **Sky lantern** — [Grab3D · Sky Lantern](https://grab3d.com/models/props/sky-lantern) — **CC0**. Local file `assets/models/sky-lantern/sky-lantern.glb`; 9.3k triangles, 2K PBR textures. Cloned eight times at night, recoloured warm, scaled and animated upward.
+- **Moon texture** — [Solar System Scope](https://www.solarsystemscope.com/textures/) — **CC BY 4.0**. Local file `assets/textures/sky/moon.jpg`; used as a small sky sphere at night. Attribution: Solar System Scope.
+- **Star maps** — [Suzhou stone star chart](https://commons.wikimedia.org/wiki/File:Suzhou_star_cartography.jpg) and [Dunhuang star map](https://commons.wikimedia.org/wiki/File:Dunhuang_star_map.jpg) — **Public Domain**; local files under `assets/textures/star/`.
+- The constellation line art (北斗 / 参宿 / 心宿), Milky Way haze and shooting-star effect are drawn procedurally in `src/sky.js`; the Star Atlas reading table reuses the public-domain charts above. The tea game, star-atlas panel, armillary sphere, seasonal star wheel, moon-phase shader, wishing stone, sky lift, kite glide, meteor shower, rain layer and sky-lantern release are original code; the armillary, wishing stone and sky lift are built from primitives, with no new model or texture assets.
+
 ### CC0 Timber Bamboo, Phyllostachys reticulata
 
 - Authors: ffish.asia / floraZia.com
@@ -81,7 +117,6 @@ The indoor bed, chairs, table, bookshelf and cabinet are free CC0 assets from Po
 ### Animal props
 
 - Panda snacks: two low-poly bamboo sprigs built in code (fresh green and sun-dried) with node rings, cut ends and leaf blades.
-- Monkey cigarette and smoke: procedural geometry/canvas textures, no external asset.
 
 Full derivative notes: `assets/models/furniture/CREDITS.md`.
 The Meshopt decoder is part of [meshoptimizer](https://github.com/zeux/meshoptimizer), MIT.

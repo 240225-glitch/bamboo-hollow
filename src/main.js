@@ -1,26 +1,34 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { createMaterials, loadHDRI } from "./assets.js";
-import { createWorld, QUALITY, TIME_PRESETS, TIME_ORDER } from "./world.js";
-import { buildHouse, buildPavilion } from "./houses.js";
-import { loadFurnitureTemplates, placeFurniture } from "./furniture.js";
-import { CELLAR, createCellar } from "./cellar.js";
+import { createMaterials, loadHDRI } from "./assets.js?v=20261210-skytea9";
+import { createWorld, QUALITY, TIME_PRESETS, TIME_ORDER } from "./world.js?v=20261210-skytea9";
+import { buildHouse, buildPavilion } from "./houses.js?v=20261210-skytea9";
+import { loadFurnitureTemplates, placeFurniture } from "./furniture.js?v=20261210-skytea9";
+import { CELLAR, createCellar } from "./cellar.js?v=20261210-skytea9";
 import { Animal } from "./animals.js?v=20261208-1";
-import { Player } from "./controls.js";
-import { Interactions } from "./interact.js";
-import { createPostFX } from "./postfx.js";
-import { UI } from "./ui.js";
-import { Quest } from "./quest.js";
-import { MapView } from "./map.js";
-import { AudioFX } from "./audio.js";
-import { NianFight } from "./nian.js";
-import { CombatMode } from "./combat/combat.js";
-import { t } from "./i18n.js";
+import { createNpcs } from "./npc.js?v=20261210-skytea9";
+import { TeaGame } from "./tea-game.js?v=20261210-skytea9";
+import { StarAtlas } from "./star-atlas.js?v=20261210-skytea9";
+import { createArmillary, SkyObservatory } from "./observatory.js?v=20261210-skytea9";
+import { createWishingStone } from "./wishing-stone.js?v=20261210-skytea9";
+import { SkyLift } from "./sky-lift.js?v=20261210-skytea9";
+import { createWeather } from "./weather.js?v=20261210-skytea9";
+import { HEAVEN, createHeaven } from "./heaven.js?v=20261210-skytea9";
+import { Player } from "./controls.js?v=20261210-skytea9";
+import { Interactions } from "./interact.js?v=20261210-skytea9";
+import { createPostFX } from "./postfx.js?v=20261210-skytea9";
+import { UI } from "./ui.js?v=20261210-skytea9";
+import { Quest } from "./quest.js?v=20261210-skytea9";
+import { MapView } from "./map.js?v=20261210-skytea9";
+import { AudioFX } from "./audio.js?v=20261210-skytea9";
+import { NianFight } from "./nian.js?v=20261210-skytea9";
+import { CombatMode } from "./combat/combat.js?v=20261210-skytea9";
+import { t } from "./i18n.js?v=20261210-skytea9";
 import {
   loadProgress, saveProgress, clearProgress,
   saveModel, loadModels, deleteModel, clearModels,
-} from "./store.js";
+} from "./store.js?v=20261210-skytea9";
 
 /* ------------------------------------------------------------------ */
 /*  renderer                                                          */
@@ -59,6 +67,10 @@ camera.layers.enable(1);
 
 const savedProgress = loadProgress();
 const storedTime = savedProgress?.time || localStorage.getItem("bh-time");
+const storedSeason = ["spring", "summer", "autumn", "winter"].includes(savedProgress?.season)
+  ? savedProgress.season
+  : null;
+const storedMoonPhase = Number.isFinite(savedProgress?.moonPhase) ? savedProgress.moonPhase : null;
 
 const QUALITY_KEY = "bh-quality-v3";
 
@@ -69,6 +81,9 @@ const state = {
     ? localStorage.getItem(QUALITY_KEY)
     : "medium",
   time: TIME_PRESETS[storedTime] ? storedTime : "dusk",
+  season: storedSeason,
+  moonPhase: storedMoonPhase,
+  weather: savedProgress?.weather === "rain" ? "rain" : "clear",
   photo: false,
   importing: false,
   everLocked: false,
@@ -85,6 +100,13 @@ let interactions = null;
 let postfx = null;
 let panda = null;
 let monkey = null;
+let npcs = [];
+let teaGame = null;
+let starAtlas = null;
+let skyObservatory = null;
+let skyLift = null;
+let heaven = null;
+let weather = null;
 let heroBamboo = null;
 let mapView = null;
 let cellar = null;
@@ -111,9 +133,10 @@ const ui = new UI({
   onResume: resume,
   onCycleQuality: cycleQuality,
   onCycleTime: cycleTime,
+  onCycleWeather: () => cycleWeather(),
   onTogglePhoto: (force) => togglePhoto(force),
   onShootPhoto: () => shootPhoto(),
-  onLangChange: () => quest?.setLang(),
+  onLangChange: () => { quest?.setLang(); starAtlas?.refresh(); skyObservatory?.refresh(); },
   onFile: (slot, file) => loadModelFile(slot, file),
   onDrop: handleDrop,
   onClear: (slot) => resetSlot(slot),
@@ -132,12 +155,78 @@ const quest = new Quest({
 });
 
 quest.restore(savedProgress);
+starAtlas = new StarAtlas({ ui, quest, audio });
+skyObservatory = new SkyObservatory({
+  ui,
+  quest,
+  audio,
+  onSeason: (season) => {
+    if (!world) return;
+    world.setSkySeason(season);
+    state.season = season;
+    saveAll();
+  },
+  getSeason: () => world?.getSkySeason?.() ?? "spring",
+  onMoonPhase: (phase) => {
+    if (!world) return;
+    world.setMoonPhase(phase);
+    state.moonPhase = phase;
+    saveAll();
+  },
+  getMoonPhase: () => world?.getMoonPhase?.() ?? { phase: 0.5, illumination: 1 },
+  onMeteorShower: () => {
+    if (!world) return;
+    const skyTime = world.getTimeName();
+    if (skyTime !== "dusk" && skyTime !== "night") {
+      ui.toast(t("meteor.day"), 4.2);
+      return;
+    }
+    if (!world.isMeteorShower()) {
+      world.startMeteorShower(180);
+      audio.chime?.();
+      ui.toast(t("meteor.toast"), 5);
+    }
+  },
+});
 
 const TIME_ICONS = { dawn: "◐", day: "☀", dusk: "◑", night: "☾" };
 
 function saveAll() {
   if (!quest) return;
-  saveProgress({ ...quest.snapshot(), inventory, time: state.time });
+  saveProgress({
+    ...quest.snapshot(), inventory, time: state.time,
+    season: world?.getSkySeason?.() ?? state.season,
+    moonPhase: world?.getMoonPhase?.().phase ?? state.moonPhase,
+    weather: state.weather,
+  });
+}
+
+function setWeather(name, { silent = false } = {}) {
+  state.weather = name === "rain" ? "rain" : "clear";
+  weather?.setRain(state.weather === "rain");
+  world?.setRain(state.weather === "rain");
+  if (state.started) audio?.rain(state.weather === "rain");
+  ui?.setWeatherLabel(state.weather);
+  if (!silent) saveAll();
+  return state.weather;
+}
+
+function cycleWeather() {
+  return setWeather(state.weather === "rain" ? "clear" : "rain");
+}
+
+function isSheltered(pos) {
+  if (pos.y < -0.15 || pos.y > 18) return true;
+  for (const h of houseInfo) {
+    const dx = pos.x - h.x;
+    const dz = pos.z - h.z;
+    const cos = Math.cos(h.ry || 0);
+    const sin = Math.sin(h.ry || 0);
+    const lx = dx * cos - dz * sin;
+    const lz = dx * sin + dz * cos;
+    if (Math.abs(lx) <= h.w / 2 && Math.abs(lz) <= h.d / 2) return true;
+  }
+  return false;
 }
 
 function applyTime(name, notify = false) {
@@ -240,6 +329,7 @@ function enterWorld({ lock = true } = {}) {
   ui.pause(false);
   audio.start();
   audio.resume();
+  audio.rain(state.weather === "rain");
   if (lock) lockPointer();
   if (first) setTimeout(() => ui.toast(t("sys.ready"), 2.4), 500);
 }
@@ -458,6 +548,7 @@ function interact() {
     return;
   }
   if (player.seated) {
+    if (player.riding) return;
     player.stand();
     return;
   }
@@ -1060,6 +1151,9 @@ async function boot() {
     onEntry: (id) => quest.addEntry(id),
   });
 
+  if (state.season) world.setSkySeason(state.season);
+  if (Number.isFinite(state.moonPhase)) world.setMoonPhase(state.moonPhase);
+
   addHouse({
     M,
     x: -13.0, z: -2.5, rotY: Math.PI / 2,
@@ -1068,12 +1162,98 @@ async function boot() {
   });
   addPavilion();
 
+  const pavilion = houses.find((h) => h.name === "凌云阁");
+  if (pavilion) {
+    const armillary = createArmillary(M);
+    armillary.group.position.set(-3.2, 3.4, 4.28);
+    pavilion.group.add(armillary.group);
+    world.obstacles.push({ x: -3.2, z: -9.72, r: 0.5, yMin: 3.2, yMax: 4.1 });
+    world.mapData.landmarks.push({
+      x: -3.2, z: -9.72, type: "observatory",
+      label: { zh: "观星台", en: "Star Observatory" },
+    });
+    interactions.add({
+      position: new THREE.Vector3(-3.2, 3.95, -9.9),
+      anchor: new THREE.Vector3(-3.2, 4.72, -9.72),
+      radius: 2.0,
+      label: () => (world.getTimeName() === "day" ? t("int.armillaryDay") : t("int.armillary")),
+      action: () => {
+        if (world.getTimeName() === "day") return "line.armillary.day";
+        skyObservatory.open();
+        return null;
+      },
+    });
+  }
+
+  const wishStone = createWishingStone(M);
+  wishStone.position.set(5.2, 0, 11.6);
+  scene.add(wishStone);
+  world.obstacles.push({ x: 5.2, z: 11.6, r: 0.5 });
+  world.mapData.landmarks.push({
+    x: 5.2, z: 11.6, type: "wish",
+    label: { zh: "许愿石", en: "Wishing Stone" },
+  });
+  interactions.add({
+    position: new THREE.Vector3(5.2, 0.9, 11.6),
+    anchor: new THREE.Vector3(5.2, 1.6, 11.6),
+    radius: 2.4,
+    label: () => t("int.wish"),
+    action: () => {
+      const skyTime = world.getTimeName();
+      if (skyTime !== "dusk" && skyTime !== "night") return "line.wish.day";
+      if (!world.isMeteorShower()) return "line.wish.noMeteor";
+      const isNew = quest.addEntry("wish");
+      if (isNew) audio.chime?.();
+      return "line.wish.made";
+    },
+  });
+
+  interactions.add({
+    position: new THREE.Vector3(4.2, 0.85, 10.6),
+    anchor: new THREE.Vector3(4.8, 1.45, 9.9),
+    radius: 2.0,
+    label: () => t("int.moonView"),
+    action: () => {
+      const skyTime = world.getTimeName();
+      if (skyTime !== "dusk" && skyTime !== "night") return "line.moonView.day";
+      const seat = new THREE.Vector3(4.2, 0.48, 10.6);
+      player.sitAt(seat, -0.86, 1.02);
+      audio.chime?.();
+      const { illumination } = world.getMoonPhase();
+      if (illumination < 0.12) return "line.moonView.new";
+      return illumination > 0.85 ? "line.moonView.full" : "line.moonView.moon";
+    },
+  });
+
+  skyLift = new SkyLift({
+    scene, M, player, camera, interactions, audio, quest, ui,
+    houseColliders, obstacles: world.obstacles,
+    topArrival: HEAVEN.arrival, glideLaunch: HEAVEN.launch,
+  });
+  heaven = createHeaven({
+    scene, M, player, interactions, quest, audio, ui,
+    houseColliders, obstacles: world.obstacles,
+    onDescend: () => skyLift?.startRide(-1),
+    onGlide: () => skyLift?.startGlide(),
+  });
+  world.mapData.landmarks.push({
+    x: 0, z: -23, type: "lift",
+    label: { zh: "通天梯", en: "Sky Lift" },
+  });
+
   cellar = createCellar(scene, M, {
     interactions, audio, quest, player, obstacles: world.obstacles,
+    onStarAtlas: () => starAtlas?.open(),
   });
   houseColliders.push(...cellar.colliders);
   CELLAR.obstacles.forEach((o) => world.obstacles.push(o));
   player.groundHoles = CELLAR.holes;
+  world.mapData.landmarks.push({
+    x: CELLAR.stair.x,
+    z: CELLAR.stair.z0 + 1.0,
+    type: "cellar",
+    label: { zh: "茶窖", en: "Tea Cellar" },
+  });
 
   panda = new Animal("panda", { position: new THREE.Vector3(-5.8, 0, 0.8) });
   panda.facing = Math.atan2(5.8, 14.2);
@@ -1191,6 +1371,8 @@ async function boot() {
 
   applyQuality(state.quality, false, false);
   applyTime(state.time, false);
+  weather = createWeather({ scene, count: coarse ? 650 : 1000 });
+  setWeather(state.weather, { silent: true });
   ui.setInventory(inventory);
 
   combat = new CombatMode({
@@ -1233,7 +1415,41 @@ async function boot() {
   }
 
   await restoreSavedModels();
-  await loadBundledModels();
+  const [, loadedNpcs] = await Promise.all([
+    loadBundledModels(),
+    createNpcs({ scene, interactions, ui, quest, player }).catch((err) => {
+      console.warn("[npc] load failed", err);
+      return [];
+    }),
+  ]);
+  npcs = loadedNpcs;
+  for (const npc of npcs) {
+    world.mapData.landmarks.push({
+      x: npc.group.position.x,
+      z: npc.group.position.z,
+      type: "npc",
+      label: npc.def.mapLabel,
+    });
+  }
+  const teaMaster = npcs.find((npc) => npc.id === "npc.teaMaster");
+  teaGame = new TeaGame({
+    ui,
+    quest,
+    audio,
+    onStart: () => teaMaster?.gesture(),
+    onFinish: () => teaMaster?.gesture(),
+    onClose: () => teaMaster?.say("line.teaMaster.tea", 5),
+  });
+  interactions.add({
+    position: new THREE.Vector3(-2.75, 1.28, -12.65),
+    anchor: new THREE.Vector3(-2.75, 1.52, -12.65),
+    radius: 2.2,
+    label: () => t("int.teaCeremony"),
+    action: () => {
+      teaGame.openPanel();
+      return null;
+    },
+  });
 
   // Compile scene and post-process shaders behind the loading screen so the
   // first seconds in the grove do not stutter on material compilation.
@@ -1307,6 +1523,7 @@ function tick() {
       if (interactions) interactions.marker.visible = false;
       ui.setPrompt(null);
     } else {
+      skyLift?.update(dt);
       player.update(dt);
       if (state.photo) {
         if (interactions) interactions.marker.visible = false;
@@ -1315,7 +1532,7 @@ function tick() {
         if (interactions) interactions.marker.visible = false;
         ui.setPrompt(coarse ? null : (nian.ready ? t("nian.fire") : null));
       } else if (player.seated) {
-        ui.setPrompt(t("int.stand"));
+        ui.setPrompt(player.riding ? null : t("int.stand"));
         interactions.update(dt, time);
       } else {
         interactions.update(dt, time);
@@ -1326,6 +1543,7 @@ function tick() {
     for (const a of [panda, monkey]) {
       if (a) a.update(dt, time, player.position, ui.langCode);
     }
+    for (const npc of npcs) npc.update(dt, time, player.position, combatActive);
   }
 
   if (combatActive) {
@@ -1340,6 +1558,7 @@ function tick() {
   }
 
   if (world) world.update(dt, time);
+  if (weather) weather.update(dt, player.position, isSheltered(player.position));
   if (cellar) cellar.update(dt, time);
   if (mapView) mapView.update(dt);
   if (state.ready && !combatActive) ui.updateBubbles(camera);
@@ -1461,6 +1680,13 @@ window.__grove = {
   get ui() { return ui; },
   get panda() { return panda; },
   get monkey() { return monkey; },
+  get npcs() { return npcs; },
+  get teaGame() { return teaGame; },
+  get starAtlas() { return starAtlas; },
+  get skyObservatory() { return skyObservatory; },
+  get skyLift() { return skyLift; },
+  get heaven() { return heaven; },
+  get weather() { return weather; },
   get heroBamboo() { return heroBamboo; },
   get state() { return state; },
   get postfx() { return postfx; },

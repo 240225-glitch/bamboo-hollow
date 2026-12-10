@@ -15,12 +15,22 @@
 
 > Poly Haven 模型为 glTF（`.gltf` + `.bin` + `textures/`），直接用 `GLTFLoader` 加载。贴图已压到 512 px。
 
+## 人类 NPC（2026-12-10 下载）
+
+| 本地文件 | 来源 | 许可 | 三角面 / 动画 | 用途 |
+|---|---|---|---|---|
+| `npc/woman-dress.glb` | [Poly Pizza · Woman in Dress](https://poly.pizza/m/zMyPlQXBzq)（Quaternius） | **CC0** | 1,866 / 11 clips | 茶博士，凌云阁茶席 |
+| `npc/adventurer.glb` | [Poly Pizza · Adventurer](https://poly.pizza/m/5EGWBMpuXq)（Quaternius） | **CC0** | 10,278 / 24 clips | 守星人，茶窖天井 |
+
+两个模型都带完整人形骨架；运行时只播放 Idle / 打招呼动作，材质做了角色化调色，并移除了导出时携带的小 `Icosphere` 辅助球。详细修改见 `assets/models/npc/README.md`。
+
 ## 已有资源（不要重复下载）
 
 `assets/models/` 里已经有：
 - `panda.glb` / `monkey.glb` / `bamboo.glb` — 动物与主景竹（见根目录 `CREDITS.md`）
 - `fish-real/koi-mint.glb` — 写实锦鲤（CC0，Mint）
 - `furniture/` — 床/柜/椅/桌/书架（CC0，Poly Haven，Meshopt 压缩）
+- `npc/` — 茶博士 / 守星人（CC0，Quaternius / Poly Pizza）
 
 ## 推荐但需要登录/确认授权
 
