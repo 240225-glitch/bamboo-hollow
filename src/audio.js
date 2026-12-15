@@ -338,6 +338,34 @@ export class AudioFX {
     }
   }
 
+  rain(on) {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    if (on && !this.rainSource) {
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.noise;
+      src.loop = true;
+      const lp = this.ctx.createBiquadFilter();
+      lp.type = "lowpass";
+      lp.frequency.value = 1800;
+      const hp = this.ctx.createBiquadFilter();
+      hp.type = "highpass";
+      hp.frequency.value = 280;
+      const g = this.ctx.createGain();
+      g.gain.value = 0.0001;
+      src.connect(lp).connect(hp).connect(g).connect(this.master);
+      src.start();
+      this.rainSource = src;
+      this.rainGain = g;
+    }
+    if (this.rainGain) {
+      const g = this.rainGain.gain;
+      g.cancelScheduledValues(t);
+      g.setValueAtTime(Math.max(g.value, 0.0001), t);
+      g.exponentialRampToValueAtTime(on ? 0.055 : 0.0001, t + (on ? 0.8 : 0.45));
+    }
+  }
+
   click() {
     if (!this.ctx || this.muted) return;
     const t = this.ctx.currentTime;

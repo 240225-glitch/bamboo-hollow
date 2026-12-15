@@ -1,10 +1,11 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { makeStoneLantern, makeWell, makeBench, makeSignpost } from "./houses.js";
-import { createFirecracker } from "./fireworks.js";
-import { createSky } from "./sky.js";
-import { createFishSchool } from "./fish-real.js";
-import { t } from "./i18n.js";
+import { makeStoneLantern, makeWell, makeBench, makeSignpost } from "./houses.js?v=20261210-skytea9";
+import { createFirecracker } from "./fireworks.js?v=20261210-skytea9";
+import { createSky, seasonFromDate } from "./sky.js?v=20261210-skytea9";
+import { createSkyLanterns } from "./sky-lanterns.js?v=20261210-skytea9";
+import { createFishSchool } from "./fish-real.js?v=20261210-skytea9";
+import { t } from "./i18n.js?v=20261210-skytea9";
 
 export const QUALITY = {
   low:    { dpr: 1.0, renderScale: 0.8, clumps: 160, particles: 70,  shadow: 768,  span: 20, reflection: 0 },
@@ -39,6 +40,8 @@ export const TIME_PRESETS = {
       sunColor: 0xffd0a2,
       sunPower: 0.95,
       stars: 0,
+      moon: 0.08,
+      constellations: 0.12,
     },
   },
   day: {
@@ -65,6 +68,8 @@ export const TIME_PRESETS = {
       sunColor: 0xfff2d2,
       sunPower: 1.15,
       stars: 0,
+      moon: 0,
+      constellations: 0,
     },
   },
   dusk: {
@@ -89,6 +94,8 @@ export const TIME_PRESETS = {
       sunColor: 0xffb06a,
       sunPower: 1.0,
       stars: 0.28,
+      moon: 0.34,
+      constellations: 0.4,
     },
   },
   night: {
@@ -111,8 +118,10 @@ export const TIME_PRESETS = {
       horizon: 0x102131,
       ground: 0x070b0c,
       sunColor: 0xa9c8f2,
-      sunPower: 0.4,
+      sunPower: 0,
       stars: 0.9,
+      moon: 1,
+      constellations: 1,
     },
   },
 };
@@ -380,6 +389,10 @@ export function createWorld(scene, renderer, M, {
   const lanterns = [];
   const pond = { x: 8.6, z: 6.8, r: 3.2 };
   const sky = createSky(scene);
+  // The visible sky opens on the current season; the armillary sphere can
+  // turn it to any other quarter of the year.
+  sky.setSeason(seasonFromDate());
+  const skyLanterns = createSkyLanterns(scene, { count: 8 });
 
   // The pond is not a perfect circle: a low-frequency radius wobble keeps the
   // shoreline organic, and the bank profile below carries the ground down
@@ -423,6 +436,23 @@ export function createWorld(scene, renderer, M, {
     return false;
   }
 
+  // The tea cellar cuts a stairwell and a skywell out of the terrain. Ground
+  // cover has no business floating over either opening.
+  function insideGroundHole(x, z, pad = 0) {
+    for (const h of groundHoles) {
+      if (h.kind === "circle") {
+        if (Math.hypot(x - h.x, z - h.z) < h.r + pad) return true;
+      } else {
+        const x1 = Math.min(h.x1, h.x2) - pad;
+        const x2 = Math.max(h.x1, h.x2) + pad;
+        const z1 = Math.min(h.z1, h.z2) - pad;
+        const z2 = Math.max(h.z1, h.z2) + pad;
+        if (x >= x1 && x <= x2 && z >= z1 && z <= z2) return true;
+      }
+    }
+    return false;
+  }
+
   // Stricter test for lighting/ambience: balconies and the open gallery are
   // outdoors even though they sit inside the generous vegetation footprint.
   function insideRoom(x, z) {
@@ -457,7 +487,29 @@ export function createWorld(scene, renderer, M, {
   let fireflyTarget = 0;
   let baseEnv = 1;
   let baseHemi = 1;
+  let baseFogDensity = 0.0155;
   let baseFill = 0.38;
+  let raining = false;
+
+  function applyRain(preset) {
+    sun.intensity = preset.sunIntensity * 0.32;
+    hemi.intensity = preset.hemiIntensity * 0.78;
+    fill.intensity = preset.fillIntensity * 0.8;
+    scene.environmentIntensity = preset.env * 0.64;
+    if (scene.fog) {
+      scene.fog.color.copy(new THREE.Color(preset.fog)).lerp(new THREE.Color(0x76838a), 0.38);
+      scene.fog.density = baseFogDensity * 1.55;
+    }
+    sky.setOvercast(1);
+    skyLanterns.setActive(false);
+    fireflyTarget = 0;
+  }
+
+  function setRain(on) {
+    raining = !!on;
+    if (raining) applyRain(TIME_PRESETS[timeName] || TIME_PRESETS.dusk);
+    else applyTime(timeName);
+  }
 
   /* ---------------- time of day ---------------- */
   function applyTime(name) {
@@ -478,6 +530,7 @@ export function createWorld(scene, renderer, M, {
     if (scene.fog) {
       scene.fog.color.set(preset.fog);
       scene.fog.density = preset.fogDensity;
+      baseFogDensity = preset.fogDensity;
     }
     scene.environmentIntensity = preset.env;
     baseEnv = preset.env;
@@ -489,10 +542,13 @@ export function createWorld(scene, renderer, M, {
 
     const sunDir = new THREE.Vector3(...preset.sunOffset).normalize();
     sky.setPreset({ ...preset.sky, sunDir });
+    sky.setOvercast(raining ? 1 : 0);
+    skyLanterns.setActive(!raining && (timeName === "dusk" || timeName === "night"));
     for (const fl of floatingLanterns) {
       fl.shadeMat.emissiveIntensity = 0.05 + lanternScale * 0.36;
       fl.light.intensity = 0.18 + lanternScale * 0.55;
     }
+    if (raining) applyRain(preset);
     return preset;
   }
 
@@ -606,7 +662,7 @@ export function createWorld(scene, renderer, M, {
     const r = 4 + Math.pow(Math.random(), 0.7) * 42;
     const x = Math.cos(a) * r;
     const z = Math.sin(a) * r;
-    if (insideBuilding(x, z) || insidePond(x, z)) continue;
+    if (insideBuilding(x, z) || insidePond(x, z) || insideGroundHole(x, z, 0.65)) continue;
     dummy.position.set(x, 0, z);
     dummy.rotation.set(0, Math.random() * Math.PI, 0);
     const s = 0.6 + Math.random() * 0.9;
@@ -635,7 +691,7 @@ export function createWorld(scene, renderer, M, {
     const r = 6 + Math.pow(Math.random(), 0.65) * 40;
     const x = Math.cos(a) * r;
     const z = Math.sin(a) * r;
-    if (insideBuilding(x, z) || insidePond(x, z)) continue;
+    if (insideBuilding(x, z) || insidePond(x, z) || insideGroundHole(x, z, 0.65)) continue;
     dummy.position.set(x, 0, z);
     dummy.rotation.set(0, Math.random() * Math.PI, 0);
     const s = 0.55 + Math.random() * 0.8;
@@ -660,7 +716,7 @@ export function createWorld(scene, renderer, M, {
     const r = 2 + Math.pow(Math.random(), 0.6) * 44;
     const x = Math.cos(a) * r;
     const z = Math.sin(a) * r;
-    if (insideBuilding(x, z) || insidePond(x, z)) continue;
+    if (insideBuilding(x, z) || insidePond(x, z) || insideGroundHole(x, z, 0.6)) continue;
     dummy.position.set(x, 0.012, z);
     dummy.rotation.set(-Math.PI / 2, 0, Math.random() * Math.PI * 2);
     dummy.scale.setScalar(0.7 + Math.random() * 0.9);
@@ -689,6 +745,7 @@ export function createWorld(scene, renderer, M, {
     const z = pondSide ? pond.z + Math.sin(a) * r : Math.sin(a) * r;
     if (insideBuilding(x, z)) continue;
     if (!pondSide && insidePond(x, z, 0.4)) continue;
+    if (insideGroundHole(x, z, 0.8)) continue;
     const nearPond = Math.hypot(x - pond.x, z - pond.z) < pond.r + 2.8;
     const s = pondSide ? 0.12 + Math.random() * 0.18 : (nearPond ? 0.18 + Math.random() * 0.22 : 0.2 + Math.random() * 0.55);
     dummy.position.set(x, s * 0.3, z);
@@ -1520,7 +1577,7 @@ export function createWorld(scene, renderer, M, {
       const cx = Math.cos(a) * r;
       const cz = Math.sin(a) * r;
       if (Math.hypot(cx - pond.x, cz - pond.z) < pond.r + 2.5) continue;
-      if (insideBuilding(cx, cz)) continue;
+      if (insideBuilding(cx, cz) || insideGroundHole(cx, cz, 2.2)) continue;
       if (r < 40) {
         const obstacle = { x: cx, z: cz, r: 0.5 };
         obstacles.push(obstacle);
@@ -1984,8 +2041,15 @@ export function createWorld(scene, renderer, M, {
     sun.target.position.set(0, 0, 0);
     sun.target.updateMatrixWorld();
 
+    // Thin the fog above the treetops so the lift's high deck can still see
+    // the roofs and pond below.
+    if (scene.fog) {
+      const altitude = Math.max(0, player.position.y - 6);
+      scene.fog.density = baseFogDensity * (raining ? 1.55 : 1) * Math.max(0.3, 1 - altitude / 100);
+    }
     skyPos.set(player.position.x, player.position.y + 1.64, player.position.z);
-    sky.update(time, skyPos);
+    sky.update(time, skyPos, dt, player.yaw);
+    skyLanterns.update(dt, time);
     renderReflection(time);
 
     // Exterior IBL is deliberately bright, but indoors it reflects a clear
@@ -2123,6 +2187,22 @@ export function createWorld(scene, renderer, M, {
     for (const l of lanterns) l.light.userData.base = l.light.intensity;
   }
 
+  // A bank-side sky-lantern release; it only appears at dusk/night.
+  interactions.add({
+    position: new THREE.Vector3(pond.x, 0.7, pond.z + 3.8),
+    anchor: new THREE.Vector3(pond.x, 1.35, pond.z + 3.8),
+    radius: 2.4,
+    label: () => t("int.skyLantern"),
+    enabled: () => skyLanterns.ready && (timeName === "dusk" || timeName === "night"),
+    action: () => {
+      const ok = skyLanterns.launch(pond.x, pond.z);
+      if (!ok) return null;
+      audio?.chime?.();
+      quest?.addEntry("sky");
+      return "line.skyLantern";
+    },
+  });
+
   setQuality("high");
   applyTime("dusk");
   refreshShadowBases();
@@ -2132,6 +2212,14 @@ export function createWorld(scene, renderer, M, {
     setQuality,
     setTimeOfDay: applyTime,
     getTimeName: () => timeName,
+    setSkySeason: (name) => sky.setSeason(name),
+    getSkySeason: () => sky.getSeason(),
+    setMoonPhase: (phase) => sky.setMoonPhase(phase),
+    getMoonPhase: () => sky.getMoonPhase(),
+    startMeteorShower: (seconds) => sky.startMeteorShower(seconds),
+    isMeteorShower: () => sky.isMeteorShower(),
+    setRain,
+    isRaining: () => raining,
     restoreProgress,
     obstacles,
     pond,
@@ -2144,6 +2232,7 @@ export function createWorld(scene, renderer, M, {
     hemi,
     fill,
     sky,
+    skyLanterns,
     fireflies,
     mapData,
     slipData,
