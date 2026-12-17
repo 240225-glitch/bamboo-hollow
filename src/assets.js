@@ -22,7 +22,7 @@ function loadTexture(url, { srgb = false, repeat = [1, 1], offset = [0, 0] } = {
 const AO_MAPS = new Set(["Ground037", "PavingStones151", "Planks037A", "RoofingTiles013A"]);
 
 function hasFile(id, kind) {
-  if (kind === "ao.jpg") return AO_MAPS.has(id);
+  if (kind === "ao.webp") return AO_MAPS.has(id);
   return true;
 }
 
@@ -42,15 +42,15 @@ function pbr(id, {
   const base = `${TEX_ROOT}${id}/`;
   const mat = new THREE.MeshStandardMaterial({
     color: new THREE.Color(color),
-    map: loadTexture(base + "color.jpg", { srgb: true, repeat, offset }),
-    normalMap: loadTexture(base + "normal.jpg", { repeat, offset }),
-    roughnessMap: loadTexture(base + "rough.jpg", { repeat, offset }),
+    map: loadTexture(base + "color.webp", { srgb: true, repeat, offset }),
+    normalMap: loadTexture(base + "normal.webp", { repeat, offset }),
+    roughnessMap: loadTexture(base + "rough.webp", { repeat, offset }),
     roughness,
     metalness,
     normalScale: new THREE.Vector2(normalScale, normalScale),
   });
-  if (hasFile(id, "ao.jpg")) {
-    mat.aoMap = loadTexture(base + "ao.jpg", { repeat, offset });
+  if (hasFile(id, "ao.webp")) {
+    mat.aoMap = loadTexture(base + "ao.webp", { repeat, offset });
     mat.aoMapIntensity = aoIntensity;
   }
   return mat;
@@ -260,13 +260,13 @@ export function createMaterials() {
       aoIntensity: 1,
     }),
     bambooPole: new THREE.MeshStandardMaterial({
-      map: loadTexture(`${TEX_ROOT}Bamboo001C/color.jpg`, {
+      map: loadTexture(`${TEX_ROOT}Bamboo001C/color.webp`, {
         srgb: true, repeat: [1 / 9, 1.35], offset: [0.02, 0.1],
       }),
-      normalMap: loadTexture(`${TEX_ROOT}Bamboo001C/normal.jpg`, {
+      normalMap: loadTexture(`${TEX_ROOT}Bamboo001C/normal.webp`, {
         repeat: [1 / 9, 1.35], offset: [0.02, 0.1],
       }),
-      roughnessMap: loadTexture(`${TEX_ROOT}Bamboo001C/rough.jpg`, {
+      roughnessMap: loadTexture(`${TEX_ROOT}Bamboo001C/rough.webp`, {
         repeat: [1 / 9, 1.35], offset: [0.02, 0.1],
       }),
       color: 0x7fa955,

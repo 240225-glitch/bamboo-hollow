@@ -81,17 +81,17 @@
     {
       "mimeType": "image/jpeg",
       "name": "ceramic_pot_nor_gl",
-      "uri": "textures/ceramic_pot_nor_gl_1k.jpg"
+      "uri": "textures/ceramic_pot_nor_gl_1k.webp"
     },
     {
       "mimeType": "image/jpeg",
       "name": "ceramic_pot_diff",
-      "uri": "textures/ceramic_pot_diff_1k.jpg"
+      "uri": "textures/ceramic_pot_diff_1k.webp"
     },
     {
       "mimeType": "image/jpeg",
       "name": "ceramic_pot_metal-ceramic_pot_rough",
-      "uri": "textures/ceramic_pot_arm_1k.jpg"
+      "uri": "textures/ceramic_pot_arm_1k.webp"
     }
   ],
   "accessors": [

@@ -47,6 +47,14 @@ A walkable bamboo grove: first-person movement, panda & macaque interactions, tw
 
 **不能用 `file://` 直接打开 `index.html`**（ES Module 需要 HTTP）。
 
+### 打开速度优化 / Faster startup
+
+- **本地服务器**：`serve.py` 使用 HTTP/1.1 keep-alive、TCP_NODELAY、ETag/304 缓存，并优先发送预压缩的 Brotli（`.br`）/gzip（`.gz`）文件；没有预压缩文件时会即时 gzip 并在内存缓存。改了文本类文件后可运行 `node tools/precompress.mjs` 重新生成。
+- **按需加载**：岁火守卫的战斗模块与 `combat.css` 不再阻塞首屏，标题界面出现后在空闲时后台加载；首次进入世界 2.5 秒后才预热 Boss 模型。
+- **更快首帧**：点光源预算在着色器预热前生效（避免先按 40 多盏灯编译再重编译），标题界面先绘制，随后在后台完成一帧着色器预热。
+- **更小素材**：贴图全部转成 WebP（约 14 MB → 2.7 MB，星图/月面缩到 1024 宽）；GLB 做了纹理转码与几何量化/裁剪（如猕猴 5.2 MB → 1.5 MB，部分家具约 1.2 MB → 0.1–0.2 MB），模型仍保留在 `assets/models/`。
+- **实测（本机冷缓存）**：首屏加载（DOMContentLoaded）3–5 s → 约 0.33 s，加载遮罩消失约 10.9 s → 约 1.4 s，首屏传输约 39 MB → 约 9 MB；随后在后台做约 2.5 s 的着色器预热，不再挡住标题界面。
+
 ---
 
 ## 内置模型与自定义导入 / Models

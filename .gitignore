@@ -1,2 +1,4 @@
 assets-src/
 .DS_Store
+*.br
+*.gz

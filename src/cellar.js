@@ -262,7 +262,7 @@ export function createCellar(scene, M, { interactions, audio, quest, player, obs
   let starTex = null;
   try {
     starTex = new THREE.TextureLoader().load(
-      new URL("../assets/textures/star/suzhou.jpg", import.meta.url).href,
+      new URL("../assets/textures/star/suzhou.webp", import.meta.url).href,
     );
     starTex.colorSpace = THREE.SRGBColorSpace;
     starTex.anisotropy = 8;
@@ -290,7 +290,7 @@ export function createCellar(scene, M, { interactions, audio, quest, player, obs
   /* ---------------- star scroll wall ---------------- */
   {
     const tex = new THREE.TextureLoader().load(
-      new URL("../assets/textures/star/dunhuang.jpg", import.meta.url).href,
+      new URL("../assets/textures/star/dunhuang.webp", import.meta.url).href,
     );
     tex.colorSpace = THREE.SRGBColorSpace;
     const scroll = new THREE.Mesh(

@@ -168,32 +168,32 @@
     {
       "mimeType": "image/jpeg",
       "name": "wooden_lantern_01_nor_gl",
-      "uri": "textures/wooden_lantern_01_nor_gl_1k.jpg"
+      "uri": "textures/wooden_lantern_01_nor_gl_1k.webp"
     },
     {
       "mimeType": "image/jpeg",
       "name": "wooden_lantern_01_diff",
-      "uri": "textures/wooden_lantern_01_diff_1k.jpg"
+      "uri": "textures/wooden_lantern_01_diff_1k.webp"
     },
     {
       "mimeType": "image/jpeg",
       "name": "wooden_lantern_01_metal-wooden_lantern_01_rough",
-      "uri": "textures/wooden_lantern_01_arm_1k.jpg"
+      "uri": "textures/wooden_lantern_01_arm_1k.webp"
     },
     {
       "mimeType": "image/jpeg",
       "name": "wooden_lantern_01_glass_nor_gl",
-      "uri": "textures/wooden_lantern_01_glass_nor_gl_1k.jpg"
+      "uri": "textures/wooden_lantern_01_glass_nor_gl_1k.webp"
     },
     {
       "mimeType": "image/jpeg",
       "name": "wooden_lantern_01_glass_diff-wooden_lantern_01_glass_opacity",
-      "uri": "textures/wooden_lantern_01_glass_diff_1k.jpg"
+      "uri": "textures/wooden_lantern_01_glass_diff_1k.webp"
     },
     {
       "mimeType": "image/jpeg",
       "name": "wooden_lantern_01_glass_metal-wooden_lantern_01_glass_rough",
-      "uri": "textures/wooden_lantern_01_glass_arm_1k.jpg"
+      "uri": "textures/wooden_lantern_01_glass_arm_1k.webp"
     }
   ],
   "accessors": [

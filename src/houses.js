@@ -1447,7 +1447,7 @@ export function buildPavilion(M, ctx) {
   // public-domain Suzhou star chart, recessed into the 1F ceiling.
   {
     const starTex = new THREE.TextureLoader().load(
-      new URL("../assets/textures/star/suzhou.jpg", import.meta.url).href,
+      new URL("../assets/textures/star/suzhou.webp", import.meta.url).href,
     );
     starTex.colorSpace = THREE.SRGBColorSpace;
     starTex.anisotropy = 8;

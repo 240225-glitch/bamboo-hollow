@@ -336,7 +336,7 @@ export function createSky(scene) {
   // The moon is a real textured billboard; its small glow makes it read from
   // inside the fog without adding a light to the scene.
   const moonTexture = new THREE.TextureLoader().load(
-    new URL("../assets/textures/sky/moon.jpg", import.meta.url).href,
+    new URL("../assets/textures/sky/moon.webp", import.meta.url).href,
   );
   moonTexture.colorSpace = THREE.SRGBColorSpace;
   moonTexture.anisotropy = 4;

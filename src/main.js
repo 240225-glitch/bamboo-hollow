@@ -23,7 +23,6 @@ import { Quest } from "./quest.js?v=20261210-skytea9";
 import { MapView } from "./map.js?v=20261210-skytea9";
 import { AudioFX } from "./audio.js?v=20261210-skytea9";
 import { NianFight } from "./nian.js?v=20261210-skytea9";
-import { CombatMode } from "./combat/combat.js?v=20261210-skytea9";
 import { t } from "./i18n.js?v=20261210-skytea9";
 import {
   loadProgress, saveProgress, clearProgress,
@@ -112,6 +111,7 @@ let mapView = null;
 let cellar = null;
 let nian = null;
 let combat = null;
+let combatLoadPromise = null;
 let nianDrumGroup = null;
 let nianDrumObstacle = null;
 let shake = 0;
@@ -331,7 +331,15 @@ function enterWorld({ lock = true } = {}) {
   audio.resume();
   audio.rain(state.weather === "rain");
   if (lock) lockPointer();
-  if (first) setTimeout(() => ui.toast(t("sys.ready"), 2.4), 500);
+  if (first) {
+    setTimeout(() => ui.toast(t("sys.ready"), 2.4), 500);
+    // Boss model / combat assets are only needed once the player has entered.
+    setTimeout(() => {
+      const preload = (c) => c?.preload?.();
+      if (combat) preload(combat);
+      else loadCombat().then(preload).catch(() => {});
+    }, 2500);
+  }
 }
 
 function setCombatWorld(on) {
@@ -350,7 +358,85 @@ function setCombatWorld(on) {
   }
 }
 
-function enterCombat() {
+/* ------------------------------------------------------------------ */
+/*  combat module (loaded on demand so the grove opens faster)         */
+/* ------------------------------------------------------------------ */
+
+function ensureCombatCss() {
+  if (document.getElementById("combat-css")) return Promise.resolve();
+  return new Promise((resolve) => {
+    const link = document.createElement("link");
+    link.id = "combat-css";
+    link.rel = "stylesheet";
+    link.href = "./src/combat/combat.css";
+    link.onload = resolve;
+    link.onerror = resolve;
+    document.head.appendChild(link);
+  });
+}
+
+/** Resolves with the CombatMode singleton, importing its bundle on first use. */
+function loadCombat() {
+  if (combat) return Promise.resolve(combat);
+  if (combatLoadPromise) return combatLoadPromise;
+  combatLoadPromise = (async () => {
+    const [, mod] = await Promise.all([
+      ensureCombatCss(),
+      import("./combat/combat.js?v=20261210-skytea9"),
+    ]);
+    const instance = new mod.CombatMode({
+      scene,
+      camera,
+      canvas,
+      renderer,
+      player,
+      world,
+      M,
+      audio,
+      walkUI: ui,
+      quest,
+      colliders: houseColliders,
+      obstacles: world.obstacles,
+      callbacks: {
+        getTime: () => state.time,
+        setTime: (name) => { applyTime(name, false); },
+        enterWorld: () => {
+          if (!state.started) enterWorld({ lock: false });
+        },
+        requestLock: () => lockPointer(),
+        exitPointerLock: () => document.exitPointerLock?.(),
+        onShake: (v) => { shake = Math.max(shake, v); },
+        onFlash: (v) => { flash = Math.max(flash, v); },
+        toggleLang: () => document.getElementById("langBtn")?.click(),
+        onExit: () => {
+          setCombatWorld(false);
+          state.paused = false;
+          ui.pause(false);
+          if (!coarse) lockPointer();
+          ui.toast(t("ui.combatExit"), 2.2);
+        },
+      },
+    });
+    combat = instance;
+    return instance;
+  })().catch((err) => {
+    combatLoadPromise = null;
+    console.warn("[combat] load failed", err);
+    throw err;
+  });
+  return combatLoadPromise;
+}
+
+function scheduleCombatBackgroundLoad() {
+  const run = () => { loadCombat().catch(() => {}); };
+  if ("requestIdleCallback" in window) {
+    requestIdleCallback(() => setTimeout(run, 1200), { timeout: 10000 });
+  } else {
+    setTimeout(run, 4000);
+  }
+}
+
+async function enterCombat() {
   if (!state.ready || combat?.active) return;
   if (nian?.active) {
     ui.toast(t("nian.drumBusy"), 2.6);
@@ -359,15 +445,32 @@ function enterCombat() {
   if (!state.started) enterWorld({ lock: false });
   togglePhoto(false);
   setCombatWorld(true);
-  combat?.openIntro();
+  try {
+    const c = await loadCombat();
+    c.openIntro();
+  } catch (err) {
+    setCombatWorld(false);
+    ui.toast(t("ui.toastBad"), 4);
+  }
 }
 
 /** The drum is the canonical, in-world entrance to Ember Watch. */
 function enterCombatFromDrum() {
   if (!state.ready || combat?.active) return false;
   togglePhoto(false);
+  if (combat) {
+    setCombatWorld(true);
+    return combat.startFromDrum?.() || false;
+  }
+  // Combat bundle is still streaming in: start as soon as it arrives.
   setCombatWorld(true);
-  return combat?.startFromDrum?.() || false;
+  loadCombat().then((c) => {
+    if (!c.startFromDrum?.()) setCombatWorld(false);
+  }).catch(() => {
+    setCombatWorld(false);
+    ui.toast(t("ui.toastBad"), 4);
+  });
+  return true;
 }
 
 function resume() {
@@ -1113,7 +1216,10 @@ function addNianDrum() {
 /*  boot                                                              */
 /* ------------------------------------------------------------------ */
 
+const mark = (name) => { try { performance.mark("bh:" + name); (window.__bhMarks ||= []).push([name, Math.round(performance.now()), renderer.info.programs?.length ?? -1]); } catch {} };
+
 async function boot() {
+  mark("boot-start");
   ui.showLoading(t("ui.preparing"));
 
   try {
@@ -1127,7 +1233,9 @@ async function boot() {
     scene.environment = null;
   }
 
+  mark("hdri-done");
   M = createMaterials();
+  mark("materials-done");
 
   player = new Player(camera, canvas, { start: new THREE.Vector3(0, 0, 15) });
   player.onInteract = interact;
@@ -1151,6 +1259,7 @@ async function boot() {
     onEntry: (id) => quest.addEntry(id),
   });
 
+  mark("world-done");
   if (state.season) world.setSkySeason(state.season);
   if (Number.isFinite(state.moonPhase)) world.setMoonPhase(state.moonPhase);
 
@@ -1316,6 +1425,10 @@ async function boot() {
 
   pointLights = [];
   scene.traverse((o) => { if (o.isPointLight && !o.userData.viewLight) pointLights.push(o); });
+  // Limit the active point lights BEFORE compiling shaders / the warmup render.
+  // Otherwise three.js builds a shader variant with all ~44 point lights at
+  // once, only for the first tick to hide most of them and force a recompile.
+  updatePointLightBudget();
 
   // Free CC0 furniture is loaded after the houses are registered. Slots are
   // in house-local coordinates, so the same bed/table/chair set can dress
@@ -1374,40 +1487,8 @@ async function boot() {
   weather = createWeather({ scene, count: coarse ? 650 : 1000 });
   setWeather(state.weather, { silent: true });
   ui.setInventory(inventory);
-
-  combat = new CombatMode({
-    scene,
-    camera,
-    canvas,
-    renderer,
-    player,
-    world,
-    M,
-    audio,
-    walkUI: ui,
-    quest,
-    colliders: houseColliders,
-    obstacles: world.obstacles,
-    callbacks: {
-      getTime: () => state.time,
-      setTime: (name) => { applyTime(name, false); },
-      enterWorld: () => {
-        if (!state.started) enterWorld({ lock: false });
-      },
-      requestLock: () => lockPointer(),
-      exitPointerLock: () => document.exitPointerLock?.(),
-      onShake: (v) => { shake = Math.max(shake, v); },
-      onFlash: (v) => { flash = Math.max(flash, v); },
-      toggleLang: () => document.getElementById("langBtn")?.click(),
-      onExit: () => {
-        setCombatWorld(false);
-        state.paused = false;
-        ui.pause(false);
-        if (!coarse) lockPointer();
-        ui.toast(t("ui.combatExit"), 2.2);
-      },
-    },
-  });
+  updatePointLightBudget();
+  mark("scene-built");
 
   world.restoreProgress(savedProgress);
   if (savedProgress && houses[0]?.state && quest.hasSlip("two")) {
@@ -1415,6 +1496,7 @@ async function boot() {
   }
 
   await restoreSavedModels();
+  mark("models-restored");
   const [, loadedNpcs] = await Promise.all([
     loadBundledModels(),
     createNpcs({ scene, interactions, ui, quest, player }).catch((err) => {
@@ -1451,20 +1533,15 @@ async function boot() {
     },
   });
 
-  // Compile scene and post-process shaders behind the loading screen so the
-  // first seconds in the grove do not stutter on material compilation.
-  try {
-    renderer.compile(scene, camera);
-    postfx.render(0);
-  } catch (err) {
-    console.warn("[warmup]", err);
-  }
+  mark("models-npcs-done");
 
   state.ready = true;
   ui.hideLoading();
   ui.startBtn?.focus?.();
+  mark("ready");
 
   bootLoop();
+  scheduleWarmup();
   if (params.get("play") === "1") {
     enterWorld({ lock: false });
     const p = params.get("pos");
@@ -1483,7 +1560,7 @@ async function boot() {
     if (params.has("time")) applyTime(params.get("time"), false);
     if (params.get("mode") === "combat") enterCombat();
   }
-  setTimeout(() => combat?.preload?.(), 4200);
+  scheduleCombatBackgroundLoad();
 }
 
 /* ------------------------------------------------------------------ */
@@ -1501,6 +1578,51 @@ let shadowTimer = 0;
 let lightBudgetTimer = 0;
 let pointLights = [];
 const tmpLightPos = new THREE.Vector3();
+
+// High quality keeps every lamp and ceiling wash in a room alive; lower tiers
+// shed the furthest lights first to protect the frame budget (and to keep the
+// shader's light loop short).
+function updatePointLightBudget() {
+  if (!pointLights.length) return;
+  const active = [];
+  for (const light of pointLights) {
+    if (light.intensity <= 0.01) { light.visible = false; continue; }
+    light.getWorldPosition(tmpLightPos);
+    active.push({ light, d: player.position.distanceToSquared(tmpLightPos) });
+  }
+  active.sort((a, b) => a.d - b.d);
+  for (const { light } of active) light.visible = false;
+  const lightCap = state.quality === "high" ? 12 : state.quality === "medium" ? 7 : 4;
+  for (let i = 0; i < Math.min(lightCap, active.length); i++) active[i].light.visible = true;
+}
+
+let warmupDone = false;
+
+// Show the title screen first, then compile the render-target shader variants
+// (and draw one warmup frame) in the background so entering the grove is
+// smooth without holding up the loading overlay. If the player clicks before
+// this runs, the first regular frame simply does the same work.
+function scheduleWarmup() {
+  let armed = false;
+  const arm = () => {
+    if (armed) return;
+    armed = true;
+    setTimeout(() => {
+      if (warmupDone) return;
+      try {
+        postfx?.render(0);
+      } catch (err) {
+        console.warn("[warmup]", err);
+      }
+      warmupDone = true;
+      mark("postfx-warm-done");
+    }, 0);
+  };
+  // Wait two frames when the tab is visible so the title screen paints first;
+  // the timer fallback still fires if rAF is paused (background/hidden tab).
+  requestAnimationFrame(() => requestAnimationFrame(arm));
+  setTimeout(arm, 150);
+}
 
 function bootLoop() {
   requestAnimationFrame(tick);
@@ -1588,18 +1710,7 @@ function tick() {
   lightBudgetTimer += dt;
   if (lightBudgetTimer > 0.2 && pointLights.length) {
     lightBudgetTimer = 0;
-    const active = [];
-    for (const light of pointLights) {
-      if (light.intensity <= 0.01) { light.visible = false; continue; }
-      light.getWorldPosition(tmpLightPos);
-      active.push({ light, d: player.position.distanceToSquared(tmpLightPos) });
-    }
-    active.sort((a, b) => a.d - b.d);
-    for (const { light } of active) light.visible = false;
-    // High quality keeps every lamp and ceiling wash in a room alive; lower
-    // tiers shed the furthest lights first to protect the frame budget.
-    const lightCap = state.quality === "high" ? 12 : state.quality === "medium" ? 7 : 4;
-    for (let i = 0; i < Math.min(lightCap, active.length); i++) active[i].light.visible = true;
+    updatePointLightBudget();
   }
 
   frames++;
@@ -1636,8 +1747,13 @@ function tick() {
     }
   }
 
-  if (postfx) postfx.render(time);
-  else renderer.render(scene, camera);
+  if (postfx) {
+    // While the title screen is up, wait for the deferred warmup frame before
+    // rendering at full rate (skipping this keeps the title screen instant).
+    if (state.started || warmupDone) postfx.render(time);
+  } else {
+    renderer.render(scene, camera);
+  }
 
   if (captureRequested) {
     captureRequested = false;
